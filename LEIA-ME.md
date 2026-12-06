@@ -63,6 +63,27 @@ Dê dois cliques em **`Jogar.bat`**. Abre um menu:
 Depois ele abre sozinho a voz do Narrador, o microfone (F9 fala, F10 cancela) e o Claude Code,
 já aceitando as edições da ficha sem pedir confirmação.
 
+## Jogar em grupo pela internet (Grupo.bat)
+
+Um de vocês é o **anfitrião**: o Claude roda no PC dele, e o uso sai da conta dele. Os amigos só precisam de um navegador.
+
+1. Uma vez só, no PC do anfitrião, instale o túnel do Cloudflare (gera um link público sem abrir portas no roteador):
+   `winget install Cloudflare.cloudflared` (no PowerShell). Não precisa criar conta.
+2. Dê dois cliques em **`Grupo.bat`**. A sua janela abre já como anfitrião (★).
+3. Clique em **Convidar** e mande o link e a senha para os amigos. O link muda a cada abertura; a senha fica a mesma
+   (troque na engrenagem ⚙).
+4. Cada amigo entra com nome e senha e escolhe o personagem. Quem ainda não tem ficha monta no assistente
+   (link na própria tela), clica em **Copiar ficha** e cola na mesa.
+5. **Rodadas:** cada um declara a ação do personagem. Quando todos declararem, a rodada fecha sozinha em 3 segundos
+   (o anfitrião também pode fechar antes). O Narrador responde a todos de uma vez. Dá para mudar ou retirar a ação até a rodada fechar.
+   - **🔒 Ação privada:** só você e o Narrador veem. Ele responde em privado o que só o seu personagem percebe.
+   - **Conversa da mesa:** papo entre os jogadores, fora do jogo. O Narrador não lê.
+6. Voz do Narrador e trilha tocam no PC do anfitrião. Para todos ouvirem, compartilhe o áudio numa chamada (Discord etc.).
+
+A conversa do grupo fica em `campanha/chat-grupo.jsonl`, separada do modo solo. Para uma crônica nova do grupo,
+guarde a atual pelo `Jogar.bat` (opção 2) antes. Opções avançadas: `Grupo.bat --rede` também aceita conexões pela
+rede local ou Tailscale; `Grupo.bat --sem-tunel` não abre o túnel.
+
 ## Como jogar
 
 1. Abra o terminal nesta pasta e rode `claude`.

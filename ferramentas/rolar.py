@@ -16,6 +16,7 @@ Uso:
   python ferramentas/rolar.py absorcao PARADA [--motivo "texto"]
   python ferramentas/rolar.py iniciativa BONUS [--motivo "Nome"]
   python ferramentas/rolar.py d10 [QUANTIDADE]
+  (todos aceitam --para "Nome": no modo grupo, só esse jogador vê a rolagem)
 
 Exemplos:
   python ferramentas/rolar.py teste 6 7 --motivo "Destreza+Furtividade de Lúcia"
@@ -111,8 +112,11 @@ def main():
 
     p = argparse.ArgumentParser(description="Dados de Vampiro: A Máscara 3ª ed.")
     sub = p.add_subparsers(dest="modo", required=True)
+    # --para "Nome": no modo grupo, a rolagem só aparece para esse jogador (a interface lê o argumento)
+    comum = argparse.ArgumentParser(add_help=False)
+    comum.add_argument("--para", default="", help="modo grupo: rolagem privada deste jogador")
 
-    t = sub.add_parser("teste", help="teste comum")
+    t = sub.add_parser("teste", help="teste comum", parents=[comum])
     t.add_argument("parada", type=int)
     t.add_argument("dif", type=int, nargs="?", default=6)
     t.add_argument("--esp", action="store_true", help="especialização se aplica (10s rolam de novo)")
@@ -120,15 +124,15 @@ def main():
     t.add_argument("--motivo", default="")
 
     for nome in ("dano", "absorcao"):
-        s = sub.add_parser(nome)
+        s = sub.add_parser(nome, parents=[comum])
         s.add_argument("parada", type=int)
         s.add_argument("--motivo", default="")
 
-    i = sub.add_parser("iniciativa", help="1d10 + Raciocínio + Prontidão")
+    i = sub.add_parser("iniciativa", help="1d10 + Raciocínio + Prontidão", parents=[comum])
     i.add_argument("bonus", type=int)
     i.add_argument("--motivo", default="")
 
-    r = sub.add_parser("d10", help="rolagem crua")
+    r = sub.add_parser("d10", help="rolagem crua", parents=[comum])
     r.add_argument("quantidade", type=int, nargs="?", default=1)
     r.add_argument("--motivo", default="")
 
