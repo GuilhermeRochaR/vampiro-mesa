@@ -53,7 +53,7 @@ def montar():
     if BUILD.exists():
         shutil.rmtree(BUILD)
     BUILD.mkdir(parents=True)
-    with tarfile.open(fileobj=io.BytesIO(git("archive", "--format=tar", "HEAD"))) as tar:
+    with tarfile.open(fileobj=io.BytesIO(git("-c", "core.autocrlf=false", "archive", "--format=tar", "HEAD"))) as tar:
         nomes = [m.name for m in tar.getmembers() if m.isfile()]
         tar.extractall(BUILD, filter="data")
     (BUILD / ".instalacao").mkdir()
