@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mesa de Vampiro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --fundo: #0d0b0c;
+  --painel: #151213;
+  --painel2: #1c1819;
+  --linha: #2e2628;
+  --texto: #e6dfdc;
+  --suave: #9d918e;
+  --fraco: #5f5654;
+  --sangue: #a4161a;
+  --sangue-vivo: #d62828;
+  --ouro: #c9a55c;
+  --jogador: #2a1f21;
+  --ok: #6a994e;
+  --serif: "EB Garamond", Georgia, "Times New Roman", serif;
+  --titulo: "Cinzel", Georgia, serif;
+  --mono: Consolas, "Cascadia Mono", monospace;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--fundo); color: var(--texto); font-family: var(--serif); font-size: 18px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 400px; height: 100vh; overflow: hidden;
+}
+
+/* ---------- chat ---------- */
+#chat { display: flex; flex-direction: column; min-width: 0; height: 100vh; }
+#topo {
+  display: flex; align-items: center; gap: 12px; padding: 12px 24px;
+  border-bottom: 1px solid var(--linha); background: var(--painel);
+}
+#topo h1 { font-family: var(--titulo); font-size: 18px; letter-spacing: .12em; margin: 0; color: var(--ouro); font-weight: 500; }
+#topo .cena { color: var(--suave); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+#botaoFicha { display: none; }
+#mensagens { flex: 1; overflow-y: auto; padding: 28px 0 12px; scroll-behavior: smooth; }
+.coluna { max-width: 820px; margin: 0 auto; padding: 0 28px; }
+.msg { margin: 0 0 26px; line-height: 1.55; }
+.msg.jogador {
+  margin-left: auto; max-width: 78%; background: var(--jogador); border: 1px solid #3d2b2e;
+  border-radius: 14px 14px 4px 14px; padding: 10px 16px; white-space: pre-wrap; width: fit-content;
+}
+.linha-jogador { display: flex; justify-content: flex-end; }
+.msg.narrador p { margin: 0 0 .8em; }
+.msg.narrador h1, .msg.narrador h2, .msg.narrador h3 { font-family: var(--titulo); font-weight: 500; color: var(--ouro); letter-spacing: .05em; margin: 1em 0 .5em; }
+.msg.narrador h1 { font-size: 22px; } .msg.narrador h2 { font-size: 19px; } .msg.narrador h3 { font-size: 17px; }
+.msg.narrador hr { border: 0; border-top: 1px solid var(--linha); margin: 1.2em 0; }
+.msg.narrador ul, .msg.narrador ol { margin: 0 0 .8em; padding-left: 1.3em; }
+.msg.narrador li { margin: .2em 0; }
+.msg.narrador code { font-family: var(--mono); font-size: 14px; background: var(--painel2); padding: 1px 5px; border-radius: 4px; }
+.msg.narrador blockquote { margin: 0 0 .8em; padding-left: 14px; border-left: 3px solid var(--sangue); color: var(--suave); }
+.msg.narrador table { border-collapse: collapse; margin: 0 0 .8em; font-size: 15px; }
+.msg.narrador td, .msg.narrador th { border: 1px solid var(--linha); padding: 3px 8px; }
+.msg.narrador strong { color: #fff; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.chip { font-family: var(--mono); font-size: 12px; color: var(--suave); background: var(--painel2); border: 1px solid var(--linha); border-radius: 20px; padding: 2px 10px; }
+.dado {
+  font-family: var(--mono); font-size: 13.5px; white-space: pre-wrap; background: #1a1012;
+  border: 1px solid #4a1f24; border-left: 3px solid var(--sangue-vivo); border-radius: 6px;
+  padding: 8px 12px; margin: 0 0 12px; color: #f1d9d6;
+}
+.erro { color: #ffb4a8; background: #2a1212; border: 1px solid #5c2020; border-radius: 6px; padding: 8px 12px; font-family: var(--mono); font-size: 14px; white-space: pre-wrap; }
+.digitando { color: var(--suave); font-style: italic; margin-bottom: 20px; }
+.digitando span { animation: pisca 1.2s infinite; }
+@keyframes pisca { 50% { opacity: .2; } }
+.hora { display: block; font-size: 12px; color: var(--fraco); margin-top: 4px; font-family: var(--mono); }
+
+#entrada { border-top: 1px solid var(--linha); background: var(--painel); padding: 14px 0 16px; }
+#entrada form { display: flex; gap: 10px; align-items: flex-end; }
+#texto {
+  flex: 1; resize: none; min-height: 52px; max-height: 220px; background: var(--fundo); color: var(--texto);
+  border: 1px solid var(--linha); border-radius: 10px; padding: 13px 14px; font: inherit; font-size: 17px; line-height: 1.4;
+}
+#texto:focus { outline: none; border-color: var(--sangue); }
+button {
+  font-family: var(--titulo); letter-spacing: .06em; font-size: 14px; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--sangue); background: var(--sangue); color: #fff; padding: 0 18px; height: 52px;
+}
+button:hover { background: var(--sangue-vivo); }
+button:disabled { opacity: .45; cursor: default; }
+button.sec { background: transparent; color: var(--suave); border-color: var(--linha); }
+button.sec:hover { color: var(--texto); border-color: var(--suave); background: transparent; }
+.dica { font-size: 13px; color: var(--fraco); margin-top: 6px; font-family: var(--mono); }
+
+/* ---------- ficha ---------- */
+#ficha { background: var(--painel); border-left: 1px solid var(--linha); overflow-y: auto; height: 100vh; padding: 20px 20px 40px; }
+#ficha h2 { font-family: var(--titulo); font-weight: 700; font-size: 24px; margin: 0; color: var(--texto); letter-spacing: .04em; }
+.sub { color: var(--suave); font-size: 15px; margin: 4px 0 2px; }
+.bloco { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--linha); }
+.bloco > h3 { font-family: var(--titulo); font-weight: 500; font-size: 13px; letter-spacing: .16em; text-transform: uppercase; color: var(--ouro); margin: 0 0 10px; }
+.cena-card { background: var(--painel2); border: 1px solid var(--linha); border-radius: 8px; padding: 10px 12px; font-size: 15px; color: var(--suave); }
+.cena-card b { color: var(--texto); font-weight: 600; }
+.trilha { display: flex; align-items: center; justify-content: space-between; margin: 0 0 10px; gap: 10px; }
+.trilha .rot { font-size: 16px; }
+.trilha .num { font-family: var(--mono); font-size: 14px; color: var(--suave); }
+.caixas { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.cx { width: 17px; height: 17px; border: 1.5px solid var(--fraco); border-radius: 3px; }
+.cx.cheia { background: var(--sangue-vivo); border-color: var(--sangue-vivo); box-shadow: 0 0 6px #d6282866; }
+.cx.fdv.cheia { background: var(--ouro); border-color: var(--ouro); box-shadow: none; }
+.pontos { letter-spacing: 2px; font-size: 15px; color: var(--texto); white-space: nowrap; }
+.pontos .v { color: var(--fraco); }
+.grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 14px; }
+.grade h4 { font-family: var(--titulo); font-weight: 500; font-size: 12px; letter-spacing: .1em; color: var(--suave); margin: 0 0 6px; text-transform: uppercase; }
+.carac { display: flex; justify-content: space-between; align-items: baseline; font-size: 14.5px; padding: 2px 0; gap: 6px; }
+.carac .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.carac.zero { color: var(--fraco); }
+.carac .pontos { font-size: 11px; letter-spacing: 1px; }
+.vit { display: grid; grid-template-columns: 1fr auto 22px; gap: 4px 10px; font-size: 15px; align-items: center; }
+.vit .pen { color: var(--suave); font-family: var(--mono); font-size: 13px; text-align: right; }
+.vit .cx { width: 18px; height: 18px; display: grid; place-items: center; font-family: var(--mono); font-size: 13px; color: #fff; }
+.vit .cx.dano { background: var(--sangue); border-color: var(--sangue-vivo); }
+.vit .atual { color: var(--sangue-vivo); font-weight: 600; }
+.penalidade { margin-top: 8px; font-size: 14px; color: var(--suave); }
+.penalidade b { color: var(--sangue-vivo); }
+.vant { font-size: 15px; margin: 0 0 8px; line-height: 1.4; }
+.vant .k { color: var(--suave); font-size: 13px; display: block; text-transform: uppercase; letter-spacing: .08em; font-family: var(--titulo); }
+details summary { cursor: pointer; color: var(--suave); font-size: 14px; }
+details .txt { white-space: pre-wrap; font-size: 14.5px; color: var(--suave); margin-top: 8px; }
+.alternar { font-size: 12px; color: var(--suave); cursor: pointer; float: right; font-family: var(--mono); text-transform: none; letter-spacing: 0; }
+.oculta-zero .carac.zero { display: none; }
+.mudou { animation: brilho 2.2s ease-out; }
+@keyframes brilho { 0% { background: #d628287a; box-shadow: 0 0 0 3px #d628287a; } 100% { background: transparent; box-shadow: none; } }
+.vazio { color: var(--fraco); font-style: italic; }
+#ficha [data-dica] { cursor: help; }
+#ficha [data-dica]:hover { color: #fff; }
+#dica {
+  position: fixed; z-index: 20; max-width: 320px; pointer-events: none; opacity: 0; transition: opacity .12s;
+  background: #241d1f; color: var(--texto); border: 1px solid #4a3a3d; border-left: 3px solid var(--ouro);
+  border-radius: 8px; padding: 9px 12px; font-size: 14.5px; line-height: 1.4; white-space: pre-line;
+  box-shadow: 0 8px 24px #000c; left: 0; top: 0;
+}
+.etiquetas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.etq { background: var(--painel2); border: 1px solid var(--linha); border-radius: 6px; padding: 3px 8px; font-size: 14.5px; }
+.etq b { color: var(--sangue-vivo); font-weight: 600; }
+.etq small { display: block; color: var(--suave); font-size: 12.5px; }
+
+::-webkit-scrollbar { width: 10px; } ::-webkit-scrollbar-thumb { background: #2a2325; border-radius: 6px; }
+
+/* ---------- configurações ---------- */
+#botaoConfig { height: 36px; width: 40px; padding: 0; font-size: 19px; font-family: var(--serif); }
+#narradorTopo { color: var(--fraco); font-size: 13px; font-family: var(--mono); white-space: nowrap; }
+#config { position: fixed; inset: 0; background: #000b; display: flex; align-items: center; justify-content: center; z-index: 20; }
+#config[hidden] { display: none; }
+#config .caixa {
+  background: var(--painel); border: 1px solid var(--linha); border-radius: 12px; width: min(480px, 94vw);
+  max-height: 92vh; overflow-y: auto; padding: 22px 24px; box-shadow: 0 20px 60px #000c;
+}
+#config h2 { font-family: var(--titulo); color: var(--ouro); font-weight: 500; font-size: 18px; letter-spacing: .12em; margin: 0 0 16px; }
+#config label.campo { display: block; margin: 14px 0 0; color: var(--suave); font-size: 15px; }
+#config select, #config input[type=text], #config input[type=password] {
+  display: block; width: 100%; margin-top: 5px; background: var(--fundo); color: var(--texto);
+  border: 1px solid var(--linha); border-radius: 8px; padding: 9px 10px; font: inherit; font-size: 16px;
+}
+#config select:focus, #config input:focus { outline: none; border-color: var(--sangue); }
+#config .marcar { display: flex; gap: 10px; align-items: flex-start; color: var(--texto); font-size: 16px; cursor: pointer; }
+#config .marcar input { margin-top: 5px; accent-color: var(--sangue); width: 16px; height: 16px; }
+#config .nota { color: var(--fraco); font-size: 13.5px; margin-top: 4px; line-height: 1.35; }
+#config .nota a { color: var(--ouro); }
+#config .acoes { display: flex; gap: 10px; justify-content: flex-end; align-items: center; margin-top: 22px; }
+#config .acoes button { height: 42px; }
+#config .status { flex: 1; font-size: 14px; color: var(--ok); }
+#config h3 { font-family: var(--titulo); color: var(--ouro); font-weight: 500; font-size: 14px; letter-spacing: .1em;
+  margin: 24px 0 6px; padding-top: 16px; border-top: 1px solid var(--linha); }
+.modelo { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--linha); }
+.modelo .info { flex: 1; font-size: 15.5px; }
+.modelo .info small { display: block; color: var(--fraco); font-size: 13px; line-height: 1.3; }
+.modelo .estado { font-size: 13.5px; color: var(--ok); white-space: nowrap; }
+.modelo button { height: 34px; padding: 0 12px; font-size: 14px; white-space: nowrap; }
+#modelosLog { display: none; margin-top: 10px; background: var(--fundo); border: 1px solid var(--linha); border-radius: 8px;
+  padding: 8px 10px; font-family: var(--mono); font-size: 12px; color: var(--suave); white-space: pre-wrap;
+  max-height: 150px; overflow-y: auto; }
+#versaoMesa { color: var(--fraco); font-size: 12.5px; margin-top: 14px; font-family: var(--mono); }
+
+@media (max-width: 980px) {
+  body { grid-template-columns: 1fr; }
+  #ficha { position: fixed; inset: 0 0 0 auto; width: min(400px, 100vw); transform: translateX(100%); transition: transform .25s; z-index: 5; box-shadow: -10px 0 30px #000a; }
+  body.ficha-aberta #ficha { transform: none; }
+  #botaoFicha { display: inline-block; height: 36px; }
+  .coluna { padding: 0 16px; }
+}
+</style>
+</head>
+<body>
+<section id="chat">
+  <div id="topo">
+    <h1>VAMPIRO</h1>
+    <div class="cena" id="cenaTopo"></div>
+    <span id="narradorTopo"></span>
+    <button class="sec" id="botaoConfig" type="button" title="Configurações">⚙</button>
+    <button class="sec" id="botaoFicha" type="button">Ficha</button>
+  </div>
+  <div id="mensagens"><div class="coluna" id="lista"></div></div>
+  <div id="entrada">
+    <div class="coluna">
+      <form id="form">
+        <textarea id="texto" rows="1" placeholder="O que você faz?" autofocus></textarea>
+        <button id="enviar" type="submit">Enviar</button>
+        <button id="parar" class="sec" type="button" hidden>Parar</button>
+      </form>
+      <div class="dica">Enter envia · Shift+Enter quebra a linha · (texto entre parênteses) é fora do jogo · F9 = microfone</div>
+    </div>
+  </div>
+</section>
+
+<aside id="ficha"><div class="vazio">Carregando a ficha…</div></aside>
+
+<div id="config" hidden>
+  <form class="caixa" id="formConfig">
+    <h2>CONFIGURAÇÕES</h2>
+    <label class="marcar"><input type="checkbox" id="cfgNova">
+      <span>Iniciar nova conversa a cada inicialização
+        <div class="nota">Economiza limite: o Narrador recomeça lendo os arquivos da campanha, sem arrastar o histórico inteiro. O chat antigo fica arquivado em campanha/.</div>
+      </span></label>
+
+    <label class="campo">Narrador
+      <select id="cfgProvedor">
+        <option value="claude">Claude (sua assinatura)</option>
+        <option value="deepseek">DeepSeek (API paga por uso, bem barata)</option>
+      </select></label>
+
+    <div id="blocoClaude">
+      <label class="campo">Modelo
+        <select id="cfgModeloClaude">
+          <option value="sonnet">Sonnet (recomendado: ótimo e econômico)</option>
+          <option value="opus">Opus (o melhor, gasta bem mais)</option>
+          <option value="haiku">Haiku (o mais econômico, mais simples)</option>
+          <option value="">Padrão do Claude Code</option>
+        </select></label>
+      <label class="campo">Esforço
+        <select id="cfgEsforco">
+          <option value="low">Baixo (rápido e econômico)</option>
+          <option value="medium">Médio (recomendado)</option>
+          <option value="high">Alto (cenas importantes, regras difíceis)</option>
+          <option value="xhigh">Muito alto</option>
+          <option value="max">Máximo</option>
+          <option value="">Padrão do Claude Code</option>
+        </select></label>
+      <div class="nota">Quanto mais esforço, mais o modelo pensa antes de narrar, e mais limite gasta.</div>
+    </div>
+
+    <div id="blocoDeepseek" hidden>
+      <label class="campo">Modelo
+        <input type="text" id="cfgModeloDeepseek" list="modelosDeepseek" placeholder="deepseek-chat">
+        <datalist id="modelosDeepseek">
+          <option value="deepseek-chat">
+          <option value="deepseek-reasoner">
+        </datalist></label>
+      <div class="nota">deepseek-chat: rápido e barato. deepseek-reasoner: pensa mais antes de responder (mais lento).</div>
+      <label class="campo">Chave da API
+        <input type="password" id="cfgChave" autocomplete="off" placeholder="sk-..."></label>
+      <div class="nota" id="notaChave"></div>
+    </div>
+
+    <h3>MODELOS DE IA LOCAL</h3>
+    <div class="nota">Voz do Narrador e microfone rodam no seu PC. Baixe uma vez; depois funcionam sem internet.
+      O download continua mesmo se você fechar esta janela.</div>
+    <div id="modelos"><div class="nota">Verificando…</div></div>
+    <div id="modelosLog"></div>
+    <div id="versaoMesa"></div>
+
+    <div class="acoes">
+      <span class="status" id="cfgStatus"></span>
+      <button class="sec" type="button" id="cfgCancelar">Cancelar</button>
+      <button type="submit">Salvar</button>
+    </div>
+  </form>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const lista = $("#lista"), caixaMsgs = $("#mensagens"), campo = $("#texto");
+let ocupado = false, versao = 0, anterior = {}, ocultarZeros = true;
+try { ocultarZeros = localStorage.getItem("ocultarZeros") !== "0"; } catch (e) {}
+
+/* ---------------- markdown simples ---------------- */
+function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function inline(s) {
+  return esc(s)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g, "$1<em>$2</em>")
+    .replace(/(^|\W)_([^_\n]+)_(?!\w)/g, "$1<em>$2</em>");
+}
+function markdown(md) {
+  const linhas = md.replace(/\r/g, "").split("\n");
+  let html = "", par = [], lista = null, tabela = [];
+  const fecharPar = () => { if (par.length) { html += "<p>" + par.map(inline).join("<br>") + "</p>"; par = []; } };
+  const fecharLista = () => { if (lista) { html += `</${lista}>`; lista = null; } };
+  const fecharTabela = () => {
+    if (!tabela.length) return;
+    const linhasT = tabela.filter(l => !(/^[\s|:-]+$/.test(l) && l.includes("-")));
+    html += "<table>" + linhasT.map((l, i) => {
+      const cel = l.trim().replace(/^\||\|$/g, "").split("|");
+      const t = i === 0 ? "th" : "td";
+      return "<tr>" + cel.map(c => `<${t}>${inline(c.trim())}</${t}>`).join("") + "</tr>";
+    }).join("") + "</table>";
+    tabela = [];
+  };
+  for (const l of linhas) {
+    const t = l.trim();
+    if (t.startsWith("|")) { fecharPar(); fecharLista(); tabela.push(t); continue; } else fecharTabela();
+    if (!t) { fecharPar(); fecharLista(); continue; }
+    let m;
+    if (/^(-{3,}|\*{3,})$/.test(t)) { fecharPar(); fecharLista(); html += "<hr>"; }
+    else if ((m = t.match(/^(#{1,3})\s+(.*)/))) { fecharPar(); fecharLista(); html += `<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`; }
+    else if ((m = l.match(/^\s*[-*]\s+(.*)/))) { fecharPar(); if (lista !== "ul") { fecharLista(); html += "<ul>"; lista = "ul"; } html += `<li>${inline(m[1])}</li>`; }
+    else if ((m = l.match(/^\s*\d+[.)]\s+(.*)/))) { fecharPar(); if (lista !== "ol") { fecharLista(); html += "<ol>"; lista = "ol"; } html += `<li>${inline(m[1])}</li>`; }
+    else if ((m = t.match(/^>\s?(.*)/))) { fecharPar(); fecharLista(); html += `<blockquote>${inline(m[1])}</blockquote>`; }
+    else { fecharLista(); par.push(t); }
+  }
+  fecharPar(); fecharLista(); fecharTabela();
+  return html;
+}
+
+/* ---------------- chat ---------------- */
+function noFim() { return caixaMsgs.scrollHeight - caixaMsgs.scrollTop - caixaMsgs.clientHeight < 120; }
+function rolar(forcar) { if (forcar || noFim()) caixaMsgs.scrollTop = caixaMsgs.scrollHeight; }
+
+function addJogador(texto, hora) {
+  const linha = document.createElement("div"); linha.className = "linha-jogador";
+  const d = document.createElement("div"); d.className = "msg jogador"; d.textContent = texto;
+  if (hora) { const h = document.createElement("span"); h.className = "hora"; h.textContent = hora; d.appendChild(h); }
+  linha.appendChild(d); lista.appendChild(linha);
+}
+function novaNarracao() {
+  const d = document.createElement("div"); d.className = "msg narrador";
+  const extras = document.createElement("div"); const corpo = document.createElement("div");
+  d.append(extras, corpo); lista.appendChild(d);
+  return { d, extras, corpo, texto: "" };
+}
+function addFerramenta(n, ev) {
+  if (ev.cat === "dados") {
+    const p = document.createElement("div"); p.className = "dado"; p.textContent = "🎲 " + ev.texto; n.extras.appendChild(p);
+  } else {
+    let c = n.extras.querySelector(".chips");
+    if (!c) { c = document.createElement("div"); c.className = "chips"; n.extras.appendChild(c); }
+    const s = document.createElement("span"); s.className = "chip";
+    s.textContent = ({ edicao: "✎ ", leitura: "📖 " }[ev.cat] || "• ") + ev.texto; c.appendChild(s);
+  }
+}
+
+async function carregarHistorico() {
+  const r = await fetch("/api/historico"); const j = await r.json();
+  lista.innerHTML = "";
+  for (const m of j.mensagens) {
+    if (m.quem === "jogador") addJogador(m.texto, m.hora);
+    else {
+      const n = novaNarracao();
+      (m.ferramentas || []).forEach(f => addFerramenta(n, f));
+      n.corpo.innerHTML = markdown(m.texto || "");
+    }
+  }
+  if (!j.mensagens.length) {
+    lista.innerHTML = '<div class="msg narrador vazio">A conversa com o Narrador continua daqui. Escreva o que o seu personagem faz.</div>';
+  }
+  rolar(true);
+  if (j.ocupado) esperarLivre();
+  else if (j.inicial) enviar(j.inicial, true);
+}
+async function esperarLivre() {
+  setOcupado(true, true);
+  const t = setInterval(async () => {
+    const j = await (await fetch("/api/historico")).json();
+    if (!j.ocupado) { clearInterval(t); setOcupado(false); carregarHistorico(); }
+  }, 2500);
+}
+
+function setOcupado(v, semParar) {
+  ocupado = v; $("#enviar").disabled = v; $("#parar").hidden = !v || !!semParar;
+}
+
+async function enviar(texto, nova) {
+  if (ocupado || !texto.trim()) return;
+  if (lista.querySelector(".vazio")) lista.innerHTML = "";
+  addJogador(texto);
+  setOcupado(true);
+  const n = novaNarracao();
+  const pens = document.createElement("div"); pens.className = "digitando";
+  pens.innerHTML = "O Narrador pensa<span>…</span>"; n.d.appendChild(pens);
+  rolar(true);
+  try {
+    const r = await fetch("/api/enviar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto, nova: !!nova }) });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.erro || r.statusText); }
+    const leitor = r.body.getReader(); const dec = new TextDecoder(); let buf = "";
+    while (true) {
+      const { value, done } = await leitor.read(); if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const linha = buf.slice(0, i); buf = buf.slice(i + 1);
+        if (!linha.trim()) continue;
+        const ev = JSON.parse(linha);
+        if (ev.tipo === "texto") { n.texto += ev.texto; n.corpo.innerHTML = markdown(n.texto); }
+        else if (ev.tipo === "ferramenta" || ev.tipo === "dados") addFerramenta(n, ev.tipo === "dados" ? { cat: "dados", texto: ev.texto } : ev);
+        else if (ev.tipo === "erro") { const e = document.createElement("div"); e.className = "erro"; e.textContent = ev.texto; n.d.appendChild(e); }
+        rolar();
+      }
+    }
+  } catch (e) {
+    const d = document.createElement("div"); d.className = "erro"; d.textContent = "Erro: " + e.message; n.d.appendChild(d);
+  } finally {
+    pens.remove(); setOcupado(false); atualizarFicha(); campo.focus(); rolar();
+  }
+}
+
+$("#form").addEventListener("submit", e => { e.preventDefault(); const t = campo.value; campo.value = ""; ajustar(); enviar(t); });
+campo.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#form").requestSubmit(); } });
+function ajustar() { campo.style.height = "auto"; campo.style.height = Math.min(campo.scrollHeight, 220) + "px"; }
+campo.addEventListener("input", ajustar);
+$("#parar").addEventListener("click", () => fetch("/api/parar", { method: "POST", body: "{}" }));
+$("#botaoFicha").addEventListener("click", () => document.body.classList.toggle("ficha-aberta"));
+
+/* ---------------- configurações ---------------- */
+const NOMES_ESFORCO = { low: "baixo", medium: "médio", high: "alto", xhigh: "muito alto", max: "máximo" };
+function mostrarNarrador(c) {
+  $("#narradorTopo").textContent = c.provedor === "deepseek"
+    ? "DeepSeek · " + (c.modelo_deepseek || "deepseek-chat")
+    : "Claude · " + (c.modelo_claude || "padrão") + (c.esforco ? " · " + NOMES_ESFORCO[c.esforco] : "");
+}
+function trocarBlocos() {
+  const ds = $("#cfgProvedor").value === "deepseek";
+  $("#blocoDeepseek").hidden = !ds; $("#blocoClaude").hidden = ds;
+}
+async function abrirConfig() {
+  const c = await (await fetch("/api/config")).json();
+  $("#cfgNova").checked = !!c.nova_conversa_ao_iniciar;
+  $("#cfgProvedor").value = c.provedor;
+  $("#cfgModeloClaude").value = c.modelo_claude;
+  $("#cfgEsforco").value = c.esforco;
+  $("#cfgModeloDeepseek").value = c.modelo_deepseek;
+  $("#cfgChave").value = "";
+  $("#notaChave").innerHTML = c.tem_chave_deepseek
+    ? "Chave já salva. Deixe em branco para manter a atual."
+    : 'Crie a sua em <a href="https://platform.deepseek.com/api_keys" target="_blank">platform.deepseek.com</a> (precisa de alguns dólares de crédito).';
+  $("#cfgStatus").textContent = "";
+  trocarBlocos();
+  $("#config").hidden = false;
+  atualizarModelos();
+}
+
+/* modelos de IA local */
+let timerModelos = null;
+async function atualizarModelos() {
+  clearTimeout(timerModelos);
+  let s;
+  try { s = await (await fetch("/api/modelos")).json(); } catch (e) { return; }
+  const caixa = $("#modelos");
+  caixa.innerHTML = "";
+  for (const c of s.componentes) {
+    const linha = document.createElement("div");
+    linha.className = "modelo";
+    const info = document.createElement("div");
+    info.className = "info";
+    info.textContent = c.nome + " ";
+    const sub = document.createElement("small");
+    sub.textContent = c.descricao + " " + c.tamanho + ".";
+    info.appendChild(sub);
+    linha.appendChild(info);
+    if (s.rodando === c.id) {
+      const e = document.createElement("span"); e.className = "estado"; e.style.color = "var(--ouro)";
+      e.textContent = "baixando…"; linha.appendChild(e);
+    } else if (c.instalado) {
+      const e = document.createElement("span"); e.className = "estado"; e.textContent = "✓ instalado";
+      linha.appendChild(e);
+    } else if (!c.disponivel) {
+      const e = document.createElement("span"); e.className = "estado"; e.style.color = "var(--fraco)";
+      e.textContent = "sem placa NVIDIA"; linha.appendChild(e);
+    } else {
+      const b = document.createElement("button"); b.type = "button"; b.className = "sec";
+      b.textContent = "Baixar"; b.disabled = !!s.rodando;
+      b.addEventListener("click", async () => {
+        b.disabled = true; b.textContent = "Iniciando…";
+        const j = await (await fetch("/api/modelos", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ componente: c.id }) })).json();
+        if (!j.ok) { b.textContent = "Baixar"; b.disabled = false; const st = $("#cfgStatus"); st.style.color = "var(--sangue-vivo)"; st.textContent = j.erro; return; }
+        setTimeout(atualizarModelos, 800);
+      });
+      linha.appendChild(b);
+    }
+    caixa.appendChild(linha);
+  }
+  const log = $("#modelosLog");
+  log.style.display = s.log && s.log.length ? "block" : "none";
+  log.textContent = (s.log || []).join("\n");
+  log.scrollTop = log.scrollHeight;
+  $("#versaoMesa").textContent = s.versao
+    ? `Versão da mesa: ${s.versao.sha.slice(0, 7)} (${s.versao.data}) · atualiza sozinha ao abrir`
+    : "";
+  if (s.rodando && !$("#config").hidden) timerModelos = setTimeout(atualizarModelos, 2000);
+}
+$("#botaoConfig").addEventListener("click", abrirConfig);
+$("#cfgProvedor").addEventListener("change", trocarBlocos);
+$("#cfgCancelar").addEventListener("click", () => { $("#config").hidden = true; });
+$("#config").addEventListener("click", e => { if (e.target.id === "config") $("#config").hidden = true; });
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("#config").hidden = true; });
+$("#formConfig").addEventListener("submit", async e => {
+  e.preventDefault();
+  const dados = {
+    nova_conversa_ao_iniciar: $("#cfgNova").checked,
+    provedor: $("#cfgProvedor").value,
+    modelo_claude: $("#cfgModeloClaude").value,
+    esforco: $("#cfgEsforco").value,
+    modelo_deepseek: $("#cfgModeloDeepseek").value.trim() || "deepseek-chat",
+    chave_deepseek: $("#cfgChave").value.trim(),
+  };
+  const st = $("#cfgStatus");
+  if (dados.provedor === "deepseek" && !dados.chave_deepseek && !$("#notaChave").textContent.startsWith("Chave já")) {
+    st.style.color = "var(--sangue-vivo)"; st.textContent = "Cole a chave da DeepSeek."; return;
+  }
+  try {
+    const j = await (await fetch("/api/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dados) })).json();
+    mostrarNarrador(j.config);
+    st.style.color = "var(--ok)";
+    st.textContent = j.trocou_provedor ? "Salvo. A próxima mensagem começa uma conversa nova." : "Salvo.";
+    setTimeout(() => { $("#config").hidden = true; }, j.trocou_provedor ? 1800 : 700);
+  } catch (err) {
+    st.style.color = "var(--sangue-vivo)"; st.textContent = "Erro ao salvar: " + err.message;
+  }
+});
+fetch("/api/config").then(r => r.json()).then(mostrarNarrador).catch(() => {});
+
+/* ---------------- ficha ---------------- */
+const pontos = (v, max = 5) => {
+  const m = Math.max(max, v || 0);
+  return `<span class="pontos">${"●".repeat(v || 0)}<span class="v">${"○".repeat(m - (v || 0))}</span></span>`;
+};
+const caixas = (cheias, total, extra = "") =>
+  `<div class="caixas">${Array.from({ length: total }, (_, i) => `<span class="cx ${extra} ${i < cheias ? "cheia" : ""}"></span>`).join("")}</div>`;
+const semPag = s => (s || "").replace(/\s*\(p\.\s*\d+\)/g, "").trim();
+
+const attr = s => esc(String(s || "")).replace(/"/g, "&quot;");
+const D = (chave, extra) => {
+  const t = [GLOSSARIO[chave], extra].filter(Boolean).join("\n\n");
+  return t ? ` data-dica="${attr(t)}"` : "";
+};
+function grupoHtml(grupos, chave) {
+  return `<div class="grade">${grupos.map(g => `<div><h4>${esc(g.grupo)}</h4>${g.itens.map(it =>
+    `<div class="carac ${it.valor ? "" : "zero"}" data-k="${chave}:${attr(it.nome)}" data-v="${it.valor}"${D(it.nome, it.nota)}>
+       <span class="n">${esc(it.nome)}</span>${pontos(it.valor)}</div>`).join("")}</div>`).join("")}</div>`;
+}
+/* "Ofuscação 2 (Manto das Sombras, Presença Invisível) · Animalismo 1 (...)" -> etiquetas com explicação */
+function etiquetas(texto) {
+  return `<div class="etiquetas">${texto.split(/\s*·\s*/).filter(Boolean).map(parte => {
+    const m = parte.match(/^([^\d(]+?)\s*(\d+)?\s*(?:\((.*)\))?$/);
+    const nome = m ? m[1].trim() : parte, nivel = m && m[2], dentro = m && m[3];
+    const poderes = (dentro || "").split(/\s*,\s*/).filter(p => GLOSSARIO[p]).map(p => GLOSSARIO[p]);
+    return `<span class="etq"${D(nome, poderes.join("\n\n"))}>${esc(nome)}${nivel ? ` <b>${nivel}</b>` : ""}${
+      dentro ? `<small>${esc(dentro)}</small>` : ""}</span>`;
+  }).join("")}</div>`;
+}
+
+function render(f, cena) {
+  const el = $("#ficha");
+  const topo = [cena["Noite no jogo"], cena["Local"]].filter(Boolean).map(s => s.split(";")[0]).join(" · ");
+  $("#cenaTopo").textContent = topo;
+  if (!f) { el.innerHTML = '<div class="vazio">Nenhuma ficha em personagens/.</div>'; return; }
+  const cab = Object.fromEntries(f.cabecalho);
+  const s = f.sangue, w = f.fdv;
+  const danos = f.vitalidade.filter(v => v.dano);
+  const ultimo = danos.length ? danos[danos.length - 1] : null;
+  const penAtual = ultimo ? ultimo.pen : "0";
+  el.innerHTML = `
+    <h2>${esc(f.nome)}</h2>
+    <div class="sub">${[
+      cab["Clã"] && `<span${D(cab["Clã"]) || D("Clã")}>${esc(cab["Clã"])}</span>`,
+      cab["Geração"] && `<span${D("Geração")}>${esc(cab["Geração"])} geração</span>`,
+      cab["Seita"] && `<span${D(cab["Seita"]) || D("Seita")}>${esc(cab["Seita"])}</span>`].filter(Boolean).join(" · ")}</div>
+    ${cab["Senhor (Sire)"] ? `<div class="sub"><span${D("Senhor")}>Senhor:</span> ${esc(cab["Senhor (Sire)"])}</div>` : ""}
+    <div class="sub"><span${D(semPag(cab["Natureza"]), GLOSSARIO["Natureza"])}>${esc(semPag(cab["Natureza"]))}</span> /
+      <span${D(semPag(cab["Comportamento"]), GLOSSARIO["Comportamento"])}>${esc(semPag(cab["Comportamento"]))}</span></div>
+
+    <div class="bloco"><h3>Cena</h3><div class="cena-card">
+      ${cena["Noite no jogo"] ? `<div><b>Noite:</b> ${esc(cena["Noite no jogo"])}</div>` : ""}
+      ${cena["Local"] ? `<div><b>Local:</b> ${esc(cena["Local"])}</div>` : ""}
+    </div></div>
+
+    <div class="bloco"><h3>Vitais</h3>
+      ${s ? `<div data-k="sangue" data-v="${s.atual}"${D("Pontos de Sangue")}><div class="trilha"><span class="rot">Pontos de Sangue</span>
+        <span class="num">${s.atual} / ${s.max} · ${s.turno} por turno</span></div>${caixas(s.atual, s.max)}</div>` : ""}
+      ${w ? `<div style="margin-top:14px" data-k="fdv" data-v="${w.atual}/${w.perm}"${D("Força de Vontade")}><div class="trilha"><span class="rot">Força de Vontade</span>
+        <span class="num">${w.atual} / ${w.perm}</span></div>${pontos(w.perm, 10)}${caixas(w.atual, 10, "fdv")}</div>` : ""}
+      ${f.humanidade != null ? `<div style="margin-top:14px" class="trilha" data-k="hum" data-v="${f.humanidade}"${D("Humanidade")}>
+        <span class="rot">Humanidade</span>${pontos(f.humanidade, 10)}</div>` : ""}
+    </div>
+
+    <div class="bloco" data-k="vit" data-v="${danos.map(d => d.dano).join("")}"><h3${D("Vitalidade")}>Vitalidade</h3>
+      <div class="vit">${f.vitalidade.map(v => `
+        <span class="${ultimo === v ? "atual" : ""}"${D(v.nivel)}>${esc(v.nivel)}</span><span class="pen">${esc(v.pen)}</span>
+        <span class="cx ${v.dano ? "dano" : ""}">${v.dano === "X" ? "✕" : v.dano ? "/" : ""}</span>`).join("")}</div>
+      <div class="penalidade"${D("Penalidade atual")}>Penalidade atual: <b>${esc(penAtual === "—" ? "não pode agir" : penAtual)}</b></div>
+    </div>
+
+    <div class="bloco"><h3>Atributos</h3>${grupoHtml(f.atributos, "at")}</div>
+
+    <div class="bloco ${ocultarZeros ? "oculta-zero" : ""}" id="blocoHab"><h3>Habilidades
+      <span class="alternar" id="altZeros">${ocultarZeros ? "mostrar todas" : "ocultar zeradas"}</span></h3>
+      ${grupoHtml(f.habilidades, "hab")}
+      ${f.especializacoes ? `<div class="vant" style="margin-top:8px"><span class="k"${D("Especializações")}>Especializações</span>${esc(f.especializacoes)}</div>` : ""}
+    </div>
+
+    <div class="bloco"><h3>Vantagens</h3>${f.vantagens.map(([k, v]) =>
+      `<div class="vant" data-k="vant:${attr(k)}" data-v="${attr(v)}"><span class="k"${D(k)}>${esc(k)}</span>${etiquetas(v)}</div>`).join("")}</div>
+
+    <div class="bloco" data-k="xp" data-v="${f.xp.disp}/${f.xp.total}"><h3${D("Experiência")}>Experiência</h3>
+      <div class="trilha"><span class="rot">Disponível</span><span class="num">${f.xp.disp} (total ganho ${f.xp.total})</span></div></div>
+
+    ${Object.entries(f.extras).map(([k, v]) => `<div class="bloco"><details><summary>${esc(k)}</summary><div class="txt">${esc(v)}</div></details></div>`).join("")}
+  `;
+  $("#altZeros").addEventListener("click", () => {
+    ocultarZeros = !ocultarZeros;
+    try { localStorage.setItem("ocultarZeros", ocultarZeros ? "1" : "0"); } catch (e) {}
+    $("#blocoHab").classList.toggle("oculta-zero", ocultarZeros);
+    $("#altZeros").textContent = ocultarZeros ? "mostrar todas" : "ocultar zeradas";
+  });
+  const atual = {};
+  el.querySelectorAll("[data-k]").forEach(n => {
+    const k = n.dataset.k; atual[k] = n.dataset.v;
+    if (k in anterior && anterior[k] !== n.dataset.v) n.classList.add("mudou");
+  });
+  anterior = atual;
+}
+
+let ultimoConteudo = "";
+async function atualizarFicha() {
+  try {
+    const j = await (await fetch("/api/estado?v=" + versao)).json();
+    if (j.igual) return;
+    versao = String(j.versao);
+    const conteudo = JSON.stringify([j.ficha, j.cena]);
+    if (conteudo === ultimoConteudo) return;          // nada mudou de verdade: não redesenha
+    ultimoConteudo = conteudo;
+    const abertos = [...document.querySelectorAll("#ficha details[open] summary")].map(s => s.textContent);
+    render(j.ficha, j.cena || {});
+    document.querySelectorAll("#ficha details summary").forEach(s => {
+      if (abertos.includes(s.textContent)) s.parentElement.open = true;
+    });
+  } catch (e) { /* servidor fechado: tenta de novo no próximo ciclo */ }
+}
+
+/* ---------------- explicações ao passar o mouse ---------------- */
+const GLOSSARIO = {
+  // Atributos
+  "Força": "Força física bruta. Soma no dano de socos, chutes e armas brancas, e define quanto peso você ergue.",
+  "Destreza": "Agilidade, coordenação e reflexos. Base dos ataques, da esquiva e de tudo que pede mãos precisas.",
+  "Vigor": "Resistência do corpo. Vampiros usam o Vigor para absorver dano de contusão e letal.",
+  "Carisma": "Capacidade de atrair, cativar e fazer os outros gostarem de você.",
+  "Manipulação": "Capacidade de convencer, enganar e levar os outros a fazer o que você quer.",
+  "Aparência": "O impacto da sua imagem. Nosferatu têm Aparência 0 e falham em testes que dependem dela (p. 75).",
+  "Percepção": "Notar o que está ao redor: detalhes, sons, cheiros, algo fora do lugar.",
+  "Inteligência": "Memória, raciocínio lógico e capacidade de aprender e resolver problemas.",
+  "Raciocínio": "Pensar rápido e reagir a imprevistos. Entra na iniciativa do combate (Raciocínio + Prontidão).",
+  // Talentos
+  "Prontidão": "Estar atento ao perigo. Entra na iniciativa e em testes para perceber emboscadas.",
+  "Esportes": "Correr, saltar, escalar, nadar, arremessar.",
+  "Briga": "Luta desarmada: socos, chutes, agarrar, imobilizar.",
+  "Esquiva": "Sair do caminho de golpes e tiros. Cada sucesso cancela um sucesso do ataque.",
+  "Empatia": "Perceber o que os outros sentem e se estão mentindo.",
+  "Expressão": "Comunicar ideias e emoções: escrita, poesia, discursos.",
+  "Intimidação": "Fazer os outros terem medo de você, de forma sutil ou explícita.",
+  "Liderança": "Fazer os outros seguirem você e obedecerem às suas ordens.",
+  "Manha": "Conhecimento das ruas: gírias, quem vende o quê, como se virar na noite.",
+  "Lábia": "Enganar, blefar e enrolar com conversa.",
+  // Perícias
+  "Empatia c/ Animais": "Entender e lidar com animais, acalmá-los ou treiná-los.",
+  "Ofícios": "Trabalhos manuais e técnicos: marcenaria, mecânica, consertos.",
+  "Condução": "Dirigir veículos em situações difíceis: perseguições, fugas, manobras.",
+  "Etiqueta": "Saber se portar em cada ambiente, da corte do Príncipe a um culto.",
+  "Armas de Fogo": "Usar, manter e reconhecer armas de fogo.",
+  "Armas Brancas": "Lutar com facas, bastões, espadas e outras armas de mão.",
+  "Performance": "Atuar, cantar, tocar instrumentos, dançar diante de um público.",
+  "Segurança": "Fechaduras, alarmes, câmeras: abrir, desativar, contornar.",
+  "Furtividade": "Mover-se sem ser visto nem ouvido; seguir alguém sem ser notado.",
+  "Sobrevivência": "Virar-se em ambientes hostis: mata, mangue, abrigo, rastros.",
+  // Conhecimentos
+  "Acadêmicos": "Cultura geral: história, artes, filosofia, literatura.",
+  "Computador": "Usar, programar e invadir sistemas e redes.",
+  "Finanças": "Dinheiro, contabilidade, investimentos, seguir o rastro de transações.",
+  "Investigação": "Procurar pistas, examinar cenas, ligar os pontos.",
+  "Direito": "Leis, processos, polícia e burocracia da justiça.",
+  "Linguística": "Outras línguas. Cada ponto é um idioma a mais além do nativo.",
+  "Medicina": "Primeiros socorros, anatomia, tratamento de ferimentos e doenças.",
+  "Ocultismo": "Saber sobre o sobrenatural, lendas, rituais. Nem tudo é verdade.",
+  "Política": "Como o poder funciona: governo, partidos e, na noite, a política dos Membros.",
+  "Ciência": "Física, química, biologia e o método científico.",
+  // Vitais
+  "Pontos de Sangue": "O sangue no seu corpo. Perde 1 ao despertar a cada noite. Gasta-se para curar dano (1 ponto = 1 nível de contusão ou letal), aumentar um Atributo Físico e ativar Disciplinas. O máximo e o gasto por turno dependem da Geração (p. 138-139).",
+  "Força de Vontade": "Determinação. Os círculos são o valor permanente (o que se rola); os quadrados são os pontos atuais (o que se gasta). Gastar 1 ponto dá 1 sucesso automático, ou segura a Besta por um turno num frenesi (p. 136-137).",
+  "Humanidade": "Quanto do ser humano ainda resta em você. Cai quando você comete pecados (teste de Consciência). Quanto mais baixa, mais perto da Besta (p. 134-136, 221).",
+  "Vitalidade": "Os níveis de dano. Cada nível marcado dá a penalidade da linha mais baixa ferida a todas as ações. / = contusão ou letal, X = agravado (fogo, sol, presas e garras sobrenaturais).",
+  "Penalidade atual": "Dados que você perde em todas as ações por causa dos ferimentos.",
+  "Escoriado": "Arranhões e hematomas. Sem penalidade.",
+  "Machucado": "Ferimentos leves. -1 dado nas ações.",
+  "Ferido": "Ferimentos que atrapalham. -1 dado nas ações.",
+  "Ferido gravemente": "Ferimentos sérios. -2 dados nas ações.",
+  "Espancado": "Muito ferido. -2 dados nas ações.",
+  "Aleijado": "Mal consegue se mexer. -5 dados nas ações, e só se arrasta.",
+  "Incapacitado": "Não pode agir. Um vampiro abaixo disso entra em torpor ou sofre a Morte Final (p. 216).",
+  "Experiência": "Pontos ganhos ao fim de cada sessão para melhorar a ficha (custos na p. 141-143).",
+  "Especializações": "Uma área em que você é especialmente bom (só com 4+ na Característica): cada 10 conta e é rolado de novo.",
+  // Cabeçalho
+  "Clã": "A linhagem vampírica, herdada do seu Senhor. Define as Disciplinas do clã e a sua maldição.",
+  "Nosferatu": "Ratos de Esgoto. Deformados pelo Abraço (Aparência 0), escondidos nos esgotos e túneis, mestres em segredos e informação. Disciplinas: Animalismo, Ofuscação, Potência.",
+  "Geração": "A distância até Caim. Quanto mais baixa, mais sangue você guarda e mais pode gastar por turno.",
+  "Seita": "O grupo político de Membros a que você pertence.",
+  "Camarilla": "A seita que defende a Máscara e as Tradições. Governa a cidade através do Príncipe.",
+  "Senhor": "O vampiro que fez o seu Abraço.",
+  "Natureza": "Quem você é por dentro. Agir de acordo com ela pode recuperar Força de Vontade.",
+  "Comportamento": "A máscara que você mostra aos outros. Pode ser diferente da Natureza.",
+  "Tradicionalista": "Natureza: valoriza o costume, a ordem e o que já deu certo. Recupera Força de Vontade quando preserva o que é estabelecido.",
+  "Conformista": "Comportamento: segue o grupo e quem lidera, evita se destacar.",
+  // Vantagens
+  "Disciplinas": "Os poderes sobrenaturais do sangue. Cada ponto libera um poder novo.",
+  "Antecedentes": "Recursos e relações fora da ficha: contatos, dinheiro, aliados, mentor.",
+  "Virtudes": "A base moral. Consciência e Autocontrole definem a Humanidade inicial; Coragem, a Força de Vontade.",
+  "Ofuscação": "Disciplina de esconder-se da mente dos outros. Não funciona contra câmeras e gravações (p. 166).",
+  "Manto das Sombras": "Ofuscação 1: fica oculto enquanto estiver parado, em silêncio, na sombra. Mover-se ou atacar quebra o efeito.",
+  "Presença Invisível": "Ofuscação 2: anda sem ser visto. Falar, atacar ou chamar atenção pode revelá-lo (teste de Raciocínio + Furtividade).",
+  "Animalismo": "Disciplina de domínio sobre os animais e sobre a Besta interior (p. 146).",
+  "Sussurros Selvagens": "Animalismo 1: olhando nos olhos de um animal, você conversa com ele.",
+  "Potência": "Disciplina de força sobrenatural (p. 170).",
+  "Contatos": "Pessoas que te passam informação. Cada ponto é uma rede de fontes.",
+  "Mentor": "Um Membro mais velho que te orienta e protege, por interesse próprio.",
+  "Recursos": "Dinheiro e bens. 1 ponto: o suficiente para viver modestamente.",
+  "Aliados": "Mortais que te ajudam de verdade, quando você precisa.",
+  "Rebanho": "Mortais dos quais você se alimenta com facilidade.",
+  "Influência": "Poder sobre instituições mortais: polícia, imprensa, governo.",
+  "Status": "Prestígio entre os Membros da cidade.",
+  "Lacaios": "Servos leais, muitas vezes carniçais.",
+  "Consciência": "Senso de certo e errado. Rola-se para não perder Humanidade depois de um pecado.",
+  "Autocontrole": "Domínio sobre a Besta. Rola-se para resistir ao frenesi (a parada nunca passa dos Pontos de Sangue).",
+  "Coragem": "Enfrentar o medo. Rola-se contra o Rötschreck, o pavor do fogo e do sol.",
+};
+
+const dica = document.createElement("div"); dica.id = "dica"; document.body.appendChild(dica);
+document.addEventListener("mouseover", e => {
+  const alvo = e.target.closest("[data-dica]");
+  if (!alvo || !alvo.dataset.dica) { dica.style.opacity = 0; return; }
+  dica.textContent = alvo.dataset.dica; dica.style.opacity = 1;
+});
+document.addEventListener("mousemove", e => {
+  if (dica.style.opacity !== "1") return;
+  const r = dica.getBoundingClientRect();
+  let x = e.clientX - r.width - 16, y = e.clientY + 16;
+  if (x < 8) x = e.clientX + 16;
+  if (y + r.height > innerHeight - 8) y = e.clientY - r.height - 12;
+  dica.style.left = x + "px"; dica.style.top = y + "px";
+});
+
+atualizarFicha();
+setInterval(atualizarFicha, 1500);
+carregarHistorico();
+</script>
+</body>
+</html>

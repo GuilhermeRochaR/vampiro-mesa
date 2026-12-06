@@ -1,0 +1,128 @@
+# Mesa de Vampiro: A Máscara com o Claude Code
+
+O Claude é o Narrador; você joga pelo terminal ou pela interface gráfica. A crônica fica salva nos arquivos desta pasta,
+então dá pra parar e continuar em qualquer dia.
+
+## Instalação fácil (Windows): o instalador
+
+1. Baixe o **[VampiroMesa-Instalador.exe](../../releases/download/instalador/VampiroMesa-Instalador.exe)**
+   (na página do repositório: *Releases* → *Instalador da mesa*).
+2. Rode o instalador. O Windows pode avisar "O Windows protegeu o computador" (o instalador não tem assinatura
+   digital): clique em **Mais informações → Executar assim mesmo**.
+3. No assistente:
+   - **Modelos de IA local** (voz do Narrador e microfone): marque para baixar agora, ou deixe para depois.
+     Dá para baixar a qualquer hora pela engrenagem **⚙ → Modelos de IA local** da mesa.
+   - **Livro de regras**: indique o seu `livro.pdf` e, se tiver, o `livro.txt` (o livro não vem junto: tem direitos autorais).
+4. Uma janela azul instala sozinha o que faltar: Python 3.12, Git, Claude Code e os pacotes.
+5. No fim, deixe marcado **"Entrar na conta do Claude"**: entre com a sua conta, confie na pasta e digite `/exit`.
+   (Sem assinatura do Claude? Use uma chave da DeepSeek: ⚙ → Narrador → DeepSeek.)
+6. Para jogar: atalho **Vampiro - A Máscara** (Menu Iniciar ou Área de Trabalho).
+
+**Atualizações automáticas:** toda vez que você abre a mesa pelo atalho, ela procura uma versão nova no GitHub
+e se atualiza sozinha. A sua campanha, as fichas, o livro, as vozes dos NPCs e as configurações nunca são tocados.
+
+## Para quem desenvolve: publicar atualizações
+
+Esta pasta é o repositório. A atualização automática **não roda aqui** (só nas cópias instaladas, que têm a pasta `.instalacao/`).
+- Mudou algo? Faça o commit e o *Push* no **GitHub Desktop**. Pronto: quem instalou recebe na próxima vez que abrir a mesa.
+- Nunca vão para o GitHub (veja `.gitignore`): `campanha/`, fichas, `livro.pdf`/`livro.txt`, `vozes.json`,
+  `config-interface.json`, `regras-da-casa.md`, músicas e o ambiente do Chatterbox.
+- Gerar o instalador de novo (só se mudar a pasta `instalador/`; não precisa a cada atualização):
+  `py -3.12 instalador/compilar.py --publicar` (precisa do Inno Setup 6 e do GitHub CLI logado: `gh auth login`).
+
+## Instalação manual (Windows, uma vez só)
+
+0. **O livro** — copie o seu PDF do Vampiro 3ª edição para `regras/` com o nome `livro.pdf`.
+   (O `regras/livro.txt` já vem pronto, com o texto e o número de cada página para busca.)
+
+1. **Python 3.12** — baixe em python.org (versão 3.12, não a 3.13: o Kokoro ainda não instala nela).
+   Na instalação, marque "Add python.exe to PATH". Teste no terminal: `py -3.12 --version`
+2. **Voz (Kokoro)** — no terminal:
+   ```
+   py -3.12 -m pip install kokoro soundfile sounddevice
+   ```
+   Na primeira vez que falar, ele baixa o modelo de voz (~330 MB) da internet. Depois disso funciona offline.
+   Roda bem no processador. (Opcional, pra usar a RTX 5060: instale o PyTorch com CUDA 12.8:
+   `py -3.12 -m pip install torch --index-url https://download.pytorch.org/whl/cu128`)
+3. **Teste as ferramentas** dentro desta pasta:
+   ```
+   py -3.12 ferramentas/rolar.py teste 6 7 --motivo "teste"
+   py -3.12 ferramentas/falar.py --teste
+   ```
+   A primeira fala demora (baixa o modelo); as seguintes levam alguns segundos para gerar.
+   Se o comando `py -3.12` não funcionar no seu PC, troque por `python` no `CLAUDE.md`.
+4. **Claude Code** — instale seguindo docs.claude.com (Claude Code) e entre com a sua conta do Claude.
+
+## Jeito mais fácil: Jogar.bat
+
+Dê dois cliques em **`Jogar.bat`**. Abre um menu:
+- **[1] Continuar a campanha atual** — o Narrador retoma de onde parou.
+- **[2] Começar uma campanha nova, do zero** — a atual é guardada em `campanhas-salvas/` antes.
+- **[3] Carregar uma campanha guardada** — troca de campanha (a atual também é guardada).
+
+Depois ele abre sozinho a voz do Narrador, o microfone (F9 fala, F10 cancela) e o Claude Code,
+já aceitando as edições da ficha sem pedir confirmação.
+
+## Como jogar
+
+1. Abra o terminal nesta pasta e rode `claude`.
+2. (Opcional) Monte sua ficha antes, com telas e bolinhas: abra `ferramentas/criar-ficha.html` no navegador,
+   siga as 12 etapas e no fim clique em **Baixar .md** (ou **Copiar ficha**). Salve o arquivo em `personagens/`.
+   Para um personagem de *Lobisomem: O Apocalipse W20*, use `ferramentas/criar-ficha-lobisomem.html`.
+3. Diga: **"Vamos começar a Sessão Zero."** O Narrador monta a crônica e o personagem com você
+   (se a ficha já estiver em `personagens/`, ele só confere e segue para o Prelúdio).
+4. Nas próximas vezes: **"Vamos continuar a crônica."**
+5. Comandos úteis durante o jogo:
+   - `com voz` / `sem voz`
+   - `(pergunta fora do jogo)` — entre parênteses, ex.: `(quanto sangue eu tenho?)`
+   - `fim da sessão` — ele resume, dá experiência e deixa o gancho anotado
+6. Dica: aperte **Shift+Tab** pra deixar o Claude Code aceitar edições automaticamente; assim ele não
+   pede confirmação toda vez que atualizar a ficha. Os comandos de dados e voz já estão liberados em `.claude/settings.json`.
+
+## Jogar falando (microfone + Whisper)
+
+Instalação (uma vez): `py -3.12 -m pip install faster-whisper sounddevice keyboard`
+(o modelo do Whisper, ~1,6 GB, baixa sozinho na primeira vez; roda na placa de vídeo se o PyTorch CUDA estiver instalado).
+
+1. Abra o `claude` no terminal e diga "com voz" (para ouvir o Narrador).
+2. Dê dois cliques em **`Microfone.bat`**. Uma janelinha fica por cima, no canto da tela.
+3. Com o terminal em foco, aperte **F9** e fale: a transcrição aparece na janelinha.
+4. Aperte **F9** de novo: o texto é colado no terminal e enviado. **F10** cancela.
+   Desmarque "Enviar sozinho" se quiser revisar antes de apertar Enter.
+- Se o Ctrl+V não colar no seu terminal, abra com `Microfone.bat --digitar`.
+- Outra tecla: `Microfone.bat --tecla f8`. Erros ficam em `ferramentas/microfone.log`.
+
+## O que tem aqui
+
+| Pasta/arquivo | O quê |
+|---|---|
+| `CLAUDE.md` | Instruções do Narrador (o Claude Code lê sozinho) |
+| `campanha/` | Memória da crônica: estado atual, NPCs, locais, pontas soltas, resumos de sessão |
+| `personagens/` | Fichas |
+| `regras/livro.pdf` e `livro.txt` | O livro e o texto dele para busca (OCR com erros, por isso o PDF fica junto) |
+| `regras/resumo.md`, `indice-livro.md` | Resumo das regras e mapa de páginas |
+| `ferramentas/rolar.py` | Dados de verdade (log em `campanha/rolagens.log`) |
+| `ferramentas/falar.py`, `voz_servidor.py`, `vozes.json` | Voz local com Chatterbox ou Kokoro (o servidor fica aberto com o modelo carregado; abre sozinho na primeira fala; `falar.py --desligar` fecha) |
+| `ferramentas/microfone.py`, `Microfone.bat` | Aperte para falar (Whisper offline) |
+| `Jogar.bat`, `ferramentas/mesa.py` | Menu que abre tudo (continuar / nova / carregar) |
+| `campanhas-salvas/`, `modelos/` | Campanhas guardadas e os arquivos em branco de uma campanha nova |
+| `ferramentas/criar-ficha.html` | Assistente de criação de ficha de Vampiro (abre no navegador) |
+| `ferramentas/criar-ficha-lobisomem.html` | Assistente de criação de ficha de Lobisomem W20 |
+
+## A voz do Narrador
+
+- Motor principal: **Chatterbox** (mais natural, com emoção), instalado à parte em `ferramentas/.venv-chatterbox`
+  (PyTorch com CUDA 12.8 + `chatterbox-tts`). Reserva automática: **Kokoro** (mais rápido e robótico).
+  Para trocar, mude `"_motor"` em `ferramentas/vozes.json` para `"kokoro"` ou `"chatterbox"` e rode
+  `py -3.12 ferramentas/falar.py --desligar` (a próxima fala abre o motor novo).
+- A voz de cada personagem vem de uma gravação de referência de ~10 s em `ferramentas/vozes-ref/`
+  (campo `ref` no `vozes.json`). As atuais foram geradas pelo Kokoro; uma gravação humana limpa
+  (sem música, sem eco) deixa a voz bem mais natural.
+- O Narrador marca a interpretação no texto falado: emoção por trecho e `(pausa)`, `(suspiro)`, `(risada)`…
+  (lista em `ferramentas/voz_marcas.py`). Esses marcadores não são lidos.
+- O Chatterbox usa ~3,5 GB da placa de vídeo; com o Whisper do microfone, uns 6 GB. Feche jogos pesados ao jogar.
+- A primeira palavra leva ~3 s; erros ficam em `campanha/fala.log`.
+
+## Uso
+Uma sessão longa e falada gasta bastante do limite do plano. Se bater no limite, é só esperar renovar:
+o estado fica salvo.

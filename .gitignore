@@ -1,0 +1,31 @@
+# ---- Dados de cada mesa (nunca vão para o GitHub; cada jogador tem os seus) ----
+/campanha/
+/campanhas-salvas/
+/personagens/*
+!/personagens/ficha-modelo.md
+/ferramentas/vozes.json
+/ferramentas/config-interface.json
+/regras/regras-da-casa.md
+/.claude/settings.local.json
+/.instalacao/
+
+# ---- O livro tem direitos autorais: cada um usa a própria cópia ----
+/regras/livro.pdf
+/regras/livro.txt
+
+# ---- Músicas da trilha (cada um coloca as suas) ----
+/ferramentas/trilha/*/*
+!/ferramentas/trilha/*/.gitkeep
+
+# ---- Ambientes, caches, áudios e logs ----
+/ferramentas/.venv-chatterbox/
+__pycache__/
+*.pyc
+*.wav
+!/ferramentas/vozes-ref/*.wav
+*.log
+/ferramentas/.modelos-estado.json
+
+# ---- Saída do compilador do instalador ----
+/instalador/build/
+/instalador/saida/

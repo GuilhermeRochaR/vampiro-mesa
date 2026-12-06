@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(py -3.12 ferramentas/rolar.py:*)",
+      "Bash(py -3.12 ferramentas/falar.py:*)",
+      "Bash(py -3.12 ferramentas/trilha.py:*)",
+      "Bash(python ferramentas/rolar.py:*)",
+      "Bash(python ferramentas/falar.py:*)",
+      "Bash(grep:*)",
+      "Read(**)",
+      "Edit(campanha/**)",
+      "Edit(personagens/**)",
+      "Edit(regras/regras-da-casa.md)",
+      "Edit(ferramentas/vozes.json)",
+      "Write(campanha/**)",
+      "Write(personagens/**)"
+    ]
+  }
+}

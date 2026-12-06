@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Criação de Personagem Lobisomem</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@700&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+/* VOICE occasion, wild and solemn, but a working tool first
+   IDEA a moon-lit field journal: the Garou's record filled trait by trait, the moon phase as the auspice
+   PICTURE the live sheet on the right; on the auspice page the five moons drawn large
+   COLOUR night forest ground, moon-silver ink and dots, ember red for chosen and bonus points
+   TYPE Alegreya SC display + Alegreya Sans text
+   LAYOUT laptop: step rail | page | live sheet; phone: step chips, page, sheet below */
+:root{color-scheme:dark;--bg:#0e1612;--panel:#15211c;--panel2:#1c2b25;--line:#2f4a3f;--ink:#e8eee6;--mut:#a9b8ad;--ember:#d0532f;--ember2:#ff7a52;--moon:#dde5df}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Alegreya SC",Georgia,serif;line-height:1.05;margin:0;font-weight:700}
+h1{font-size:clamp(24px,3.2vw,32px)}
+h2{font-size:clamp(30px,4.2vw,44px);text-wrap:balance}
+h3{font-size:22px;margin:18px 0 8px}
+p{margin:6px 0 12px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px max(3vw,16px);border-bottom:1px solid var(--line);background:linear-gradient(#17271f,var(--bg))}
+.top small{color:var(--mut)}
+.app{display:grid;grid-template-columns:220px minmax(0,1fr) 300px;gap:24px;max-width:1300px;margin:0 auto;padding:20px max(3vw,16px) 40px}
+.rail{display:flex;flex-direction:column;gap:4px;position:sticky;top:12px;align-self:start}
+.rail button{all:unset;cursor:pointer;padding:8px 12px;border-radius:8px;color:var(--mut);display:flex;gap:10px;align-items:center;min-height:38px}
+.rail button .n{width:24px;height:24px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:13px;flex:none}
+.rail button.on{background:var(--panel2);color:var(--ink)}
+.rail button.on .n{background:var(--ember);border-color:var(--ember);color:#fff}
+.rail button.ok .n{border-color:var(--moon);color:var(--moon)}
+.rail button:focus-visible,.btn:focus-visible,.card:focus-visible,.dot:focus-visible,.seg button:focus-visible,[data-tip]:focus-visible{outline:2px solid var(--ember2);outline-offset:2px}
+.page{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,34px);min-height:520px}
+.lead{color:var(--mut);max-width:64ch}
+.ref{color:var(--mut);font-size:14px}
+label{display:block;font-weight:700;margin:14px 0 6px}
+input[type=text],textarea,select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#0b120f;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+textarea{min-height:90px;resize:vertical}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--ember2);outline-offset:1px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{all:unset;cursor:pointer;padding:8px 14px;border:1px solid var(--line);border-radius:99px;font-size:15px}
+.chip.on{background:var(--ember);border-color:var(--ember);color:#fff}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-top:10px}
+.card{all:unset;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-start;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+.card b{font-family:"Alegreya SC",serif;font-size:22px;display:block;line-height:1.1}
+.card span{color:var(--mut);font-size:14px;display:block}
+.card .big{font-family:"Alegreya SC",serif;font-size:15px;color:var(--moon);margin-top:6px}
+.card.on{border-color:var(--ember);box-shadow:inset 0 0 0 1px var(--ember);background:#2a2018}
+.card.dim{opacity:.55}
+.moons{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:12px}
+.moons .card{text-align:center;padding:14px 8px}
+.moons svg{width:min(92px,100%);height:auto;display:block;margin:0 auto 8px}
+.detail{margin-top:16px;padding:16px;border-left:3px solid var(--ember);background:#0b120f;border-radius:0 10px 10px 0}
+.grp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.gbox{background:var(--panel2);border-radius:12px;padding:12px 14px}
+.ghead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.ghead strong{font-family:"Alegreya SC",serif;font-size:20px}
+.left{font-size:14px;color:var(--mut)}
+.left.bad{color:var(--ember2)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{all:unset;cursor:pointer;padding:4px 10px;font-size:14px;min-width:20px;text-align:center}
+.seg button.on{background:var(--ember);color:#fff}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:36px;border-bottom:1px dotted #2c4339}
+.row:last-child{border-bottom:0}
+.row .nm{font-size:15px}
+.tag{font-size:12px;padding:1px 7px;border-radius:99px;border:1px solid var(--ember2);color:var(--ember2);margin-left:6px;white-space:nowrap}
+.tag.r{background:var(--ember);color:#fff;border-color:var(--ember)}
+.dots{display:flex;gap:4px;flex:none}
+.dot{all:unset;cursor:pointer;width:17px;height:17px;border-radius:50%;border:1.5px solid var(--moon);display:inline-block}
+.dot.f{background:var(--moon)}
+.dot.b{background:var(--ember);border-color:var(--ember)}
+.dot.x{opacity:.3;cursor:not-allowed}
+.rod{display:flex;gap:3px;flex:none}
+.rod i{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--moon);display:inline-block}
+.rod i.f{background:var(--moon)}
+.rod i.b{background:var(--ember);border-color:var(--ember)}
+.bgrp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:14px;margin-top:14px}
+.bgrp .row>span:last-child{display:flex;align-items:center}
+.pm{display:flex;align-items:center;gap:6px;margin-left:10px}
+.pm button{all:unset;cursor:pointer;width:30px;height:30px;border:1px solid var(--line);border-radius:6px;display:grid;place-items:center;font-weight:700}
+.pm button:hover{border-color:var(--ember2)}
+.budget{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:baseline;margin:10px 0 4px;padding:12px 14px;background:#0b120f;border-radius:10px}
+.budget .big{font-family:"Alegreya SC",serif;font-size:40px;line-height:1;color:var(--ember2)}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
+.trio div{background:#0b120f;border-radius:10px;padding:12px;text-align:center}
+.trio b{font-family:"Alegreya SC",serif;font-size:34px;display:block;line-height:1;color:var(--moon)}
+details{margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center}
+.nav{display:flex;justify-content:space-between;gap:12px;margin-top:28px;flex-wrap:wrap}
+.btn{all:unset;cursor:pointer;padding:11px 20px;border-radius:9px;border:1px solid var(--line);font-weight:700}
+.btn.p{background:var(--ember);border-color:var(--ember);color:#fff}
+.btn.s{padding:8px 14px;font-size:15px}
+.btn:hover{filter:brightness(1.15)}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.dice{display:inline-block;width:14px;height:14px;border:1.6px solid currentColor;border-radius:3px;margin-right:8px;vertical-align:-2px;position:relative}
+.dice::after{content:"";position:absolute;width:4px;height:4px;border-radius:50%;background:currentColor;left:3.5px;top:3.5px}
+.allrand{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:6px 0 18px;padding:14px;border:1px dashed var(--ember);border-radius:12px}
+.msg{min-height:22px;color:var(--ember2);font-size:15px;margin-top:10px}
+.warn{color:var(--ember2)}
+table.formas{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+table.formas th,table.formas td{padding:5px 6px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+table.formas th:first-child,table.formas td:first-child{text-align:left}
+.scroll{overflow-x:auto}
+.sheet{position:sticky;top:12px;align-self:start;background:#e6e7dc;color:#1b2a22;border-radius:6px;padding:18px 18px 22px;box-shadow:0 18px 40px #0009}
+.sheet h3{margin:0 0 2px;font-size:24px;color:#1d4031}
+.sheet .sub{font-size:14px;color:#56665b;margin-bottom:10px}
+.sheet .sec{font-family:"Alegreya SC",serif;font-size:17px;color:#1d4031;border-bottom:1px solid #a7b3a5;margin:12px 0 4px}
+.sheet .r{display:flex;justify-content:space-between;gap:8px;font-size:14px;align-items:center}
+.sheet .none{color:#77867b;font-size:14px}
+.sdots{display:inline-flex;gap:3px;flex:none}
+.sdots i{width:9px;height:9px;border-radius:50%;border:1.3px solid #1d4031;display:inline-block}
+.sdots i.f{background:#1d4031}
+pre{white-space:pre-wrap;background:#0b120f;border:1px solid var(--line);border-radius:10px;padding:14px;font-size:13px;max-height:420px;overflow:auto}
+[data-tip]{cursor:help;text-decoration:underline dotted color-mix(in srgb,currentColor 45%,transparent);text-underline-offset:3px}
+.card[data-tip]{text-decoration:none}
+#tip{position:fixed;z-index:50;max-width:290px;background:#070b09;color:var(--ink);border:1px solid var(--ember);border-radius:8px;padding:9px 12px;font-size:14px;line-height:1.4;pointer-events:none;opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s;box-shadow:0 10px 30px #000a}
+#tip.on{opacity:1;transform:none}
+#tip b{display:block;font-family:"Alegreya SC",serif;font-size:17px;color:var(--moon);margin-bottom:2px}
+.steps-m{display:none}
+@media(max-width:1100px){.app{grid-template-columns:200px minmax(0,1fr)}.sheet{grid-column:2;position:static}}
+@media(max-width:820px){.app{grid-template-columns:minmax(0,1fr);gap:16px}.rail{display:none}.steps-m{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px}.steps-m button{all:unset;flex:none;padding:7px 12px;border:1px solid var(--line);border-radius:99px;font-size:14px;color:var(--mut);cursor:pointer}.steps-m button.on{background:var(--ember);color:#fff;border-color:var(--ember)}.sheet{grid-column:auto}.grp,.trio{grid-template-columns:minmax(0,1fr)}.grid2{grid-template-columns:minmax(0,1fr)}.moons{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}}
+@media(prefers-reduced-motion:no-preference){.dot{transition:background .15s,transform .15s}.dot:active{transform:scale(1.25)}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Criação de personagem</h1>
+  <small>Lobisomem: O Apocalipse W20 · livro, p. 112-114</small>
+</header>
+<div class="app">
+  <nav class="rail" id="rail" aria-label="Etapas"></nav>
+  <main>
+    <div class="steps-m" id="stepsM"></div>
+    <section class="page" id="page" aria-live="polite"></section>
+  </main>
+  <aside class="sheet" id="sheet" aria-label="Ficha em construção"></aside>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+{
+// ---------- dados (do guia rápido W20) ----------
+const DONS={
+ 'Bênção do Macaco':['Apecraft’s Blessings','Desperta o espírito de uma ferramenta: Raciocínio + Ofícios (dif. 7); cada sucesso baixa 1 na dificuldade do próximo uso de algo feito por humanos.'],
+ 'Corrida Urbana':['City Running','1 Fúria: escala prédios em velocidade normal e facilita Esportes na cidade pela cena.'],
+ 'Mestre do Fogo':['Master of Fire','1 Gnose: pela cena, o fogo causa contusão em vez de agravado.'],
+ 'Persuasão':['Persuasion','Carisma + Lábia (dif. 7): −1 na dificuldade de todos os testes sociais pela cena.'],
+ 'Cheiro de Homem':['Smell of Man','Permanente: animais selvagens perdem 2 dados contra você e tendem a fugir; animais domésticos o tratam como amigo.'],
+ 'Criar Elemento':['Create Element','1 Gnose e teste de Gnose: cria cerca de 30 dm³ de fogo, ar, terra ou água por sucesso.'],
+ 'Raiva Primal':['Primal Anger','Uma vez por cena, sofre 1 nível agravado e ganha 3 de Fúria (pode passar do máximo).'],
+ 'Cabeça de Rato':['Rat Head','1 Gnose, Destreza + Esportes (dif. 7): passa por qualquer fresta onde caiba a cabeça.'],
+ 'Sentir a Wyrm':['Sense Wyrm','Percepção + Ocultismo (dif. 6 a 7): sente a presença da Wyrm por perto. Exige concentração.'],
+ 'Trocar a Pele':['Shed','Destreza + Instinto Primitivo (dif. 7): solta pele e pelo para escapar de agarrões e amarras.'],
+ 'Salto da Lebre':['Hare’s Leap','Força + Esportes (dif. 7), reflexo: dobra a distância dos saltos pela cena (triplica por 1 turno com 1 de Força de Vontade).'],
+ 'Sentidos Aguçados':['Heightened Senses','1 Gnose: sentidos de lobo pela cena; −2 na dificuldade de Percepção nas formas humanas.'],
+ 'Arsenal do Predador':['Predator’s Arsenal','Concentra 1 turno: garras e presas (dano letal) na forma Hominídeo pela cena.'],
+ 'Mente de Presa':['Prey Mind','Raciocínio + Instinto Primitivo (dif. 7 no mato, 9 na cidade): +1 dado por sucesso para fugir e se esconder pela cena.'],
+ 'Sentir a Presa':['Sense Prey','Percepção + Instinto Primitivo (dif. 5 no mato, 7 na cidade): encontra comida para a matilha.'],
+ 'Borrão do Olho Leitoso':['Blur of the Milky Eye','Manipulação + Furtividade (dif. 8): cada sucesso aumenta em 1 a dificuldade para percebê-lo pela cena.'],
+ 'Riso Contagiante':['Infectious Laughter','Manipulação + Expressão (dif. = maior Fúria entre os ouvintes): quem ouve sua risada esquece a raiva.'],
+ 'Cara de Mentiroso':['Liar’s Face','1 Força de Vontade: nenhum humano acredita numa verdade que você disse.'],
+ 'Abrir Lacre':['Open Seal','Teste de Gnose (dif. = Película local): abre quase qualquer coisa trancada.'],
+ 'Cheiro de Água Corrente':['Scent of Running Water','Permanente: +2 na dificuldade de quem tenta rastreá-lo.'],
+ 'Toque da Mãe':['Mother’s Touch','1 Gnose, Inteligência + Empatia (dif. = Fúria do alvo, ou 5): cura 1 nível de qualquer dano por sucesso. Não cura a si mesmo.'],
+ 'Armadilha Espiritual':['Spirit Snare','1 Gnose, Inteligência + Ocultismo (dif. 8): reduz em 2 a Força de Vontade de combate de um espírito pela cena.'],
+ 'Fala Espiritual':['Spirit Speech','Permanente: entende e fala a língua dos espíritos.'],
+ 'Cordão Umbral':['Umbral Tether','Um fio prateado mostra o caminho de volta ao ponto onde entrou na Umbra. Custa 1 Gnose por dia lá dentro.'],
+ 'Presas do Julgamento':['Fangs of Judgment','1 Força de Vontade: por 1 dia, +2 dados de dano natural contra seres que caíram para a Wyrm.'],
+ 'Resistir à Dor':['Resist Pain','1 Força de Vontade: ignora a penalidade de ferimentos pela cena.'],
+ 'Cheiro da Verdadeira Forma':['Scent of the True Form','Percepção + Instinto Primitivo (dif. 6): fareja a natureza real de alguém (Garou e Parentes fácil; vampiros 2 sucessos; magos e fomori 4).'],
+ 'Verdade de Gaia':['Truth of Gaia','Inteligência + Empatia (dif. = Manipulação + Lábia do alvo): sabe o que é verdade e o que é mentira no que foi dito.'],
+ 'Fala das Feras':['Beast Speech','Permanente: conversa com qualquer animal natural.'],
+ 'Chamado da Natureza':['Call of the Wyld','Vigor + Empatia: um uivo que alcança muito longe e inspira os Garou.'],
+ 'Fala Mental':['Mindspeak','1 Força de Vontade por participante: conversa telepática; quem participa perde 2 dados nas outras ações.'],
+ 'Memória Perfeita':['Perfect Recall','1 Gnose: lembra com perfeição qualquer detalhe da vida.'],
+ 'Toque da Queda':['Falling Touch','Força de Vontade (dif. = Vigor + Esportes do alvo): um toque derruba o alvo. Num ataque, custa 1 de Fúria ou Força de Vontade.'],
+ 'Inspiração':['Inspiration','1 Gnose: cada aliado (menos você) ganha 1 de Força de Vontade até o fim da cena.'],
+ 'Táticas de Matilha':['Pack Tactics','1 Força de Vontade: divide dados extras (= sua Liderança) entre quem faz uma manobra de matilha.'],
+ 'Garras Afiadas':['Razor Claws','1 Fúria e 1 turno afiando: garras com +2 dados de dano e dif. −1 pela cena.'],
+ 'Garras de Esporão':['Spur Claws','1 Fúria: a próxima garra que acertar fica cravada no alvo, causando dano até ele arrancar.'],
+ 'Sopro da Natureza':['Breath of the Wyld','Toque + teste de Gnose: o alvo ganha +1 dado em testes Mentais pela cena (e +1 na dificuldade de Fúria).'],
+ 'Pele de Homem':['Man’s Skin','Carisma + Lábia (dif. 7): parece ser do outro gênero por 1 cena por sucesso.'],
+ 'Ressurgência da Natureza':['Wyld Resurgence','1 turno e 1 Gnose: cura 3 níveis de contusão ou 2 de letal na hora.'],
+ 'Cozinhar':['Cooking','Raciocínio + Sobrevivência (dif. 6): transforma lixo numa gororoba nutritiva (1 pessoa por sucesso).'],
+ 'Força Desesperada':['Desperate Strength','Num feito de força, +1 dado para cada nível de contusão que aceitar sofrer.'],
+ 'Resistir a Toxinas':['Resist Toxin','Permanente: imune a venenos comuns; +3 dados contra toxinas da Wyrm.'],
+ 'Cheiro de Mel Doce':['Scent of Sweet Honey','1 Gnose, Raciocínio + Lábia (dif. 7): o alvo atrai insetos e sofre −1 em tudo por 1 hora por sucesso.'],
+ 'Cheiro de Irmão':['Brother’s Scent','1 Gnose, Aparência + Empatia (dif. 6): ninguém que não esteja de guarda repara em nada estranho em você.'],
+ 'Emperrar Armas':['Jam Weapon','1 Gnose, Força de Vontade (dif. = maior FdV armada por perto): armas fabricadas não funcionam por 1 turno por sucesso.'],
+ 'Misericórdia':['Mercy','1 Gnose: pela cena, todo dano que você causa com o corpo vira contusão.'],
+ 'Luz Feérica':['Faerie Light','Raciocínio + Enigmas (dif. 6): uma bola de luz que você controla pela cena.'],
+ 'Duas Línguas':['Two Tongues','1 Força de Vontade: mantém duas conversas ao mesmo tempo e escolhe quem ouve o quê.'],
+ 'Reflexos Relâmpago':['Lightning Reflexes','1 Força de Vontade: por 1 dia, troca a ação por defesa sem teste nem custo.'],
+ 'Semblante de Fenris':['Visage of Fenris','Carisma + Intimidação: parece maior e mais temível; aliados o respeitam e inimigos hesitam.'],
+ 'Controlar Máquina Simples':['Control Simple Machine','1 Força de Vontade, Manipulação + Ofícios (dif. 7): comanda alavancas, trincos e roldanas pela cena.'],
+ 'Diagnóstico':['Diagnostics','Sabe na hora o defeito de uma máquina; com 1 Gnose, conserta na metade do tempo e dos sucessos.'],
+ 'Conectar e Usar':['Plug and Play','1 Força de Vontade: por 1 dia, qualquer computador que usar é compatível com qualquer aparelho.'],
+ 'Tiro de Efeito':['Trick Shot','Permanente: soma a Glória permanente em tiros acrobáticos (não para ferir diretamente).'],
+ 'Olho do Caçador':['Eye of the Hunter','Percepção + Instinto Primitivo (dif. 7): descobre o mais fraco, o mais forte e o líder de um grupo; +1 dado contra o mais fraco.'],
+ 'Assassino Oculto':['Hidden Killer','Inteligência + Furto (dif. 7): as feridas nos corpos parecem facadas, não mordidas.'],
+ 'Lobo à Porta':['Wolf at the Door','Carisma + Instinto Primitivo (dif. = FdV do alvo): o humano passa a temer a natureza selvagem por 1 dia por sucesso.'],
+ 'Aura de Confiança':['Aura of Confidence','Permanente: ninguém consegue ler sua aura nem achar suas falhas.'],
+ 'Falha Fatal':['Fatal Flaw','1 turno, Percepção + Empatia (dif. = Raciocínio + Lábia do alvo): +1 dado de dano contra ele.'],
+ 'Aproveitar a Vantagem':['Seizing the Edge','Permanente: você vence os empates em testes resistidos (1 por cena de graça; os seguintes custam 1 Gnose).'],
+ 'Tecer Sombras':['Shadow Weaving','1 Gnose, Destreza + Ocultismo (dif. 7): molda sombras pela cena; −1 em Furtividade e Intimidação.'],
+ 'Captar Sussurros':['Whisper Catching','1 Força de Vontade: ouve qualquer sussurro num raio de 60 m pela cena.'],
+ 'Orientação dos Céus':['Heaven’s Guidance','Permanente: sempre sabe onde fica o norte e o caminho que fez.'],
+ 'Silêncio':['Silence','Permanente: +2 dados em Destreza + Furtividade.'],
+ 'Velocidade do Pensamento':['Speed of Thought','1 Gnose: dobra a velocidade de corrida pela cena.'],
+ 'Visões do Duat':['Visions of Duat','1 Gnose, Percepção + Ocultismo (dif. 7): vê e ouve fantasmas pela cena.'],
+ 'Olho do Falcão':['Eye of the Falcon','1 Gnose: −1 na dificuldade de ataques à distância e Percepção visual pela cena.'],
+ 'Garra do Falcão':['Falcon’s Grasp','1 Fúria: +3 de Força para agarrar e segurar pela cena (não soma no dano).'],
+ 'Chama Lunar':['Lambent Flame','1 Força de Vontade: brilha em luz prateada; ataques contra você têm +1 de dificuldade pela cena.'],
+ 'Equilíbrio':['Balance','Permanente: −3 na dificuldade de escalar; nunca perde o equilíbrio.'],
+ 'Canalizar':['Channeling','Gasta até 3 de Fúria numa ação: +1 dado por ponto.'],
+ 'Determinação de Ferro':['Iron Resolve','Uma vez por cena, 1 de Força de Vontade dá 2 sucessos automáticos em vez de 1.'],
+ 'Sentir Magia':['Sense Magic','Percepção + Enigmas: sente o uso de magia num raio de 6 m por sucesso.'],
+ 'Mortalha':['Shroud','1 Gnose e teste de Gnose: cria escuridão em que só você enxerga (um cubo de 3 m por sucesso).'],
+ 'Espírito do Lagarto':['Spirit of the Lizard','1 Gnose: anda por paredes e tetos pela cena.'],
+ 'Batida do Coração-Tambor':['Beat of the Heart-Drum','Com algo do alvo, 1 Gnose e Percepção + Sobrevivência (dif. 7): ouve o coração dele de qualquer distância por 1 dia por sucesso.'],
+ 'Chamar a Brisa':['Call the Breeze','Invoca um vento frio forte; quem estiver nele perde 1 dado em Percepção.'],
+ 'Camuflagem':['Camouflage','Some na paisagem selvagem.'],
+ 'Eco de Gelo':['Ice Echo','1 Gnose: cria uma imagem sua, espelhada e intangível, que você controla.']
+};
+const RESTR_LUPUS=['Ofícios','Condução','Etiqueta','Armas de Fogo','Furto','Acadêmicos','Computador','Direito','Ciência','Tecnologia'];
+const RACAS=[
+ {id:'homid',n:'Hominídeo',en:'Homid',g:1,t:'Nasceu humano. Só soube o que era na Primeira Mudança.',p:'Sem restrições de Habilidades. Forma natural: Hominídeo.',dons:['Bênção do Macaco','Corrida Urbana','Mestre do Fogo','Persuasão','Cheiro de Homem']},
+ {id:'metis',n:'Impuro',en:'Metis',g:3,t:'Filho de dois Garou, nascido na seita. Visto como fruto de um crime.',p:'Forma natural: Crinos. Estéril e com pelo menos uma deformidade. A prata o fere em qualquer forma, sem absorção.',dons:['Criar Elemento','Raiva Primal','Cabeça de Rato','Sentir a Wyrm','Trocar a Pele']},
+ {id:'lupus',n:'Lupino',en:'Lupus',g:5,t:'Nasceu lobo e viveu com lobos até quase adulto.',p:'Forma natural: Lupino. Não começa com Ofícios, Condução, Etiqueta, Armas de Fogo, Furto, Acadêmicos, Computador, Direito, Ciência nem Tecnologia (só com pontos de bônus).',dons:['Salto da Lebre','Sentidos Aguçados','Arsenal do Predador','Mente de Presa','Sentir a Presa']}
+];
+const AUGS=[
+ {id:'ragabash',n:'Ragabash',lua:'Nova',fase:0,papel:'Trapaceiro e questionador',f:1,ren:null,rt:'3 em qualquer combinação',dons:['Borrão do Olho Leitoso','Riso Contagiante','Cara de Mentiroso','Abrir Lacre','Cheiro de Água Corrente']},
+ {id:'theurge',n:'Theurge',lua:'Crescente',fase:1,papel:'Xamã, lida com espíritos',f:2,ren:{gloria:0,honra:0,sabedoria:3},rt:'3 Sabedoria',dons:['Toque da Mãe','Sentir a Wyrm','Armadilha Espiritual','Fala Espiritual','Cordão Umbral']},
+ {id:'philodox',n:'Philodox',lua:'Meia-lua',fase:2,papel:'Juiz, guardião da Litania',f:3,ren:{gloria:0,honra:3,sabedoria:0},rt:'3 Honra',dons:['Presas do Julgamento','Persuasão','Resistir à Dor','Cheiro da Verdadeira Forma','Verdade de Gaia']},
+ {id:'galliard',n:'Galliard',lua:'Gibosa',fase:3,papel:'Bardo, guarda as histórias',f:4,ren:{gloria:2,honra:0,sabedoria:1},rt:'2 Glória, 1 Sabedoria',dons:['Fala das Feras','Chamado da Natureza','Sentidos Aguçados','Fala Mental','Memória Perfeita']},
+ {id:'ahroun',n:'Ahroun',lua:'Cheia',fase:4,papel:'Guerreiro',f:5,ren:{gloria:2,honra:1,sabedoria:0},rt:'2 Glória, 1 Honra',dons:['Toque da Queda','Inspiração','Táticas de Matilha','Garras Afiadas','Garras de Esporão']}
+];
+const D='desaconselhado',R='restrito';
+const TRIBOS=[
+ {id:'furias',n:'Fúrias Negras',en:'Black Furies',fdv:3,tot:'Pégaso',t:'Defensoras da natureza selvagem e das mulheres. Quase só fêmeas; machos só metis.',ant:{},dons:['Sopro da Natureza','Pele de Homem','Ressurgência da Natureza','Sentidos Aguçados','Sentir a Wyrm']},
+ {id:'roedores',n:'Roedores de Ossos',en:'Bone Gnawers',fdv:4,tot:'Rato',t:'Vivem na pobreza urbana. Espiões bem informados.',ant:{Recursos:D,Ancestrais:R,'Raça Pura':R},dons:['Cozinhar','Força Desesperada','Resistir a Toxinas','Cheiro de Mel Doce']},
+ {id:'filhos',n:'Filhos de Gaia',en:'Children of Gaia',fdv:4,tot:'Unicórnio',t:'A tribo mais moderada. Curadores e diplomatas.',ant:{},dons:['Cheiro de Irmão','Emperrar Armas','Misericórdia','Toque da Mãe','Resistir à Dor']},
+ {id:'fianna',n:'Fianna',en:'Fianna',fdv:3,tot:'Cervo',t:'Origem celta. Festeiros, bardos e guerreiros. Parentes é recomendado.',ant:{},dons:['Luz Feérica','Duas Línguas','Salto da Lebre','Persuasão','Resistir a Toxinas']},
+ {id:'fenris',n:'Crias de Fenris',en:'Get of Fenris',fdv:3,tot:'Fenris',t:'Guerreiros ferozes de herança germânica e escandinava.',ant:{Contatos:D},dons:['Reflexos Relâmpago','Semblante de Fenris','Mestre do Fogo','Garras Afiadas','Resistir à Dor']},
+ {id:'asfalto',n:'Andarilhos do Asfalto',en:'Glass Walkers',fdv:3,tot:'Barata',t:'Predadores urbanos, usam tecnologia e dinheiro.',ant:{Ancestrais:R,'Raça Pura':R,Mentor:D},dons:['Controlar Máquina Simples','Diagnóstico','Conectar e Usar','Tiro de Efeito','Persuasão']},
+ {id:'garras',n:'Garras Vermelhas',en:'Red Talons',fdv:3,tot:'Grifo',t:'Só lupinos (e alguns metis). Querem exterminar a humanidade. Parentes só lobos.',ant:{Aliados:D,Contatos:D,Recursos:R},dons:['Olho do Caçador','Assassino Oculto','Lobo à Porta','Fala das Feras','Cheiro de Água Corrente']},
+ {id:'senhores',n:'Senhores das Sombras',en:'Shadow Lords',fdv:3,tot:'Avô Trovão',t:'Astutos e dominadores, querem liderar a Nação Garou.',ant:{Aliados:D,Mentor:D},dons:['Aura de Confiança','Falha Fatal','Aproveitar a Vantagem','Tecer Sombras','Captar Sussurros']},
+ {id:'peregrinos',n:'Peregrinos Silenciosos',en:'Silent Striders',fdv:3,tot:'Coruja',t:'Exilados da terra natal, viajam sem parar.',ant:{Ancestrais:R,Recursos:D},dons:['Orientação dos Céus','Silêncio','Velocidade do Pensamento','Visões do Duat','Sentir a Wyrm']},
+ {id:'presas',n:'Presas de Prata',en:'Silver Fangs',fdv:3,tot:'Falcão',t:'A realeza dos Garou. Linhagem pura, mas com loucura hereditária. Obrigatório ter pelo menos 3 em Raça Pura.',ant:{},dons:['Olho do Falcão','Garra do Falcão','Chama Lunar','Inspiração','Sentir a Wyrm']},
+ {id:'estrelas',n:'Andarilhos das Estrelas',en:'Stargazers',fdv:4,tot:'Quimera',t:'Ascetas que buscam dominar a própria Fúria.',ant:{Aliados:D,Fetiche:D,Recursos:D},dons:['Equilíbrio','Canalizar','Determinação de Ferro','Toque da Queda','Sentir a Wyrm']},
+ {id:'uktena',n:'Uktena',en:'Uktena',fdv:3,tot:'Uktena',t:'Místicos. Guardam Malditos aprisionados sob a terra.',ant:{},dons:['Sentir Magia','Mortalha','Espírito do Lagarto','Sentir a Wyrm','Fala Espiritual']},
+ {id:'wendigo',n:'Wendigo',en:'Wendigo',fdv:4,tot:'Wendigo',t:'Tribo nativa norte-americana, fria e fechada.',ant:{Contatos:D,Recursos:D},dons:['Batida do Coração-Tambor','Chamar a Brisa','Camuflagem','Eco de Gelo','Resistir à Dor']}
+];
+const ARQ=[['Alfa','precisa liderar o bando'],['Arquiteto','quer construir algo que dure'],['Autocrata','quer o controle'],['Bon Vivant','vive pelo prazer'],['Valentão','impõe-se pela força'],['Cuidador','protege e cuida dos outros'],['Celebrante','vive por uma paixão ou causa'],['Competidor','precisa vencer'],['Conformista','segue um líder'],['Esperto','consegue tudo pelos outros'],['Ranzinza','vê o pior em tudo'],['Excêntrico','despreza as regras'],['Diretor','organiza e comanda'],['Fanático','vive por uma causa maior'],['Galante','precisa ser notado'],['Juiz','busca a justiça e a verdade'],['Solitário','prefere estar só'],['Mártir','sofre pelos outros'],['Penitente','busca expiar culpas'],['Perfeccionista','exige o impecável'],['Rebelde','é contra o sistema'],['Malandro','pensa primeiro em si'],['Sobrevivente','supera tudo'],['Tradicionalista','preserva o costume'],['Trapaceiro','ri da dor e da autoridade'],['Visionário','vê além do óbvio']];
+const CONC=['Ativista ambiental','Soldado','Policial','Andarilho','Hacker','Artista de rua','Médico','Caçador','Estudante','Mecânico','Lobo da alcateia','Segurança de boate'];
+const AT={fis:['Força','Destreza','Vigor'],soc:['Carisma','Manipulação','Aparência'],men:['Percepção','Inteligência','Raciocínio']};
+const ATN={fis:'Físicos',soc:'Sociais',men:'Mentais'};
+const HB={tal:['Prontidão','Esportes','Briga','Empatia','Expressão','Intimidação','Liderança','Instinto Primitivo','Manha','Lábia'],per:['Empatia c/ Animais','Ofícios','Condução','Etiqueta','Armas de Fogo','Furto','Armas Brancas','Performance','Furtividade','Sobrevivência'],con:['Acadêmicos','Computador','Enigmas','Investigação','Direito','Medicina','Ocultismo','Rituais','Ciência','Tecnologia']};
+const HBN={tal:'Talentos',per:'Perícias',con:'Conhecimentos'};
+const ANT=[['Aliados','Amigos humanos e lobos.'],['Ancestrais','Canalizar o conhecimento de Garou do passado.'],['Contatos','Rede de informantes.'],['Destino','Uma profecia envolve você e a matilha.'],['Fetiche','Um objeto com um espírito preso, que tem poderes.'],['Parentes','Parentes humanos e lobos com sangue Garou. Imunes ao Delírio.'],['Mentor','Um Garou de posto mais alto que aconselha você.'],['Raça Pura','Sangue de um herói Garou. Os outros reconhecem e respeitam.'],['Recursos','Dinheiro e bens.'],['Ritos','Ritos que você já conhece no começo.'],['Herança Espiritual','Um tipo de espírito trata você como um dos seus.'],['Totem','Pontos somados entre a matilha para criar o espírito totem do grupo.']];
+const RENOME=[['gloria','Glória'],['honra','Honra'],['sabedoria','Sabedoria']];
+const FORMAS=[['Hominídeo',{},6],['Glabro',{'Força':2,'Vigor':2,'Manipulação':-2,'Aparência':-1},7],['Crinos',{'Força':4,'Destreza':1,'Vigor':3,'Manipulação':-3,'Aparência':'0'},6],['Hispo',{'Força':3,'Destreza':2,'Vigor':3,'Manipulação':-3},7],['Lupino',{'Força':1,'Destreza':2,'Vigor':2,'Manipulação':-3},6]];
+const STEPS=['Quem você é','Escolha sua raça','Escolha seu augúrio','Escolha sua tribo','Natureza e Comportamento','Atributos','Habilidades','Antecedentes','Dons','Renome e traços','Pontos de bônus','Toques finais','Ficha pronta'];
+const KEY='w20-ficha-v1';
+
+const TIPS={
+ 'Força':'Força física bruta. Soma no dano corpo a corpo e para erguer peso.','Destreza':'Agilidade, coordenação e reflexos. Base dos ataques e da esquiva (Destreza + Esportes).','Vigor':'Resistência e saúde. Absorve dano e ajuda a mudar de forma.',
+ 'Carisma':'Capacidade de atrair e cativar.','Manipulação':'Levar os outros a fazer o que você quer. Cai nas formas de lobo.','Aparência':'Beleza e primeira impressão. Vira 0 em Crinos.',
+ 'Percepção':'Notar detalhes, cheiros e perigos.','Inteligência':'Memória, lógica e conhecimento.','Raciocínio':'Pensar rápido. Soma na iniciativa (1d10 + Destreza + Raciocínio).',
+ 'Prontidão':'Estar atento ao redor.','Esportes':'Correr, saltar, escalar, nadar. Também serve para esquivar (Destreza + Esportes).','Briga':'Luta desarmada, garras e mordidas.','Empatia':'Entender emoções e perceber mentiras.','Expressão':'Comunicar ideias pela fala, escrita ou arte.','Intimidação':'Impor medo.','Liderança':'Fazer os outros te seguirem.','Instinto Primitivo':'A Habilidade mais lobisomem: mudar de forma, rastrear e agir por instinto.','Manha':'Vida de rua e submundo.','Lábia':'Enganar, convencer e mentir.',
+ 'Empatia c/ Animais':'Entender e lidar com animais.','Ofícios':'Trabalhos manuais e técnicos.','Condução':'Dirigir veículos.','Etiqueta':'Boas maneiras, entre humanos e na seita.','Armas de Fogo':'Usar e cuidar de armas de fogo.','Furto':'Abrir fechaduras, bater carteiras, arrombar.','Armas Brancas':'Combate com facas, klaives e bastões.','Performance':'Cantar, tocar, dançar, contar histórias.','Furtividade':'Mover-se sem ser visto nem ouvido.','Sobrevivência':'Viver na natureza, achar abrigo, caçar.',
+ 'Acadêmicos':'Humanidades: história, filosofia, artes.','Computador':'Usar e invadir sistemas.','Enigmas':'Resolver charadas e mistérios; usado para recuperar Gnose.','Investigação':'Achar pistas e ligar fatos.','Direito':'Leis e processos.','Medicina':'Anatomia e primeiros socorros.','Ocultismo':'O sobrenatural: magia, vampiros, fantasmas.','Rituais':'Conhecimento dos ritos Garou e de como conduzi-los.','Ciência':'Ciências exatas e naturais.','Tecnologia':'Montar e consertar eletrônicos e máquinas.',
+ 'Fúria':'A raiva sagrada. Compra ações extras, muda de forma na hora e mantém você de pé. Teste com 4+ sucessos causa frenesi.','Gnose':'A ligação espiritual. Ativa Dons e fetiches e permite entrar na Umbra.','Força de Vontade':'Determinação. +1 sucesso garantido por turno, para frenesi e resiste a impulsos.',
+ 'Renome':'Sua reputação entre os Garou. Não se compra: vem dos feitos.','Glória':'Bravura e vitória.','Honra':'Dever, lealdade e respeito à Litania.','Sabedoria':'Prudência, astúcia e espiritualidade.','Posto':'Sua posição na Nação Garou. Todo personagem começa no Posto 1, Cliath.',
+ 'Raça':'Como você nasceu: humano, lobo ou filho de dois Garou. Define a Gnose.','Augúrio':'A lua sob a qual você mudou. Define a Fúria, o Renome e o papel na seita.','Tribo':'Sua família Garou. Define a Força de Vontade, o totem e Dons próprios.','Dons':'Poderes ensinados por espíritos. Na criação: um da raça, um do augúrio e um da tribo, todos de nível 1.',
+ 'Natureza':'Quem você é por dentro. Agir de acordo com ela recupera Força de Vontade.','Comportamento':'A máscara que você mostra aos outros.','Atributos':'O que o personagem é naturalmente: corpo, presença e mente.','Habilidades':'Talentos são intuitivos, Perícias se treinam, Conhecimentos se estudam.','Antecedentes':'Recursos e relações fora da ficha.','Especialização':'Com 4 ou mais pontos, uma área específica em que você brilha.','Formas':'Os Atributos Físicos e Sociais mudam com a forma.',
+ 'Físicos':'Força, Destreza e Vigor.','Sociais':'Carisma, Manipulação e Aparência.','Mentais':'Percepção, Inteligência e Raciocínio.','Talentos':'Habilidades intuitivas.','Perícias':'Habilidades treinadas.','Conhecimentos':'Habilidades estudadas.',
+ 'Hominídeo':'Forma humana. Sem modificadores.','Glabro':'Humano enorme e bestial. Fala mal.','Crinos':'A forma de guerra, 2,5 a 3 m. Causa o Delírio em humanos.','Hispo':'Lobo gigante. +1 dado na mordida, −1 na dificuldade de Percepção.','Lupino':'Lobo comum. Corre o dobro, −2 na dificuldade de Percepção.'
+};
+for(const [k,t] of ANT)TIPS[k]=t;
+
+// ---------- estado ----------
+const novo=()=>({passo:0,nome:'',jogador:'',cronica:'',matilha:'',conceito:'',vida:'',raca:'',aug:'',tribo:'',nat:'',comp:'',
+ pa:{fis:7,soc:5,men:3},ph:{tal:13,per:9,con:5},a:{},h:{},an:{},dons:{raca:'',aug:'',tribo:''},ren:{gloria:0,honra:0,sabedoria:0},
+ b:{a:{},h:{},an:{},furia:0,gnose:0,fdv:0,dons:[]},esp:{},aparencia:'',lobo:'',mudanca:''});
+let S=novo();
+try{const raw=localStorage.getItem(KEY);if(raw)S=Object.assign(novo(),JSON.parse(raw))}catch(e){}
+if(window.claude?.hot?.data?.passo!==undefined)S=Object.assign(novo(),window.claude.hot.data);
+window.claude?.hot?.snapshot?.(()=>S);
+const salvar=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sum=o=>Object.values(o).reduce((x,y)=>x+(+y||0),0);
+const raca=()=>RACAS.find(x=>x.id===S.raca),aug=()=>AUGS.find(x=>x.id===S.aug),tribo=()=>TRIBOS.find(x=>x.id===S.tribo);
+const lupus=()=>S.raca==='lupus';
+const totA=k=>1+(S.a[k]||0)+(S.b.a[k]||0);
+const totH=k=>(S.h[k]||0)+(S.b.h[k]||0);
+const totAn=k=>(S.an[k]||0)+(S.b.an[k]||0);
+const gastoAttr=g=>AT[g].reduce((s,k)=>s+(S.a[k]||0),0);
+const gastoHab=g=>HB[g].reduce((s,k)=>s+(S.h[k]||0),0);
+const furia=()=>(aug()?.f||0)+S.b.furia;
+const gnose=()=>(raca()?.g||0)+S.b.gnose;
+const fdv=()=>(tribo()?.fdv||0)+S.b.fdv;
+const renome=k=>{const a=aug();if(!a)return 0;return a.ren?a.ren[k]:(S.ren[k]||0)};
+const bonusTotal=()=>15;
+const bonusGasto=()=>sum(S.b.a)*5+sum(S.b.h)*2+sum(S.b.an)+S.b.dons.length*7+S.b.furia+S.b.gnose*2+S.b.fdv;
+const donsDisp=()=>[...new Set([...(raca()?.dons||[]),...(aug()?.dons||[]),...(tribo()?.dons||[])])];
+const donsTodos=()=>[S.dons.raca,S.dons.aug,S.dons.tribo,...S.b.dons].filter(Boolean);
+
+const TIPX={};
+const tip=(k,extra)=>{const t=extra||TIPS[k];return t?` data-tip="${esc(t)}" data-tt="${esc(k)}" tabindex="0"`:''};
+function dotsHTML(total,base,cb,max=5,locked=false){
+ let h='<span class="dots">';
+ for(let i=1;i<=max;i++){const cls=i<=base?'f':(i<=total?'b':'');h+=`<button class="dot ${cls} ${locked?'x':''}" aria-label="${i} pontos" data-cb="${cb}" data-v="${i}" ${locked?'disabled':''}></button>`}
+ return h+'</span>';
+}
+function ro(total,base,max=5){let h='<span class="rod">';for(let i=1;i<=max;i++)h+=`<i class="${i<=base?'f':(i<=total?'b':'')}"></i>`;return h+'</span>'}
+function linha(nome,html,extra=''){return `<div class="row"><span class="nm"><span${tip(nome)}>${esc(nome)}</span>${extra}</span>${html}</div>`}
+let flash='';
+const UI={hab:false};
+function aviso(t){flash=t;const m=document.getElementById('msg');if(m)m.textContent=t}
+
+function clique(cb,v){
+ const [tipo,k]=cb.split('|');v=+v;
+ if(tipo==='a'){
+  const g=Object.keys(AT).find(g=>AT[g].includes(k));
+  let n=v-1;if(1+(S.a[k]||0)===v&&v>1)n=v-2;if(v<=1)n=0;
+  const resto=S.pa[g]-(gastoAttr(g)-(S.a[k]||0));
+  if(n>resto)return aviso(`Só restam ${resto} ponto(s) em ${ATN[g]}. Mais pontos, só com bônus.`);
+  if(n+1+(S.b.a[k]||0)>5)return aviso('O máximo é 5.');
+  S.a[k]=n;
+ }else if(tipo==='h'){
+  const g=Object.keys(HB).find(g=>HB[g].includes(k));
+  let n=(S.h[k]||0)===v?v-1:v;
+  if(n>0&&lupus()&&RESTR_LUPUS.includes(k))return aviso(`Lupinos não começam com ${k}: só com pontos de bônus.`);
+  if(n>3)return aviso('Na criação, Habilidades vão até 3. Acima disso, só com pontos de bônus.');
+  const resto=S.ph[g]-(gastoHab(g)-(S.h[k]||0));
+  if(n>resto)return aviso(`Só restam ${resto} ponto(s) em ${HBN[g]}.`);
+  S.h[k]=n;
+ }else if(tipo==='an'){
+  let n=(S.an[k]||0)===v?v-1:v;const resto=5-(sum(S.an)-(S.an[k]||0));
+  if(n>resto)return aviso(`Só restam ${resto} ponto(s) de Antecedente.`);
+  S.an[k]=n;
+ }else if(tipo==='ren'){
+  let n=(S.ren[k]||0)===v?v-1:v;const resto=3-(sum(S.ren)-(S.ren[k]||0));
+  if(n>resto)return aviso(`Ragabash começa com 3 pontos de Renome no total. Restam ${resto}.`);
+  S.ren[k]=n;
+ }
+ aviso('');render();
+}
+function bonus(tipo,k,delta){
+ const custo={a:5,h:2,an:1,furia:1,gnose:2,fdv:1}[tipo];
+ if(delta>0&&bonusGasto()+custo>bonusTotal())return aviso('Pontos de bônus insuficientes.');
+ if(['furia','gnose','fdv'].includes(tipo)){
+  const atual=S.b[tipo]+delta;const tot={furia,gnose,fdv}[tipo]()+delta;
+  if(atual<0||tot>10)return;S.b[tipo]=atual;
+ }else{
+  const atual=(S.b[tipo][k]||0)+delta;if(atual<0)return;
+  const tot={a:totA,h:totH,an:totAn}[tipo](k)+delta;if(tot>5)return aviso('O máximo é 5.');
+  S.b[tipo][k]=atual;
+ }
+ aviso('');render();
+}
+const pm=(tipo,k)=>`<span class="pm"><button data-pm="${tipo}|${esc(k)}|-1" aria-label="tirar">−</button><button data-pm="${tipo}|${esc(k)}|1" aria-label="pôr">+</button></span>`;
+
+function avisosTribo(){
+ const t=tribo(),out=[];if(!t)return out;
+ if(t.id==='presas'&&totAn('Raça Pura')<3)out.push('Presas de Prata precisam de pelo menos 3 em Raça Pura.');
+ if(t.id==='garras'&&S.raca==='homid')out.push('Garras Vermelhas são só lupinos (e alguns metis): combine com o Narrador.');
+ for(const [k,nivel] of Object.entries(t.ant))if(totAn(k)>0&&nivel===R)out.push(`${k} é restrito para ${t.n}: precisa da aprovação do Narrador.`);
+ return out;
+}
+function pend(i){
+ switch(i){
+  case 0:return S.nome?'':'Dê um nome ao personagem.';
+  case 1:return raca()?'':'Escolha uma raça.';
+  case 2:return aug()?'':'Escolha um augúrio.';
+  case 3:return tribo()?'':'Escolha uma tribo.';
+  case 4:return S.nat&&S.comp?'':'Escolha Natureza e Comportamento.';
+  case 5:{const f=Object.keys(AT).map(g=>S.pa[g]-gastoAttr(g)).reduce((x,y)=>x+y,0);return f?`Faltam ${f} ponto(s) de Atributo.`:''}
+  case 6:{const f=Object.keys(HB).map(g=>S.ph[g]-gastoHab(g)).reduce((x,y)=>x+y,0);return f?`Faltam ${f} ponto(s) de Habilidade.`:''}
+  case 7:{const f=5-sum(S.an);return f?`Faltam ${f} ponto(s) de Antecedente.`:(tribo()?.id==='presas'&&totAn('Raça Pura')<3?'Presas de Prata precisam de 3 em Raça Pura.':'')}
+  case 8:{if(!S.dons.raca||!S.dons.aug||!S.dons.tribo)return 'Escolha os três Dons (raça, augúrio e tribo).';const d=[S.dons.raca,S.dons.aug,S.dons.tribo];return new Set(d).size<3?'O mesmo Dom foi escolhido duas vezes.':''}
+  case 9:return aug()?.id==='ragabash'&&sum(S.ren)!==3?`Distribua os 3 pontos de Renome (faltam ${3-sum(S.ren)}).`:'';
+  case 10:{const f=bonusTotal()-bonusGasto();return f>0?`Restam ${f} ponto(s) de bônus.`:(f<0?'Pontos de bônus estourados.':'')}
+ }
+ return '';
+}
+const valForma=(k,mods)=>{const m=mods[k];if(m==='0')return 0;return Math.max(0,totA(k)+(m||0))};
+function tabelaFormas(){
+ const ks=['Força','Destreza','Vigor','Manipulação','Aparência'];
+ return `<div class="scroll"><table class="formas"><thead><tr><th>Forma</th>${ks.map(k=>`<th>${k.slice(0,3)}.</th>`).join('')}<th>Dif. p/ sair</th></tr></thead><tbody>${FORMAS.map(([n,m,d])=>`<tr><td><span${tip(n)}>${n}</span></td>${ks.map(k=>`<td>${valForma(k,m)}</td>`).join('')}<td>${d}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function lua(fase,on){
+ // desenho da lua: 0 nova .. 4 cheia (crescente pela direita)
+ const R=40,c=50,cor=on?'#ff7a52':'#dde5df',som='#0b120f';
+ const k=[1,0.5,0,-0.5,-1][fase];
+ let path='';
+ if(fase===0)path=`<circle cx="${c}" cy="${c}" r="${R}" fill="${som}" stroke="${cor}" stroke-width="2"/>`;
+ else if(fase===4)path=`<circle cx="${c}" cy="${c}" r="${R}" fill="${cor}"/>`;
+ else{const rx=Math.abs(k)*R;const sweep=k>0?0:1;
+  path=`<circle cx="${c}" cy="${c}" r="${R}" fill="${som}" stroke="${cor}" stroke-width="2"/><path d="M${c} ${c-R} A${R} ${R} 0 0 1 ${c} ${c+R} A${rx} ${R} 0 0 ${sweep} ${c} ${c-R}Z" fill="${cor}"/>`}
+ return `<svg viewBox="0 0 100 100" aria-hidden="true">${path}</svg>`;
+}
+const cardDom=(nome,grupo,sel)=>`<button class="card ${sel===nome?'on':''}" data-dom="${grupo}|${esc(nome)}"${tip(nome,DONS[nome][1])}><b style="font-size:19px">${esc(nome)}</b><span>${esc(DONS[nome][0])}</span><span style="margin-top:6px;color:var(--ink)">${esc(DONS[nome][1])}</span></button>`;
+
+function tela(){
+ const i=S.passo,r=raca(),a=aug(),t=tribo();
+ let h=`<div class="head"><h2>${esc(STEPS[i])}</h2>${i<STEPS.length-1?`<button class="btn s" data-rand="${i}"><span class="dice"></span>Aleatorizar esta etapa</button>`:''}</div>`;
+ if(i===0){
+  h+=`<div class="allrand"><button class="btn p" data-randall="1"><span class="dice"></span>Aleatorizar a ficha inteira</button><span class="ref">Sorteia tudo, da raça aos Dons, seguindo as regras de criação. Depois é só ajustar.</span></div>
+  <p class="lead">Você é um Garou, um lobisomem guerreiro de Gaia. Antes da raça e da tribo, quem é essa pessoa (ou esse lobo)?</p>
+  <div class="grid2"><div><label for="nome">Nome do personagem</label><input type="text" id="nome" data-f="nome" value="${esc(S.nome)}" placeholder="Ex.: Uiva-para-a-Chuva"></div>
+  <div><label for="jogador">Jogador</label><input type="text" id="jogador" data-f="jogador" value="${esc(S.jogador)}"></div>
+  <div><label for="cronica">Crônica</label><input type="text" id="cronica" data-f="cronica" value="${esc(S.cronica)}"></div>
+  <div><label for="matilha">Matilha</label><input type="text" id="matilha" data-f="matilha" value="${esc(S.matilha)}" placeholder="Ex.: Os Uivos do Mangue"></div></div>
+  <label>Conceito</label><div class="chips">${CONC.map(x=>`<button class="chip ${S.conceito===x?'on':''}" data-set="conceito|${x}">${x}</button>`).join('')}</div>
+  <label for="conceito">Ou escreva o seu</label><input type="text" id="conceito" data-f="conceito" value="${esc(S.conceito)}">
+  <label for="vida">Antes da Primeira Mudança</label><textarea id="vida" data-f="vida" placeholder="Onde vivia, quem amava, o que temia.">${esc(S.vida)}</textarea>
+  <p class="ref">Livro: criação, p. 112-114.</p>`;
+ }
+ if(i===1){
+  h+=`<p class="lead">Como você nasceu. A raça define a sua Gnose, a forma natural e uma lista de Dons.</p>
+  <div class="cards">${RACAS.map(x=>`<button class="card ${S.raca===x.id?'on':''}" data-raca="${x.id}"${tip(x.n,x.t)}><b>${x.n}</b><span>${x.en}</span><span class="big">Gnose ${x.g}</span></button>`).join('')}</div>`;
+  if(r)h+=`<div class="detail"><h3 style="margin-top:0">${r.n}</h3><p>${r.t}</p><p><b>Particularidades:</b> ${r.p}</p><p><b>Dons de raça:</b> ${r.dons.map(d=>`<span${tip(d,DONS[d][1])}>${d}</span>`).join(', ')}</p></div>`;
+ }
+ if(i===2){
+  h+=`<p class="lead">A lua sob a qual você teve a Primeira Mudança. Define a Fúria, o Renome inicial e o seu papel na seita.</p>
+  <div class="moons">${AUGS.map(x=>`<button class="card ${S.aug===x.id?'on':''}" data-aug="${x.id}"${tip(x.n,x.papel+'. Fúria '+x.f+'. Renome: '+x.rt+'.')}>${lua(x.fase,S.aug===x.id)}<b>${x.n}</b><span>Lua ${x.lua}</span><span class="big">Fúria ${x.f}</span></button>`).join('')}</div>`;
+  if(a)h+=`<div class="detail"><h3 style="margin-top:0">${a.n}, lua ${a.lua.toLowerCase()}</h3><p>${a.papel}.</p><p><b>Fúria:</b> ${a.f} · <b>Renome inicial:</b> ${a.rt}</p><p><b>Dons de augúrio:</b> ${a.dons.map(d=>`<span${tip(d,DONS[d][1])}>${d}</span>`).join(', ')}</p></div>`;
+ }
+ if(i===3){
+  h+=`<p class="lead">Sua família Garou. Define a Força de Vontade, o totem da tribo e uma lista de Dons.</p>
+  <div class="cards">${TRIBOS.map(x=>`<button class="card ${S.tribo===x.id?'on':''}" data-tribo="${x.id}"${tip(x.n,x.t)}><b>${x.n}</b><span>${x.en} · totem ${x.tot}</span><span class="big">Força de Vontade ${x.fdv}</span></button>`).join('')}</div>`;
+  if(t){const notas=Object.entries(t.ant).map(([k,v])=>`${k} ${v}`).join('; ');
+   h+=`<div class="detail"><h3 style="margin-top:0">${t.n} <small class="ref">${t.en}</small></h3><p>${t.t}</p><p><b>Totem:</b> ${t.tot} · <b>Força de Vontade:</b> ${t.fdv}</p><p><b>Antecedentes:</b> ${notas||'sem restrição'}.</p><p><b>Dons de tribo:</b> ${t.dons.map(d=>`<span${tip(d,DONS[d][1])}>${d}</span>`).join(', ')}</p></div>`;}
+  for(const w of avisosTribo())h+=`<p class="warn">${esc(w)}</p>`;
+ }
+ if(i===4){
+  const op=v=>ARQ.map(([n,tt])=>`<option ${v===n?'selected':''} value="${n}">${n}: ${tt}</option>`).join('');
+  h+=`<p class="lead"><b${tip('Natureza')}>Natureza</b> é quem você é por dentro; <b${tip('Comportamento')}>Comportamento</b> é a máscara que mostra.</p>
+  <label for="nat">Natureza</label><select id="nat" data-f="nat"><option value="">Escolha…</option>${op(S.nat)}</select>
+  <label for="comp">Comportamento</label><select id="comp" data-f="comp"><option value="">Escolha…</option>${op(S.comp)}</select>`;
+ }
+ if(i===5){
+  h+=`<p class="lead">Ordene as categorias: 7, 5 e 3 pontos. Todo Atributo começa com 1. A tabela mostra como eles ficam em cada forma.</p><div class="grp">`;
+  for(const g of Object.keys(AT)){const resto=S.pa[g]-gastoAttr(g);
+   h+=`<div class="gbox"><div class="ghead"><strong${tip(ATN[g])}>${ATN[g]}</strong><span class="seg">${[7,5,3].map(n=>`<button class="${S.pa[g]===n?'on':''}" data-pa="${g}|${n}">${n}</button>`).join('')}</span></div>
+   <div class="left ${resto<0?'bad':''}">${resto} ponto(s) restantes</div>${AT[g].map(k=>linha(k,dotsHTML(totA(k),1+(S.a[k]||0),'a|'+k))).join('')}</div>`}
+  h+=`</div><h3><span${tip('Formas')}>Nas cinco formas</span></h3>${tabelaFormas()}<p class="ref">Livro: formas, p. 285-287.</p>`;
+ }
+ if(i===6){
+  h+=`<p class="lead">Ordene: 13, 9 e 5 pontos. Nenhuma passa de 3 nesta etapa. Não existe Esquiva: para desviar, use Destreza + Esportes.${lupus()?' Lupinos não começam com as Habilidades marcadas.':''}</p><div class="grp">`;
+  for(const g of Object.keys(HB)){const resto=S.ph[g]-gastoHab(g);
+   h+=`<div class="gbox"><div class="ghead"><strong${tip(HBN[g])}>${HBN[g]}</strong><span class="seg">${[13,9,5].map(n=>`<button class="${S.ph[g]===n?'on':''}" data-ph="${g}|${n}">${n}</button>`).join('')}</span></div>
+   <div class="left ${resto<0?'bad':''}">${resto} ponto(s) restantes</div>${HB[g].map(k=>{const bl=lupus()&&RESTR_LUPUS.includes(k);return linha(k,dotsHTML(totH(k),S.h[k]||0,'h|'+k,5,bl),bl?'<span class="tag">só bônus</span>':'')}).join('')}</div>`}
+  h+=`</div>`;
+ }
+ if(i===7){
+  h+=`<p class="lead">5 pontos.${t?` Para ${t.n}, os marcados são desaconselhados (raros na tribo) ou restritos (só com aprovação do Narrador).`:''}</p>
+  <div class="gbox"><div class="left">${5-sum(S.an)} ponto(s) restantes</div>${ANT.map(([k])=>{const n=t?.ant[k];return linha(k,dotsHTML(totAn(k),S.an[k]||0,'an|'+k),n?`<span class="tag ${n===R?'r':''}">${n}</span>`:(t?.id==='presas'&&k==='Raça Pura'?'<span class="tag r">mínimo 3</span>':''))}).join('')}</div>`;
+  for(const w of avisosTribo())h+=`<p class="warn">${esc(w)}</p>`;
+ }
+ if(i===8){
+  if(!r||!a||!t)h+=`<p class="warn">Escolha raça, augúrio e tribo primeiro.</p>`;
+  else h+=`<p class="lead">Um Dom de nível 1 de cada lista. Passe o mouse para ver o efeito completo.</p>
+  <h3>Dom de raça: ${r.n}</h3><div class="cards">${r.dons.map(d=>cardDom(d,'raca',S.dons.raca)).join('')}</div>
+  <h3>Dom de augúrio: ${a.n}</h3><div class="cards">${a.dons.map(d=>cardDom(d,'aug',S.dons.aug)).join('')}</div>
+  <h3>Dom de tribo: ${t.n}</h3><div class="cards">${t.dons.map(d=>cardDom(d,'tribo',S.dons.tribo)).join('')}</div><p class="ref">Livro: Capítulo 4 (p. 150-200).</p>`;
+ }
+ if(i===9){
+  h+=`<p class="lead">Estes vêm das suas escolhas. Fúria pelo augúrio, Gnose pela raça, Força de Vontade pela tribo. Todo personagem começa no Posto 1 (Cliath).</p>
+  <div class="trio"><div><span${tip('Fúria')}>Fúria</span><b>${furia()}</b><span class="ref">${a?a.n:'augúrio?'}</span></div><div><span${tip('Gnose')}>Gnose</span><b>${gnose()}</b><span class="ref">${r?r.n:'raça?'}</span></div><div><span${tip('Força de Vontade')}>Força de Vontade</span><b>${fdv()}</b><span class="ref">${t?t.n:'tribo?'}</span></div></div>
+  <h3><span${tip('Renome')}>Renome</span></h3>`;
+  if(a&&a.id==='ragabash')h+=`<p>Ragabash distribui 3 pontos como quiser. Restam ${3-sum(S.ren)}.</p><div class="gbox">${RENOME.map(([k,n])=>linha(n,dotsHTML(S.ren[k]||0,S.ren[k]||0,'ren|'+k,3))).join('')}</div>`;
+  else h+=`<div class="gbox">${RENOME.map(([k,n])=>linha(n,ro(renome(k),renome(k),3))).join('')}</div>`;
+  h+=`<p><span${tip('Posto')}>Posto</span>: 1, Cliath.</p><p class="ref">Livro: Fúria, Gnose e Força de Vontade, p. 142-147; Renome, p. 245-252.</p>`;
+ }
+ if(i===10){
+  const f=bonusTotal()-bonusGasto();const extras=donsDisp().filter(d=>![S.dons.raca,S.dons.aug,S.dons.tribo].includes(d));
+  h+=`<div class="budget"><span class="big">${f}</span><span>pontos de bônus restantes de 15</span><span class="ref">Custos: Atributo 5 · Habilidade 2 · Antecedente 1 · Dom 7 · Fúria 1 · Gnose 2 · Força de Vontade 1. Renome e Posto não se compram.</span></div>
+  <div class="bgrp">
+   <div class="gbox"><strong>Atributos</strong>${Object.values(AT).flat().map(k=>linha(k,`<span>${ro(totA(k),1+(S.a[k]||0))}${pm('a',k)}</span>`)).join('')}
+    <strong style="display:block;margin-top:12px">Traços</strong>${linha('Fúria',`<span><b>${furia()}</b>${pm('furia','')}</span>`)}${linha('Gnose',`<span><b>${gnose()}</b>${pm('gnose','')}</span>`)}${linha('Força de Vontade',`<span><b>${fdv()}</b>${pm('fdv','')}</span>`)}</div>
+   <div class="gbox"><strong>Antecedentes</strong>${ANT.map(([k])=>linha(k,`<span>${ro(totAn(k),S.an[k]||0)}${pm('an',k)}</span>`)).join('')}</div>
+   <div class="gbox"><strong>Dons extras (7 cada)</strong><p class="ref">Só nível 1, das suas listas de raça, augúrio e tribo.</p>${extras.map(d=>`<div class="row"><span class="nm"><span${tip(d,DONS[d][1])}>${esc(d)}</span></span><button class="btn s ${S.b.dons.includes(d)?'p':''}" data-xdom="${esc(d)}">${S.b.dons.includes(d)?'Comprado':'Comprar'}</button></div>`).join('')||'<p class="ref">Escolha raça, augúrio e tribo primeiro.</p>'}</div>
+  </div>
+  <details data-det="hab" ${UI.hab?'open':''}><summary>Habilidades</summary><div class="bgrp">${Object.keys(HB).map(g=>`<div class="gbox"><strong>${HBN[g]}</strong>${HB[g].map(k=>linha(k,`<span>${ro(totH(k),S.h[k]||0)}${pm('h',k)}</span>`)).join('')}</div>`).join('')}</div></details>`;
+ }
+ if(i===11){
+  const altos=[...Object.values(AT).flat().filter(k=>totA(k)>=4),...Object.values(HB).flat().filter(k=>totH(k)>=4)];
+  h+=`<p class="lead">Os detalhes que fazem o lobo existir.</p>
+  <label><span${tip('Especialização')}>Especializações</span> (Características com 4 ou mais)</label>${altos.length?altos.map(k=>`<div class="row"><span class="nm">${esc(k)}</span><input type="text" style="max-width:60%" data-esp="${esc(k)}" value="${esc(S.esp[k]||'')}" placeholder="Ex.: Rastrear pelo cheiro"></div>`).join(''):'<p class="ref">Nenhuma Característica com 4 ou mais.</p>'}
+  <label for="aparencia">Aparência na forma humana</label><textarea id="aparencia" data-f="aparencia">${esc(S.aparencia)}</textarea>
+  <label for="lobo">Aparência como lobo (pelagem, marcas${S.raca==='metis'?', deformidade de metis':''})</label><textarea id="lobo" data-f="lobo">${esc(S.lobo)}</textarea>
+  <label for="mudanca">A Primeira Mudança</label><textarea id="mudanca" data-f="mudanca" placeholder="Pode deixar em branco: o Narrador joga o prelúdio com você.">${esc(S.mudanca)}</textarea>
+  <p class="ref">No início de cada história, a reserva de Fúria é 1d10 (até o máximo permanente).</p>`;
+ }
+ if(i===12){
+  const p=STEPS.map((_,j)=>pend(j)).filter(Boolean);const av=avisosTribo();
+  h+=p.length?`<p class="warn">Ainda falta: ${p.map(esc).join(' ')}</p>`:`<p class="lead">Pronto. Baixe o PDF para imprimir ou copie a ficha para o Narrador.</p>`;
+  for(const w of av)h+=`<p class="warn">${esc(w)}</p>`;
+  h+=`<h3>Nas cinco formas</h3>${tabelaFormas()}<div class="nav" style="margin-top:16px"><button class="btn p" data-pdf="1">Baixar PDF para imprimir</button><button class="btn" data-copiar="1">Copiar ficha</button><button class="btn" data-baixar="1">Baixar .md</button></div><pre id="md">${esc(markdown())}</pre>`;
+ }
+ h+=`<div class="msg" id="msg">${esc(flash)}</div><div class="nav">${i>0?'<button class="btn" data-ir="-1">Voltar</button>':'<span></span>'}${i<STEPS.length-1?'<button class="btn p" data-ir="1">Próximo</button>':'<button class="btn" data-reset="1">Começar outro personagem</button>'}</div>`;
+ return h;
+}
+const arquivo=(ext)=>(S.nome||'garou').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+ext;
+const pts=(n,m=5)=>`<span class="sdots">${Array.from({length:m},(_,j)=>`<i class="${j<n?'f':''}"></i>`).join('')}</span>`;
+const fr=(k,v,m=5)=>`<div class="r"><span${tip(k)}>${esc(k)}</span>${pts(v,m)}</div>`;
+function folha(){
+ const r=raca(),a=aug(),t=tribo();const hab=Object.values(HB).flat().filter(k=>totH(k)>0),an=ANT.map(x=>x[0]).filter(k=>totAn(k)>0),ds=donsTodos();
+ return `<h3>${esc(S.nome||'Sem nome')}</h3><div class="sub"><span${tip('Raça',r?.t)}>${r?r.n:'Raça?'}</span> · <span${tip('Augúrio',a?a.papel:'')}>${a?a.n:'Augúrio?'}</span> · <span${tip('Tribo',t?.t)}>${t?t.n:'Tribo?'}</span></div>
+ <div class="sec"><span${tip('Atributos')}>Atributos</span></div>${Object.values(AT).flat().map(k=>fr(k,totA(k))).join('')}
+ <div class="sec"><span${tip('Habilidades')}>Habilidades</span></div>${hab.length?hab.map(k=>fr(k,totH(k))).join(''):'<div class="none">nenhuma ainda</div>'}
+ <div class="sec"><span${tip('Antecedentes')}>Antecedentes</span></div>${an.length?an.map(k=>fr(k,totAn(k))).join(''):'<div class="none">nenhum ainda</div>'}
+ <div class="sec"><span${tip('Dons')}>Dons</span></div>${ds.length?ds.map(d=>`<div class="r"><span${tip(d,DONS[d][1])}>${esc(d)}</span></div>`).join(''):'<div class="none">nenhum ainda</div>'}
+ <div class="sec"><span${tip('Renome')}>Renome</span></div>${RENOME.map(([k,n])=>fr(n,renome(k),3)).join('')}
+ <div class="sec">Traços</div>${fr('Fúria',furia(),10)}${fr('Gnose',gnose(),10)}${fr('Força de Vontade',fdv(),10)}<div class="r"><span${tip('Posto')}>Posto</span><b>1 · Cliath</b></div>`;
+}
+function markdown(){
+ const r=raca(),a=aug(),t=tribo();const L=[];const tt=(k,v)=>`${k} ${v}`;
+ L.push(`# Ficha (Lobisomem W20) — ${S.nome||'Sem nome'}`,'',
+ `- Jogador: ${S.jogador}  - Crônica: ${S.cronica}  - Matilha: ${S.matilha}`,
+ `- Raça: ${r?.n||''}  - Augúrio: ${a?.n||''}  - Tribo: ${t?.n||''} (totem ${t?.tot||''})`,
+ `- Natureza: ${S.nat}  - Comportamento: ${S.comp}  - Conceito: ${S.conceito}`,'',
+ '## Atributos',...Object.keys(AT).map(g=>`- ${ATN[g]} (${S.pa[g]}): `+AT[g].map(k=>tt(k,totA(k))).join(' · ')),'',
+ '## Habilidades',...Object.keys(HB).map(g=>`- ${HBN[g]} (${S.ph[g]}): `+(HB[g].filter(k=>totH(k)>0).map(k=>tt(k,totH(k))).join(' · ')||'nenhuma')),'');
+ const esp=Object.entries(S.esp).filter(([k,v])=>v&&(totA(k)>=4||totH(k)>=4));
+ L.push('Especializações: '+(esp.map(([k,v])=>`${k} (${v})`).join('; ')||'nenhuma'),'',
+ '## Vantagens','- Antecedentes: '+(ANT.map(x=>x[0]).filter(k=>totAn(k)>0).map(k=>tt(k,totAn(k))).join(' · ')||'nenhum'),
+ `- Dons: ${S.dons.raca||'?'} (raça) · ${S.dons.aug||'?'} (augúrio) · ${S.dons.tribo||'?'} (tribo)`+(S.b.dons.length?' · '+S.b.dons.map(d=>d+' (bônus)').join(' · '):''),
+ '- Renome: '+RENOME.map(([k,n])=>tt(n,renome(k))).join(' · '),'',
+ '## Traços',`- Fúria: ${furia()}   reserva: ${furia()}`,`- Gnose: ${gnose()}   reserva: ${gnose()}`,`- Força de Vontade: ${fdv()}   reserva: ${fdv()}`,'- Posto: 1 (Cliath)','',
+ '## Formas (For/Des/Vig/Man/Apa)',...FORMAS.map(([n,m,d])=>`- ${n}: `+['Força','Destreza','Vigor','Manipulação','Aparência'].map(k=>valForma(k,m)).join('/')+` (dif. ${d} para sair)`),'',
+ '## Vitalidade','Escoriado [ ] · Machucado -1 [ ] · Ferido -1 [ ] · Ferido gravemente -2 [ ] · Espancado -2 [ ] · Aleijado -5 [ ] · Incapacitado [ ]','',
+ '## Experiência','- Total ganho: 0   Disponível: 0','',
+ '## Notas',`- Antes da Primeira Mudança: ${S.vida}`,`- Aparência humana: ${S.aparencia}`,`- Aparência como lobo: ${S.lobo}`,`- Primeira Mudança: ${S.mudanca||'a jogar com o Narrador'}`);
+ return L.join('\n');
+}
+
+// ---------- aleatorizar ----------
+const rnd=n=>{const x=new Uint32Array(1);crypto.getRandomValues(x);return x[0]%n};
+const pick=a=>a[rnd(a.length)];
+const embaralhar=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+function distribuir(obj,chaves,pts,teto){
+ for(const k of chaves)obj[k]=0;
+ const foco=embaralhar(chaves).slice(0,Math.max(1,Math.ceil(chaves.length/2)));let guarda=600;
+ while(pts>0&&guarda--){const k=pick(rnd(3)?foco:chaves);if(obj[k]<teto(k)){obj[k]++;pts--}}
+}
+const NOMES=['Uiva-para-a-Chuva','Dente-de-Ferro','Corre-com-o-Vento','Olhos-de-Brasa','Pata-de-Lama','Canta-ao-Amanhecer','Sombra-do-Mangue','Garra-Quieta','Lua-Partida','Pelo-de-Cinza','Fala-com-Corvos','Rasga-Asfalto'];
+const VIDAS=['Cresceu num bairro onde a fábrica envenenava o rio.','Viveu com a alcateia até o dia em que os caçadores vieram.','Nasceu na seita e nunca foi aceito de verdade.','Trabalhava de noite e sempre sentiu que algo o observava da mata.','Fugiu de casa cedo e aprendeu a viver na rua.'];
+const ESP={'Força':'Erguer peso','Destreza':'Reflexos de lobo','Vigor':'Incansável','Carisma':'Uivo inspirador','Manipulação':'Palavras certas','Aparência':'Olhar selvagem','Percepção':'Faro','Inteligência':'Memória','Raciocínio':'Reação rápida'};
+function aleat(i){
+ const limpa=()=>{S.b={a:{},h:{},an:{},furia:0,gnose:0,fdv:0,dons:[]}};
+ if(i===0){S.nome=pick(NOMES);S.conceito=pick(CONC);if(!S.vida)S.vida=pick(VIDAS)}
+ if(i===1){const op=S.tribo==='garras'?RACAS.filter(x=>x.id!=='homid'):RACAS;trocaRaca(pick(op).id)}
+ if(i===2){trocaAug(pick(AUGS).id)}
+ if(i===3){const op=S.raca==='homid'?TRIBOS.filter(x=>x.id!=='garras'):TRIBOS;trocaTribo(pick(op).id)}
+ if(i===4){const [x,y]=embaralhar(ARQ);S.nat=x[0];S.comp=y[0]}
+ if(i===5){limpa();const p=embaralhar([7,5,3]);Object.keys(AT).forEach((g,j)=>{S.pa[g]=p[j];distribuir(S.a,AT[g],p[j],()=>4)})}
+ if(i===6){limpa();const p=embaralhar([13,9,5]);Object.keys(HB).forEach((g,j)=>{S.ph[g]=p[j];distribuir(S.h,HB[g],p[j],k=>lupus()&&RESTR_LUPUS.includes(k)?0:3)})}
+ if(i===7){limpa();const t=tribo();S.an={};const ok=ANT.map(x=>x[0]).filter(k=>!t?.ant[k]&&!(t?.id==='presas'&&k==='Raça Pura'));let pts=5;if(t?.id==='presas'){pts=2}distribuir(S.an,ok,pts,()=>3);if(t?.id==='presas')S.an['Raça Pura']=3}
+ if(i===8){const usados=[];for(const [g,lista] of [['raca',raca()?.dons],['aug',aug()?.dons],['tribo',tribo()?.dons]]){if(!lista)continue;const d=pick(lista.filter(x=>!usados.includes(x)));S.dons[g]=d;usados.push(d)}S.b.dons=S.b.dons.filter(d=>!usados.includes(d))}
+ if(i===9){if(aug()?.id==='ragabash'){S.ren={gloria:0,honra:0,sabedoria:0};distribuir(S.ren,['gloria','honra','sabedoria'],3,()=>3)}}
+ if(i===10){limpa();let guarda=80;
+  while(guarda--){const r=bonusTotal()-bonusGasto();const o=[];
+   for(const k of Object.values(AT).flat())if(r>=5&&totA(k)<5)o.push(['a',k]);
+   for(const k of Object.values(HB).flat())if(r>=2&&totH(k)<5&&(totH(k)>0||!rnd(4)))o.push(['h',k]);
+   for(const [k] of ANT)if(r>=1&&totAn(k)<5&&!tribo()?.ant[k])o.push(['an',k]);
+   if(r>=7)for(const d of donsDisp())if(!donsTodos().includes(d))o.push(['dom',d]);
+   if(r>=1&&furia()<10)o.push(['furia','']);if(r>=2&&gnose()<10)o.push(['gnose','']);if(r>=1&&fdv()<10)o.push(['fdv','']);
+   if(!o.length)break;const [t,k]=pick(o);
+   if(t==='dom')S.b.dons.push(k);else if(['furia','gnose','fdv'].includes(t))S.b[t]++;else S.b[t][k]=(S.b[t][k]||0)+1}
+ }
+ if(i===11){for(const k of Object.values(AT).flat())if(totA(k)>=4&&!S.esp[k])S.esp[k]=ESP[k];for(const k of Object.values(HB).flat())if(totH(k)>=4&&!S.esp[k])S.esp[k]='A definir com o Narrador'}
+}
+function aleatTudo(){const keep={jogador:S.jogador,cronica:S.cronica,matilha:S.matilha};S=Object.assign(novo(),keep);for(const i of [0,1,3,2,4,5,6,7,8,9,10,11])aleat(i);S.passo=STEPS.length-1}
+function trocaRaca(id){if(S.raca!==id){S.dons.raca='';S.b.dons=[]}S.raca=id;if(id==='lupus'){let tirou=0;for(const k of RESTR_LUPUS)if(S.h[k]){tirou+=S.h[k];S.h[k]=0}if(tirou)flash=`Lupino: ${tirou} ponto(s) saíram de Habilidades que ele não pode ter no começo. Redistribua.`}}
+function trocaAug(id){if(S.aug!==id){S.dons.aug='';S.b.dons=[];S.ren={gloria:0,honra:0,sabedoria:0}}S.aug=id}
+function trocaTribo(id){if(S.tribo!==id){S.dons.tribo='';S.b.dons=[]}S.tribo=id}
+
+// ---------- PDF ----------
+async function gerarPDF(){
+ if(!window.jspdf){aviso('O gerador de PDF não carregou (precisa de internet). Tente de novo em instantes.');return}
+ const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',format:'a4'});
+ const W=595,M=34,CW=W-2*M,col=CW/3,r=raca(),a=aug(),t=tribo();
+ const verde=[29,64,49],tinta=[27,42,34],cinza=[100,115,105],linhaC=[175,188,175];
+ const san=s=>String(s??'').replace(/[−–—]/g,'-').replace(/[“”]/g,'"').replace(/[’]/g,"'").replace(/…/g,'...').replace(/³/g,'3');
+ const cor=x=>doc.setTextColor(...x);
+ const dots=(x,y,n,tot=5,rr=3.3,gap=9.2)=>{doc.setDrawColor(...verde);doc.setLineWidth(.8);doc.setFillColor(...verde);for(let i=0;i<tot;i++)doc.circle(x+i*gap,y,rr,i<n?'FD':'S')};
+ const boxes=(x,y,tot,s=8,gap=10.4)=>{doc.setDrawColor(...verde);doc.setLineWidth(.7);for(let i=0;i<tot;i++)doc.rect(x+i*gap,y,s,s,'S')};
+ const sec=(tx,y)=>{doc.setFont('times','bold');doc.setFontSize(13);cor(verde);const tw=doc.getTextWidth(tx);doc.text(tx,W/2,y,{align:'center'});doc.setDrawColor(...verde);doc.setLineWidth(.8);doc.line(M,y-4,W/2-tw/2-8,y-4);doc.line(W/2+tw/2+8,y-4,W-M,y-4)};
+ const lbl=(tx,x,y,sz=9.5,b=false)=>{doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(sz);cor(tinta);doc.text(san(tx),x,y)};
+ const trait=(tx,v,x,y,w,tot=5)=>{lbl(tx,x,y);dots(x+w-46,y-3,v,tot)};
+ const cab=(tx,x,y,w)=>{doc.setFont('times','bold');doc.setFontSize(11);cor(tinta);doc.text(san(tx),x+w/2,y,{align:'center'})};
+ doc.setFillColor(...verde);doc.rect(0,0,W,6,'F');
+ doc.setFont('times','bold');doc.setFontSize(24);cor(verde);doc.text('Lobisomem: O Apocalipse',W/2,40,{align:'center'});
+ doc.setFont('helvetica','normal');doc.setFontSize(8.5);cor(cinza);doc.text('Ficha de personagem - Edição de 20º Aniversário',W/2,52,{align:'center'});
+ const info=[[['Nome',S.nome],['Raça',r?.n],['Natureza',S.nat]],[['Jogador',S.jogador],['Augúrio',a?.n],['Comportamento',S.comp]],[['Crônica',S.cronica],['Tribo',t?.n],['Conceito',S.conceito]],[['Matilha',S.matilha],['Totem da tribo',t?.tot],['Posto','1 (Cliath)']]];
+ let y=72;
+ info.forEach(row=>{row.forEach(([k,v],j)=>{const x=M+j*col;lbl(k+':',x,y,9,true);const kw=doc.getTextWidth(k+': ');doc.setFont('helvetica','normal');cor(tinta);doc.text(doc.splitTextToSize(san(v),col-kw-10)[0]||'',x+kw,y);doc.setDrawColor(...linhaC);doc.setLineWidth(.5);doc.line(x+kw,y+3,x+col-10,y+3)});y+=16});
+ y+=10;sec('Atributos',y);y+=15;
+ Object.keys(AT).forEach((g,j)=>{const x=M+j*col;cab(`${ATN[g]} (${S.pa[g]})`,x,y,col-10);AT[g].forEach((k,q)=>trait(k,totA(k),x,y+14+q*13.5,col-10))});
+ y+=14+3*13.5+6;sec('Habilidades',y);y+=15;
+ Object.keys(HB).forEach((g,j)=>{const x=M+j*col;cab(`${HBN[g]} (${S.ph[g]})`,x,y,col-10);HB[g].forEach((k,q)=>trait(k,totH(k),x,y+14+q*12.6,col-10))});
+ y+=14+10*12.6+4;sec('Vantagens',y);y+=15;
+ const an=ANT.map(x=>x[0]).filter(k=>totAn(k)>0),ds=donsTodos();
+ cab('Antecedentes',M,y,col-10);cab('Dons',M+col,y,col-10);cab('Renome',M+2*col,y,col-10);
+ for(let q=0;q<6;q++){const yy=y+14+q*12.6;
+  if(an[q])trait(an[q],totAn(an[q]),M,yy,col-10);else{doc.setDrawColor(...linhaC);doc.line(M,yy+2,M+col-66,yy+2);dots(M+col-56,yy-3,0)}
+  if(ds[q])lbl(ds[q],M+col,yy,9);else{doc.setDrawColor(...linhaC);doc.line(M+col,yy+2,M+2*col-14,yy+2)}
+  if(q<3)trait(RENOME[q][1],renome(RENOME[q][0]),M+2*col,yy,col-10,3);
+ }
+ lbl('Temporário: G ____  H ____  S ____',M+2*col,y+14+4*12.6,8.5);
+ y+=14+6*12.6+8;doc.setDrawColor(...verde);doc.setLineWidth(.8);doc.line(M,y-4,W-M,y-4);y+=12;
+ const top=y,x1=M,x2=M+col,x3=M+2*col;
+ const bloco=(nome,val,yy)=>{cab(nome,x1,yy,col-10);dots(x1+(col-10)/2-4.5*10.4,yy+11,val,10,3.6,10.4);boxes(x1+(col-10)/2-4.5*10.4-4,yy+19,10);return yy+40};
+ let y1=top;y1=bloco('Fúria',furia(),y1);y1=bloco('Gnose',gnose(),y1);y1=bloco('Força de Vontade',fdv(),y1);
+ let y2=top;cab('Vitalidade',x2,y2,col-10);y2+=14;
+ [['Escoriado',''],['Machucado','-1'],['Ferido','-1'],['Ferido gravemente','-2'],['Espancado','-2'],['Aleijado','-5'],['Incapacitado','']].forEach(([n,p])=>{lbl(n,x2,y2);lbl(p,x2+col-48,y2);doc.setDrawColor(...verde);doc.rect(x2+col-30,y2-8,9,9,'S');y2+=13.5});
+ lbl('Contusão /  Letal X  Agravado *',x2,y2+4,8.2);
+ let y3=top;cab('Formas',x3,y3,col-10);y3+=13;
+ const ks=['Força','Destreza','Vigor','Manipulação','Aparência'];
+ doc.setFont('helvetica','bold');doc.setFontSize(7.8);cor(cinza);['','For','Des','Vig','Man','Apa'].forEach((c,j)=>doc.text(c,x3+(j?50+(j-1)*21:0),y3));y3+=11;
+ FORMAS.forEach(([n,m])=>{lbl(n,x3,y3,8.6);ks.forEach((k,j)=>{doc.setFont('helvetica','normal');doc.setFontSize(8.6);cor(tinta);doc.text(String(valForma(k,m)),x3+50+j*21+3,y3)});y3+=12});
+ y3+=6;cab('Especializações',x3,y3,col-10);
+ const esp=Object.entries(S.esp).filter(([k,v])=>v&&(totA(k)>=4||totH(k)>=4)).map(([k,v])=>`${k}: ${v}`).join('; ');
+ doc.setFont('helvetica','normal');doc.setFontSize(8.4);cor(tinta);const le=doc.splitTextToSize(san(esp||'nenhuma'),col-12).slice(0,4);doc.text(le,x3,y3+11);y3+=11+le.length*10;
+ let yn=Math.max(y1,y2+16,y3)+10;doc.setDrawColor(...verde);doc.line(M,yn-10,W-M,yn-10);
+ doc.setFont('times','bold');doc.setFontSize(11);cor(verde);doc.text('Experiência',M,yn);doc.setDrawColor(...linhaC);doc.rect(M+70,yn-9,120,13,'S');
+ doc.text('Notas',M+220,yn);
+ const notas=[S.vida&&'Antes da Mudança: '+S.vida,S.aparencia&&'Humano: '+S.aparencia,S.lobo&&'Lobo: '+S.lobo,S.mudanca&&'Primeira Mudança: '+S.mudanca,t&&('Tribo: '+t.t)].filter(Boolean).join('   ');
+ doc.setFont('helvetica','normal');doc.setFontSize(8.4);cor(tinta);
+ const maxL=Math.max(1,Math.floor((814-yn-6)/10));doc.text(doc.splitTextToSize(san(notas),CW).slice(0,maxL),M,yn+13);
+ doc.setFillColor(...verde);doc.rect(0,836,W,6,'F');
+ const nome=arquivo('.pdf');
+ if(window.claude?.use){let dl=null;try{dl=await window.claude.use('downloads')}catch(e){}
+  if(dl){try{await dl.save({filename:nome,data:doc.output('blob')});aviso('PDF salvo: '+nome)}catch(e){aviso('Download do PDF cancelado ou bloqueado.')}return}}
+ try{doc.save(nome);aviso('PDF gerado: '+nome)}catch(e){aviso('Não foi possível baixar o PDF aqui.')}
+}
+async function baixar(){
+ const nome=arquivo('.md'),txt=markdown();
+ if(window.claude?.use){let dl=null;try{dl=await window.claude.use('downloads')}catch(e){}
+  if(dl){try{await dl.save({filename:nome,data:new Blob([txt],{type:'text/markdown'})});aviso('Ficha salva: '+nome)}catch(e){aviso('Download cancelado ou bloqueado: use Copiar ficha.')}return}}
+ try{const x=document.createElement('a');x.href=URL.createObjectURL(new Blob([txt],{type:'text/markdown'}));x.download=nome;document.body.appendChild(x);x.click();x.remove();aviso('Se o download não começar, use Copiar ficha.')}catch(err){aviso('Download bloqueado aqui: use Copiar ficha.')}
+}
+
+// ---------- dicas ----------
+const tipEl=document.createElement('div');tipEl.id='tip';tipEl.setAttribute('role','tooltip');document.body.appendChild(tipEl);
+function mostrarDica(el){
+ tipEl.innerHTML=`<b>${esc(el.dataset.tt||'')}</b>${esc(el.dataset.tip)}`;tipEl.classList.add('on');
+ const q=el.getBoundingClientRect(),tw=tipEl.offsetWidth,th=tipEl.offsetHeight;
+ const x=Math.min(window.innerWidth-tw-8,Math.max(8,q.left));let y=q.bottom+8;if(y+th>window.innerHeight-8)y=q.top-th-8;
+ tipEl.style.left=x+'px';tipEl.style.top=y+'px';
+}
+const esconderDica=()=>tipEl.classList.remove('on');
+document.addEventListener('mouseover',e=>{const el=e.target.closest('[data-tip]');if(el)mostrarDica(el);else esconderDica()});
+document.addEventListener('focusin',e=>{const el=e.target.closest('[data-tip]');if(el)mostrarDica(el);else esconderDica()});
+document.addEventListener('scroll',esconderDica,true);
+document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.det)UI[d.dataset.det]=d.open},true);
+
+function render(){
+ salvar();esconderDica();
+ document.getElementById('rail').innerHTML=STEPS.map((s,j)=>`<button class="${j===S.passo?'on':''} ${!pend(j)&&j<STEPS.length-1?'ok':''}" data-go="${j}"><span class="n">${j+1}</span>${s}</button>`).join('');
+ document.getElementById('stepsM').innerHTML=STEPS.map((s,j)=>`<button class="${j===S.passo?'on':''}" data-go="${j}">${j+1}. ${s}</button>`).join('');
+ document.getElementById('page').innerHTML=tela();
+ document.getElementById('sheet').innerHTML=folha();
+ document.querySelector('.steps-m .on')?.scrollIntoView({block:'nearest',inline:'center'});
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.go!==undefined){S.passo=+d.go;flash='';render();window.scrollTo(0,0)}
+ else if(d.ir){const n=S.passo+(+d.ir);flash=(+d.ir>0&&pend(S.passo))?'Atenção: '+pend(S.passo)+' Você pode voltar depois.':'';S.passo=Math.max(0,Math.min(STEPS.length-1,n));render();window.scrollTo(0,0)}
+ else if(d.cb&&!b.disabled)clique(d.cb,d.v);
+ else if(d.raca){flash='';trocaRaca(d.raca);render()}
+ else if(d.aug){trocaAug(d.aug);render()}
+ else if(d.tribo){trocaTribo(d.tribo);render()}
+ else if(d.dom){const [g,n]=d.dom.split('|');S.dons[g]=n;S.b.dons=S.b.dons.filter(x=>x!==n);render()}
+ else if(d.xdom){const n=d.xdom;if(S.b.dons.includes(n))S.b.dons=S.b.dons.filter(x=>x!==n);else if(bonusGasto()+7>bonusTotal())return aviso('Pontos de bônus insuficientes para um Dom (7).');else S.b.dons.push(n);aviso('');render()}
+ else if(d.set){const [k,v]=d.set.split('|');S[k]=v;render()}
+ else if(d.pa){const [g,n]=d.pa.split('|');const o=Object.keys(S.pa).find(x=>S.pa[x]===+n);S.pa[o]=S.pa[g];S.pa[g]=+n;render()}
+ else if(d.ph){const [g,n]=d.ph.split('|');const o=Object.keys(S.ph).find(x=>S.ph[x]===+n);S.ph[o]=S.ph[g];S.ph[g]=+n;render()}
+ else if(d.pm){const [t,k,dl]=d.pm.split('|');bonus(t,k,+dl)}
+ else if(d.rand!==undefined){const i=+d.rand;aleat(i);if(!flash||!flash.startsWith('Lupino'))flash=(i>=5&&i<=7)?'Sorteado. Os pontos de bônus foram zerados para não passar dos limites.':'Sorteado.';render()}
+ else if(d.randall){aleatTudo();flash='Ficha inteira sorteada. Use as etapas para ajustar o que quiser.';render();window.scrollTo(0,0)}
+ else if(d.copiar){navigator.clipboard.writeText(markdown()).then(()=>aviso('Ficha copiada.'),()=>aviso('Não deu para copiar: selecione o texto abaixo.'))}
+ else if(d.baixar){baixar()}
+ else if(d.pdf){gerarPDF()}
+ else if(d.reset){S=novo();flash='';render()}
+});
+document.addEventListener('input',e=>{const el=e.target;
+ if(el.dataset.f){S[el.dataset.f]=el.value;if(el.dataset.f==='conceito')document.querySelectorAll('[data-set^="conceito|"]').forEach(c=>c.classList.toggle('on',c.dataset.set==='conceito|'+el.value));salvar();document.getElementById('sheet').innerHTML=folha()}
+ if(el.dataset.esp){S.esp[el.dataset.esp]=el.value;salvar()}
+});
+document.addEventListener('change',e=>{if(e.target.tagName==='SELECT')render()});
+render();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "volume": 0.18,
+  "fade_segundos": 3.0,
+  "reserva": {
+    "combate": "medo",
+    "medo": "tensao",
+    "tensao": "misterio",
+    "elisio": "misterio",
+    "sagrado": "triste",
+    "cidade": "calmo",
+    "natureza": "calmo"
+  }
+}

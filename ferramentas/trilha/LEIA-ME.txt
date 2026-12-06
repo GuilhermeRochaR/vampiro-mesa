@@ -1,0 +1,30 @@
+TRILHA SONORA DA MESA
+
+Coloque músicas (mp3, ogg, wav ou flac) na pasta de cada clima. O Narrador troca o clima sozinho a cada cena.
+Várias faixas numa pasta = elas se alternam; uma faixa só = ela fica em loop.
+Prefira faixas instrumentais, sem voz (para não brigar com a narração), de 2 a 6 minutos.
+
+Pastas (e o que procurar):
+  calmo     - ambiente tranquilo, piano lento, conversa sem perigo       (busca: "calm ambient", "piano ambient")
+  misterio  - investigação, pistas, suspense leve                         (busca: "mystery", "investigation", "noir")
+  tensao    - algo está errado, perigo próximo                            (busca: "tension", "suspense", "thriller")
+  medo      - horror, criatura, escuro                                    (busca: "horror ambient", "dark drone", "creepy")
+  combate   - luta, fuga, perseguição                                     (busca: "dark action", "horror chase", "battle")
+  triste    - perda, luto, lembrança da vida mortal                       (busca: "sad piano", "melancholy")
+  natureza  - mar, mangue, chuva, vento (pode ser só som ambiente)        (busca: "rain ambience", "ocean waves night")
+  cidade    - rua à noite, centro histórico, ônibus, multidão             (busca: "city night ambience", "urban ambient")
+  sagrado   - igreja, culto, hino, coral, órgão                           (busca: "church organ", "choir ambient")
+  elisio    - corte vampírica, elegância, intriga política                (busca: "dark classical", "baroque strings")
+
+Se uma pasta estiver vazia, o tocador usa uma reserva (ex.: combate vazia -> medo). Veja config.json.
+
+Fontes gratuitas (confira a licença de cada faixa):
+  - Pixabay Music (pixabay.com/music) - sem atribuição obrigatória
+  - Incompetech (incompetech.com) - Kevin MacLeod, Creative Commons com atribuição
+  - Free Music Archive (freemusicarchive.org)
+
+Comandos úteis:
+  py -3.12 ferramentas/trilha.py --listar       quantas faixas tem cada clima
+  py -3.12 ferramentas/trilha.py --volume 0.15  volume (0 a 1)
+  py -3.12 ferramentas/trilha.py --parar        silêncio
+  py -3.12 ferramentas/trilha.py --desligar     fecha o tocador

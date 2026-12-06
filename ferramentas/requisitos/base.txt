@@ -1,0 +1,5 @@
+# Pacotes que a mesa sempre usa (dados, trilha sonora, leitura do livro).
+numpy
+soundfile
+sounddevice
+pypdf

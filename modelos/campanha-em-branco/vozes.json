@@ -1,0 +1,19 @@
+{
+  "_ajuda": "Motor: _motor = chatterbox (natural) ou kokoro (rápido). Chatterbox usa 'ref' (gravação de ~10 s em ferramentas/vozes-ref/); Kokoro usa 'voz' (pf_dora feminina; pm_alex e pm_santa masculinas) e 'velocidade'. O Narrador adiciona aqui cada NPC recorrente.",
+  "_motor": "chatterbox",
+  "narrador": {
+    "voz": "pm_alex",
+    "velocidade": 0.95,
+    "ref": "vozes-ref/pm_alex.wav"
+  },
+  "padrao_npc": {
+    "voz": "pm_santa",
+    "velocidade": 1.0,
+    "ref": "vozes-ref/pm_santa.wav"
+  },
+  "padrao_npc_feminina": {
+    "voz": "pf_dora",
+    "velocidade": 1.0,
+    "ref": "vozes-ref/pf_dora.wav"
+  }
+}

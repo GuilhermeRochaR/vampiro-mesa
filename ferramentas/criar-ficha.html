@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Criação de Personagem Vampiro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+/* VOICE occasion, hushed and gothic, but a working tool first
+   IDEA the character sheet itself, filled in dot by dot, guided page by page like a grimoire
+   PICTURE the live sheet on the right (dots filling), the current page of the wizard in the centre
+   COLOUR night wine ground, bone ink, blood red for chosen dots and the one accent
+   TYPE Cormorant Garamond display + Source Sans 3 text
+   LAYOUT laptop: step rail | page | live sheet; phone: step chips, page, sheet below */
+:root{color-scheme:dark;--bg:#150b0e;--panel:#1f1216;--panel2:#2a181d;--line:#4a2a32;--ink:#efe6dc;--mut:#bfae9f;--red:#c8102e;--red2:#ff4d63;--bone:#e9dccb}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Cormorant Garamond",Georgia,serif;line-height:1.05;letter-spacing:-.01em;margin:0}
+h1{font-size:clamp(26px,3.4vw,34px)}
+h2{font-size:clamp(32px,4.4vw,46px);text-wrap:balance}
+h3{font-size:24px;margin:18px 0 8px}
+p{margin:6px 0 12px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px max(3vw,16px);border-bottom:1px solid var(--line);background:linear-gradient(#22121a,var(--bg))}
+.top small{color:var(--mut)}
+.app{display:grid;grid-template-columns:220px minmax(0,1fr) 300px;gap:24px;max-width:1300px;margin:0 auto;padding:20px max(3vw,16px) 40px}
+.rail{display:flex;flex-direction:column;gap:4px;position:sticky;top:12px;align-self:start}
+.rail button{all:unset;cursor:pointer;padding:9px 12px;border-radius:8px;color:var(--mut);display:flex;gap:10px;align-items:center;min-height:40px}
+.rail button .n{width:24px;height:24px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:13px;flex:none}
+.rail button.on{background:var(--panel2);color:var(--ink)}
+.rail button.on .n{background:var(--red);border-color:var(--red);color:#fff}
+.rail button.ok .n{border-color:var(--bone);color:var(--bone)}
+.rail button:focus-visible,.btn:focus-visible,.card:focus-visible,.dot:focus-visible,.seg button:focus-visible{outline:2px solid var(--red2);outline-offset:2px}
+.page{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,34px);min-height:520px}
+.lead{color:var(--mut);max-width:62ch}
+.ref{color:var(--mut);font-size:14px}
+label{display:block;font-weight:600;margin:14px 0 6px}
+input[type=text],textarea,select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#140a0d;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+textarea{min-height:96px;resize:vertical}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--red2);outline-offset:1px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{all:unset;cursor:pointer;padding:8px 14px;border:1px solid var(--line);border-radius:99px;min-height:24px;font-size:15px}
+.chip.on{background:var(--red);border-color:var(--red);color:#fff}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-top:10px}
+.card{all:unset;cursor:pointer;display:block;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+.card b{font-family:"Cormorant Garamond",serif;font-size:24px;display:block;line-height:1.1}
+.card span{color:var(--mut);font-size:14px;display:block}
+.card.on{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red);background:#3a1820}
+.detail{margin-top:16px;padding:16px;border-left:3px solid var(--red);background:#140a0d;border-radius:0 10px 10px 0}
+.grp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.gbox{background:var(--panel2);border-radius:12px;padding:12px 14px}
+.ghead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.ghead strong{font-family:"Cormorant Garamond",serif;font-size:22px}
+.left{font-size:14px;color:var(--mut);white-space:nowrap}
+.left.bad{color:var(--red2)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{all:unset;cursor:pointer;padding:4px 10px;font-size:14px;min-width:20px;text-align:center}
+.seg button.on{background:var(--red);color:#fff}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:36px;border-bottom:1px dotted #3a2229}
+.row:last-child{border-bottom:0}
+.row .nm{font-size:15px}
+.dots{display:flex;gap:4px;flex:none}
+.dot{all:unset;cursor:pointer;width:17px;height:17px;border-radius:50%;border:1.5px solid var(--bone);display:inline-block}
+.dot.f{background:var(--bone)}
+.dot.b{background:var(--red);border-color:var(--red)}
+.dot.x{opacity:.25;cursor:not-allowed}
+.rod{display:flex;gap:3px;flex:none}
+.rod i{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--bone);display:inline-block}
+.rod i.f{background:var(--bone)}
+.rod i.b{background:var(--red);border-color:var(--red)}
+.bgrp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:14px;margin-top:14px}
+.bgrp .row .pm{margin-left:10px}
+.bgrp .row>span:last-child{display:flex;align-items:center}
+.pm{display:flex;align-items:center;gap:6px}
+.pm button{all:unset;cursor:pointer;width:30px;height:30px;border:1px solid var(--line);border-radius:6px;display:grid;place-items:center;font-weight:700}
+.pm button:hover{border-color:var(--red2)}
+.budget{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:baseline;margin:10px 0 4px;padding:12px 14px;background:#140a0d;border-radius:10px}
+.budget .big{font-family:"Cormorant Garamond",serif;font-size:40px;line-height:1;color:var(--red2)}
+details{margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+.nav{display:flex;justify-content:space-between;gap:12px;margin-top:28px;flex-wrap:wrap}
+.btn{all:unset;cursor:pointer;padding:11px 20px;border-radius:9px;border:1px solid var(--line);font-weight:600;min-height:22px}
+.btn.p{background:var(--red);border-color:var(--red);color:#fff}
+.btn:hover{filter:brightness(1.15)}
+.msg{min-height:22px;color:var(--red2);font-size:15px;margin-top:10px}
+.warn{color:var(--red2)}
+.sheet{position:sticky;top:12px;align-self:start;background:#efe4d4;color:#24161a;border-radius:6px;padding:18px 18px 22px;box-shadow:0 18px 40px #0008}
+.sheet h3{margin:0 0 2px;font-size:26px;color:#5b0d1b}
+.sheet .sub{font-size:14px;color:#6d5a52;margin-bottom:10px}
+.sheet .sec{font-family:"Cormorant Garamond",serif;font-weight:700;font-size:18px;color:#5b0d1b;border-bottom:1px solid #b9a28d;margin:12px 0 4px}
+.sheet .r{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.sheet .sd{letter-spacing:1px;color:#5b0d1b;white-space:nowrap}
+.sheet .none{color:#8b776c;font-size:14px}
+pre{white-space:pre-wrap;background:#140a0d;border:1px solid var(--line);border-radius:10px;padding:14px;font-size:13px;max-height:420px;overflow:auto}
+.final{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.final .gbox div{font-size:15px}
+.steps-m{display:none}
+.sdots{display:inline-flex;gap:3px;flex:none}
+.sdots i{width:9px;height:9px;border-radius:50%;border:1.3px solid #5b0d1b;display:inline-block}
+.sdots i.f{background:#5b0d1b}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.btn.s{padding:8px 14px;font-size:15px}
+.dice{display:inline-block;width:14px;height:14px;border:1.6px solid currentColor;border-radius:3px;margin-right:8px;vertical-align:-2px;position:relative}
+.dice::after{content:"";position:absolute;width:4px;height:4px;border-radius:50%;background:currentColor;left:3.5px;top:3.5px}
+.allrand{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:6px 0 18px;padding:14px;border:1px dashed var(--red);border-radius:12px}
+[data-tip]{cursor:help;text-decoration:underline dotted color-mix(in srgb,currentColor 45%,transparent);text-underline-offset:3px}
+.card[data-tip],.chip[data-tip]{text-decoration:none}
+#tip{position:fixed;z-index:50;max-width:280px;background:#0d0607;color:var(--ink);border:1px solid var(--red);border-radius:8px;padding:9px 12px;font-size:14px;line-height:1.4;pointer-events:none;opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s;box-shadow:0 10px 30px #000a}
+#tip.on{opacity:1;transform:none}
+#tip b{display:block;font-family:"Cormorant Garamond",serif;font-size:18px;color:var(--bone);margin-bottom:2px}
+@media(max-width:1100px){.app{grid-template-columns:200px minmax(0,1fr)}.sheet{grid-column:2;position:static}}
+@media(max-width:820px){.app{grid-template-columns:minmax(0,1fr);gap:16px}.rail{display:none}.steps-m{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;scroll-snap-type:x mandatory}.steps-m button{all:unset;flex:none;scroll-snap-align:start;padding:7px 12px;border:1px solid var(--line);border-radius:99px;font-size:14px;color:var(--mut);cursor:pointer}.steps-m button.on{background:var(--red);color:#fff;border-color:var(--red)}.sheet{grid-column:auto}.grp,.final{grid-template-columns:minmax(0,1fr)}.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){.dot{transition:background .15s,transform .15s}.dot:active{transform:scale(1.25)}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Criação de personagem</h1>
+  <small>Vampiro: A Máscara 3ª edição · regras do livro, p. 102-109</small>
+</header>
+<div class="app">
+  <nav class="rail" id="rail" aria-label="Etapas"></nav>
+  <main>
+    <div class="steps-m" id="stepsM"></div>
+    <section class="page" id="page" aria-live="polite"></section>
+  </main>
+  <aside class="sheet" id="sheet" aria-label="Ficha em construção"></aside>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+{
+const CLAS=[
+ {id:'brujah',n:'Brujah',ap:'Ralé',s:'Camarilla',d:['Rapidez','Potência','Presença'],t:'Rebeldes e idealistas, sempre com uma causa e pouca paciência.',f:'Dificuldade +2 nos testes para resistir ao frenesi.',p:68},
+ {id:'gangrel',n:'Gangrel',ap:'',s:'Camarilla',d:['Animalismo','Fortitude','Metamorfose'],t:'Andarilhos selvagens, à vontade longe das cidades e perto da Besta.',f:'Cada frenesi deixa um traço animal; a cada 5 traços permanentes, perde 1 ponto num Atributo Social.',p:70},
+ {id:'malk',n:'Malkavianos',ap:'Lunáticos',s:'Camarilla',d:['Auspícios','Demência','Ofuscação'],t:'Profetas loucos. A insanidade às vezes enxerga o que os outros não veem.',f:'Começa com pelo menos uma perturbação permanente (p. 222). Força de Vontade só a suprime por um tempo.',p:72},
+ {id:'nosf',n:'Nosferatu',ap:'Ratos de Esgoto',s:'Camarilla',d:['Animalismo','Ofuscação','Potência'],t:'Deformados pelo Abraço, vivem nos esgotos e negociam segredos.',f:'Aparência 0 para sempre. Ações sociais de primeira impressão (exceto intimidar) falham.',p:74},
+ {id:'tor',n:'Toreador',ap:'Degenerados',s:'Camarilla',d:['Auspícios','Rapidez','Presença'],t:'Artistas e mecenas, obcecados pela beleza.',f:'Diante de algo realmente belo: Autocontrole (dif. 6) ou fica fascinado pela cena inteira.',p:76},
+ {id:'tre',n:'Tremere',ap:'Feiticeiros',s:'Camarilla',d:['Auspícios','Dominação','Taumaturgia'],t:'Magos do sangue, com a hierarquia mais rígida dos clãs.',f:'Um passo rumo ao Laço de Sangue com os anciões do clã; a Dominação deles contra você tem dificuldade −1.',p:78},
+ {id:'ven',n:'Ventrue',ap:'Sangue Azul',s:'Camarilla',d:['Dominação','Fortitude','Presença'],t:'Aristocratas que comandam a Camarilla.',f:'Só se alimenta de um tipo de mortal, escolhido na criação (ex.: médicos, loiros, fiéis de uma igreja).',p:80},
+ {id:'las',n:'Lasombra',ap:'Guardiões',s:'Sabá',d:['Dominação','Tenebrosidade','Potência'],t:'Senhores das sombras e líderes do Sabá.',f:'Sem reflexo em espelhos, fotos e câmeras. Sofre 1 nível extra de dano do sol.',p:84},
+ {id:'tzi',n:'Tzimisce',ap:'Demônios',s:'Sabá',d:['Animalismo','Auspícios','Vicissitude'],t:'Moldam a carne como argila. Territoriais e eruditos.',f:'Precisa dormir com dois punhados de terra importante da vida mortal; sem isso, as paradas caem pela metade a cada 24 h.',p:86},
+ {id:'ass',n:'Assamitas',ap:'Assassinos',s:'Independente',d:['Rapidez','Ofuscação','Quietus'],t:'Assassinos de aluguel com código próprio.',f:'Ao provar sangue de vampiro: Autocontrole (dif. pontos bebidos +3) ou se vicia.',p:90},
+ {id:'set',n:'Seguidores de Set',ap:'Serpentes',s:'Independente',d:['Ofuscação','Presença','Serpentis'],t:'Corruptores, devotos de um deus antigo.',f:'Luz do sol causa +2 níveis de dano; luz muito forte tira 1 dado de todas as paradas.',p:92},
+ {id:'gio',n:'Giovanni',ap:'Necromantes',s:'Independente',d:['Dominação','Necromancia','Potência'],t:'Família de mercadores que negocia com os mortos.',f:'O Beijo causa o dobro de dano ao mortal (2 níveis por ponto de sangue).',p:94},
+ {id:'rav',n:'Ravnos',ap:'Enganadores',s:'Independente',d:['Animalismo','Quimerismo','Fortitude'],t:'Andarilhos ilusionistas e trapaceiros.',f:'Têm um vício (mentir, roubar, jogar...). Diante da chance: Autocontrole (dif. 6) ou cede.',p:96},
+ {id:'cait',n:'Caitiff',ap:'Sem clã',s:'Anarquistas',d:[],t:'Sangue fraco, sem clã e sem lugar. Desprezados por quase todos.',f:'Sem fraqueza de clã, mas sem apoio de ninguém. Escolhem qualquer Disciplina; na experiência, cada nível custa ×6.',p:105}
+];
+const TODAS=['Animalismo','Auspícios','Rapidez','Quimerismo','Demência','Dominação','Fortitude','Necromancia','Ofuscação','Tenebrosidade','Potência','Presença','Metamorfose','Quietus','Serpentis','Taumaturgia','Vicissitude'];
+const SEITAS=[['Camarilla','A grande seita que finge governar as cidades e defende a Máscara acima de tudo.'],['Sabá','Fanáticos que rejeitam a humanidade e guerreiam contra a Camarilla.'],['Anarquistas','Jovens que rejeitam os anciões e lutam por cidades livres.'],['Independente','Sem seita: seu clã ou você mesmo negociam com todos.']];
+const ARQ=[['Arquiteto','quer construir algo que dure'],['Autocrata','quer o controle'],['Bon Vivant','vive pelo prazer'],['Valentão','impõe-se pela força'],['Celebrante','vive por uma paixão ou causa'],['Criança','quer ser cuidado'],['Competidor','precisa vencer'],['Conformista','segue um líder'],['Filantropo','protege e ajuda os outros'],['Esperto','consegue tudo pelos outros'],['Ranzinza','vê o pior em tudo'],['Excêntrico','despreza as regras'],['Diretor','organiza e comanda'],['Fanático','vive por uma causa maior'],['Galante','precisa ser notado'],['Juiz','busca a justiça e a verdade'],['Solitário','prefere estar só'],['Mártir','sofre pelos outros'],['Masoquista','testa os próprios limites'],['Monstro','abraça a maldade da Besta'],['Pedagogo','ensina e orienta'],['Penitente','busca expiar culpas'],['Perfeccionista','exige o impecável'],['Rebelde','é contra o sistema'],['Gozador','alivia a dor com humor'],['Malandro','pensa primeiro em si'],['Caçador de Emoções','busca adrenalina'],['Tradicionalista','preserva o costume'],['Visionário','vê além do óbvio'],['Sobrevivente','supera tudo']];
+const CONC=['Criminoso','Artista','Policial','Intelectual','Jornalista','Médico','Político','Soldado','Religioso','Hacker','Trabalhador','Andarilho','Socialite','Investigador'];
+const AT={fis:['Força','Destreza','Vigor'],soc:['Carisma','Manipulação','Aparência'],men:['Percepção','Inteligência','Raciocínio']};
+const ATN={fis:'Físicos',soc:'Sociais',men:'Mentais'};
+const HB={tal:['Prontidão','Esportes','Briga','Esquiva','Empatia','Expressão','Intimidação','Liderança','Manha','Lábia'],per:['Empatia c/ Animais','Ofícios','Condução','Etiqueta','Armas de Fogo','Armas Brancas','Performance','Segurança','Furtividade','Sobrevivência'],con:['Acadêmicos','Computador','Finanças','Investigação','Direito','Linguística','Medicina','Ocultismo','Política','Ciência']};
+const HBN={tal:'Talentos',per:'Perícias',con:'Conhecimentos'};
+const ANT=[['Aliados','mortais que ajudam você'],['Contatos','fontes de informação'],['Fama','reconhecido entre os mortais'],['Geração','sangue mais próximo de Caim (cada ponto = 1 geração a menos que a 13ª)'],['Rebanho','mortais de quem se alimenta com segurança'],['Influência','poder sobre instituições mortais'],['Mentor','um Membro que protege e orienta'],['Recursos','dinheiro e bens'],['Lacaios','servos leais, às vezes carniçais'],['Status','prestígio entre os Membros']];
+const VIRT=['Consciência','Autocontrole','Coragem'];
+const CUSTO={attr:5,hab:2,disc:7,ant:1,virt:2,hum:1,fdv:1};
+const SANGUE={13:[10,1],12:[11,1],11:[12,1],10:[13,1],9:[14,2],8:[15,3]};
+const STEPS=['Quem você era','Escolha seu clã','Escolha sua seita','Natureza e Comportamento','Atributos','Habilidades','Disciplinas','Antecedentes','Virtudes','Pontos de bônus','Toques finais','Ficha pronta'];
+const KEY='vtm-ficha-v1';
+
+const novo=()=>({passo:0,nome:'',jogador:'',cronica:'',conceito:'',vida:'',cla:'',seita:'',nat:'',comp:'',
+ pa:{fis:7,soc:5,men:3},ph:{tal:13,per:9,con:5},a:{},h:{},d:{},an:{},v:{},
+ b:{a:{},h:{},d:{},an:{},v:{},hum:0,fdv:0},qual:'',qualP:0,def:'',defP:0,esp:{},extra:'',aparencia:'',historia:'',preludio:'',sangue:null});
+let S=novo();
+try{const raw=localStorage.getItem(KEY);if(raw)S=Object.assign(novo(),JSON.parse(raw))}catch(e){}
+if(window.claude?.hot?.data?.passo!==undefined)S=Object.assign(novo(),window.claude.hot.data);
+window.claude?.hot?.snapshot?.(()=>S);
+const salvar=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cla=()=>CLAS.find(c=>c.id===S.cla);
+const nosf=()=>S.cla==='nosf';
+const sum=o=>Object.values(o).reduce((x,y)=>x+(+y||0),0);
+
+// valores totais
+const baseA=k=>(k==='Aparência'&&nosf())?0:1+(S.a[k]||0);
+const totA=k=>baseA(k)+(S.b.a[k]||0);
+const totH=k=>(S.h[k]||0)+(S.b.h[k]||0);
+const totD=k=>(S.d[k]||0)+(S.b.d[k]||0);
+const totAn=k=>(S.an[k]||0)+(S.b.an[k]||0);
+const totV=k=>1+(S.v[k]||0)+(S.b.v[k]||0);
+const gastoAttr=g=>AT[g].reduce((s,k)=>s+(S.a[k]||0),0);
+const gastoHab=g=>HB[g].reduce((s,k)=>s+(S.h[k]||0),0);
+const geracao=()=>13-Math.min(5,totAn('Geração'));
+const humanidade=()=>totV('Consciência')+totV('Autocontrole')+S.b.hum;
+const fdv=()=>totV('Coragem')+S.b.fdv;
+const bonusTotal=()=>15+Math.min(7,+S.defP||0)-(+S.qualP||0);
+const bonusGasto=()=>sum(S.b.a)*5+sum(S.b.h)*2+sum(S.b.d)*7+sum(S.b.an)*1+sum(S.b.v)*2+S.b.hum+S.b.fdv;
+const discsDisp=()=>{const c=cla();return !c||!c.d.length?TODAS:c.d};
+
+function dotsHTML(total,base,cb,max=5,locked=false){
+ let h='<span class="dots">';
+ for(let i=1;i<=max;i++){
+  const cls=i<=base?'f':(i<=total?'b':'');
+  h+=`<button class="dot ${cls} ${locked?'x':''}" aria-label="${i} pontos" data-cb="${cb}" data-v="${i}" ${locked?'disabled':''}></button>`;
+ }
+ return h+'</span>';
+}
+function ro(total,base,max=5){let h='<span class="rod">';for(let i=1;i<=max;i++)h+=`<i class="${i<=base?'f':(i<=total?'b':'')}"></i>`;return h+'</span>'}
+const TIPS={
+ 'Força':'Força física bruta. Soma no dano corpo a corpo e para erguer peso.','Destreza':'Agilidade, coordenação e reflexos. Base dos ataques, da esquiva e da furtividade.','Vigor':'Resistência e saúde. Vampiros absorvem dano com Vigor.',
+ 'Carisma':'Capacidade de atrair e cativar as pessoas.','Manipulação':'Levar os outros a fazer o que você quer, às vezes sem perceberem.','Aparência':'Beleza e a primeira impressão que você causa.',
+ 'Percepção':'Notar detalhes, pistas e perigos.','Inteligência':'Memória, lógica e conhecimento.','Raciocínio':'Pensar rápido e reagir a surpresas. Soma na iniciativa.',
+ 'Prontidão':'Estar atento ao redor. Soma na iniciativa.','Esportes':'Correr, saltar, escalar, nadar e arremessar.','Briga':'Luta desarmada: socos, chutes, agarrões e mordidas.','Esquiva':'Sair do caminho de golpes e tiros.','Empatia':'Entender emoções e perceber quando alguém mente.','Expressão':'Comunicar ideias e sentimentos pela fala, escrita ou arte.','Intimidação':'Impor medo, com ameaças ou só com a presença.','Liderança':'Fazer os outros te seguirem.','Manha':'Vida de rua: gírias, submundo, onde conseguir as coisas.','Lábia':'Enganar, convencer e mentir com cara séria.',
+ 'Empatia c/ Animais':'Entender e lidar com animais.','Ofícios':'Trabalhos manuais e técnicos: mecânica, marcenaria, eletrônica.','Condução':'Dirigir carros e motos em situações difíceis.','Etiqueta':'Boas maneiras e os protocolos da alta sociedade e da corte dos Membros.','Armas de Fogo':'Usar, manter e reconhecer armas de fogo.','Armas Brancas':'Combate com facas, espadas, bastões e afins.','Performance':'Tocar, cantar, dançar ou atuar para uma plateia.','Segurança':'Abrir fechaduras, burlar alarmes, arrombar.','Furtividade':'Mover-se sem ser visto nem ouvido.','Sobrevivência':'Viver na natureza, achar abrigo e rastrear.',
+ 'Acadêmicos':'Humanidades: história, filosofia, artes, literatura.','Computador':'Usar, programar e invadir sistemas.','Finanças':'Dinheiro, investimentos e contabilidade.','Investigação':'Achar pistas e ligar os fatos.','Direito':'Leis, processos e o sistema jurídico.','Linguística':'Outros idiomas. Cada ponto é mais uma língua.','Medicina':'Anatomia, primeiros socorros e cirurgia.','Ocultismo':'O sobrenatural: magia, lendas e o que é verdade nelas.','Política':'Os jogos de poder entre mortais.','Ciência':'Ciências exatas e naturais.',
+ 'Animalismo':'Falar com animais, comandá-los e acalmar a Besta.','Auspícios':'Sentidos sobrenaturais: ver auras, ler pensamentos.','Rapidez':'Velocidade sobrenatural: ações extras por turno.','Quimerismo':'Ilusões que enganam todos os sentidos.','Demência':'Espalhar a loucura na mente dos outros.','Dominação':'Controlar mentes pelo olhar e pela voz.','Fortitude':'Resistência sobrenatural: absorve até fogo e sol.','Necromancia':'Magia sobre a morte, os mortos e os espíritos.','Ofuscação':'Ficar invisível ou passar despercebido.','Tenebrosidade':'Moldar e controlar as trevas.','Potência':'Força sobrenatural.','Presença':'Atrair, encantar ou aterrorizar quem está por perto.','Metamorfose':'Garras, visão no escuro, virar lobo, morcego ou névoa.','Quietus':'Artes assassinas: silêncio e sangue venenoso.','Serpentis':'Poderes de serpente e de corrupção.','Taumaturgia':'Magia do sangue, segredo dos Tremere.','Vicissitude':'Moldar carne e osso como argila.',
+ 'Consciência':'Senso moral. Usada para resistir à perda de Humanidade.','Autocontrole':'Domínio sobre a Besta. Usado para resistir ao frenesi.','Coragem':'Enfrentar o medo. Usada contra o Rötschreck, o pavor de fogo e sol.',
+ 'Humanidade':'O quanto você ainda é humano. Quanto menor, mais a Besta manda. Começa como Consciência + Autocontrole.','Força de Vontade':'Determinação. Gaste 1 ponto para um sucesso automático ou para resistir a um impulso. Começa igual à Coragem.','Sangue':'Pontos de Sangue: o combustível do vampiro. Curam, ativam poderes e reforçam o corpo. Perde 1 por noite ao despertar.','Geração':'Distância de Caim. Quanto menor o número, mais poderoso o sangue e maior o limite de Pontos de Sangue.',
+ 'Natureza':'Quem você é por dentro. Agir de acordo com ela recupera Força de Vontade.','Comportamento':'A máscara que você mostra aos outros.','Clã':'A linhagem do vampiro que te Abraçou. Define suas Disciplinas e uma fraqueza.','Seita':'A quem você deve lealdade na sociedade dos Membros.',
+ 'Atributos':'O que o personagem é naturalmente: corpo, presença social e mente.','Habilidades':'O que o personagem aprendeu: Talentos são intuitivos, Perícias se treinam, Conhecimentos se estudam.','Disciplinas':'Poderes sobrenaturais vindos do sangue.','Antecedentes':'Recursos e relações fora da ficha: aliados, dinheiro, fama.','Virtudes':'A moral do personagem diante da Besta.','Especialização':'Com 4 ou mais pontos, uma área específica: cada 10 rolado conta e rola de novo.',
+ 'Físicos':'Força, Destreza e Vigor.','Sociais':'Carisma, Manipulação e Aparência.','Mentais':'Percepção, Inteligência e Raciocínio.','Talentos':'Habilidades intuitivas: dá para tentar mesmo sem pontos.','Perícias':'Habilidades treinadas: sem pontos, a dificuldade sobe.','Conhecimentos':'Habilidades estudadas: sem pontos, não dá para tentar.'
+};
+for(const [k,t] of [['Aliados','Mortais que te ajudam: amigos, família, conhecidos influentes.'],['Contatos','Gente que te passa informação.'],['Fama','Você é conhecido entre os mortais.'],['Geração','Cada ponto deixa você uma geração mais perto de Caim (a partir da 13ª).'],['Rebanho','Mortais de quem você se alimenta com segurança.'],['Influência','Poder sobre instituições mortais: polícia, prefeitura, imprensa.'],['Mentor','Um Membro mais velho que te protege e orienta.'],['Recursos','Dinheiro, bens e renda.'],['Lacaios','Servos leais, às vezes carniçais.'],['Status','Prestígio entre os Membros da cidade.']])if(k!=='Geração')TIPS[k]=t;else TIPS['Geração (Antecedente)']=t;
+const tip=(k,extra)=>{const t=extra||TIPS[k];return t?` data-tip="${esc(t)}" data-tt="${esc(k)}" tabindex="0"`:''};
+function linha(nome,html){return `<div class="row"><span class="nm"${tip(nome)}>${esc(nome)}</span>${html}</div>`}
+let flash='';
+const UI={hab:false,qd:false};
+function aviso(t){flash=t;const m=document.getElementById('msg');if(m)m.textContent=t}
+
+// regras de cada clique de bolinha: cb = tipo|chave
+function clique(cb,v){
+ const [tipo,k]=cb.split('|');v=+v;
+ if(tipo==='a'){
+  const g=Object.keys(AT).find(g=>AT[g].includes(k));const base=1;
+  let novo=v-base;if(totA(k)-(S.b.a[k]||0)===v&&v>base)novo=v-1-base; if(v<=base)novo=0;
+  const resto=S.pa[g]-(gastoAttr(g)-(S.a[k]||0));
+  if(novo>resto)return aviso(`Só restam ${resto} ponto(s) em ${ATN[g]}. Mais pontos, só com bônus.`);
+  if(novo+base+(S.b.a[k]||0)>5)return aviso('O máximo é 5.');
+  S.a[k]=novo;
+ }else if(tipo==='h'){
+  const g=Object.keys(HB).find(g=>HB[g].includes(k));
+  let novo=(S.h[k]||0)===v?v-1:v;
+  if(novo>3)return aviso('Na criação, Habilidades vão até 3. Acima disso, só com pontos de bônus.');
+  const resto=S.ph[g]-(gastoHab(g)-(S.h[k]||0));
+  if(novo>resto)return aviso(`Só restam ${resto} ponto(s) em ${HBN[g]}.`);
+  S.h[k]=novo;
+ }else if(tipo==='d'||tipo==='an'){
+  const o=S[tipo];let novo=(o[k]||0)===v?v-1:v;
+  const lim=tipo==='d'?3:5;const resto=lim-(sum(o)-(o[k]||0));
+  if(novo>resto)return aviso(`Só restam ${resto} ponto(s) para distribuir.`);
+  o[k]=novo;
+ }else if(tipo==='v'){
+  let novo=v-1;if(1+(S.v[k]||0)===v&&v>1)novo=v-2;if(v<=1)novo=0;
+  const resto=7-(sum(S.v)-(S.v[k]||0));
+  if(novo>resto)return aviso(`Só restam ${resto} ponto(s) de Virtude.`);
+  S.v[k]=novo;
+ }
+ aviso('');render();
+}
+function bonus(tipo,k,delta){
+ const custo={a:5,h:2,d:7,an:1,v:2,hum:1,fdv:1}[tipo];
+ if(delta>0&&bonusGasto()+custo>bonusTotal())return aviso('Pontos de bônus insuficientes.');
+ if(tipo==='hum'||tipo==='fdv'){
+  const atual=S.b[tipo]+delta;const tot=(tipo==='hum'?humanidade():fdv())+delta;
+  if(atual<0||tot>10)return;S.b[tipo]=atual;
+ }else{
+  const atual=(S.b[tipo][k]||0)+delta;if(atual<0)return;
+  const tot={a:totA,h:totH,d:totD,an:totAn,v:totV}[tipo](k)+delta;
+  if(tot>5)return aviso('O máximo é 5.');
+  if(tipo==='a'&&k==='Aparência'&&nosf())return aviso('Nosferatu têm Aparência 0 para sempre.');
+  if(tipo==='d'&&!discsDisp().includes(k))return;
+  S.b[tipo][k]=atual;
+ }
+ aviso('');render();
+}
+const pm=(tipo,k)=>`<span class="pm"><button data-pm="${tipo}|${esc(k)}|-1" aria-label="tirar">−</button><button data-pm="${tipo}|${esc(k)}|1" aria-label="pôr">+</button></span>`;
+
+// pendências por etapa
+function pend(i){
+ const c=cla();
+ switch(i){
+  case 0:return S.nome?'':'Dê um nome ao personagem.';
+  case 1:return c?'':'Escolha um clã.';
+  case 2:return S.seita?'':'Escolha uma seita.';
+  case 3:return S.nat&&S.comp?'':'Escolha Natureza e Comportamento.';
+  case 4:{const f=Object.keys(AT).map(g=>S.pa[g]-gastoAttr(g)).reduce((x,y)=>x+y,0);return f?`Faltam ${f} ponto(s) de Atributo.`:''}
+  case 5:{const f=Object.keys(HB).map(g=>S.ph[g]-gastoHab(g)).reduce((x,y)=>x+y,0);return f?`Faltam ${f} ponto(s) de Habilidade.`:''}
+  case 6:return 3-sum(S.d)?`Faltam ${3-sum(S.d)} ponto(s) de Disciplina.`:'';
+  case 7:return 5-sum(S.an)?`Faltam ${5-sum(S.an)} ponto(s) de Antecedente.`:'';
+  case 8:return 7-sum(S.v)?`Faltam ${7-sum(S.v)} ponto(s) de Virtude.`:'';
+  case 9:{const f=bonusTotal()-bonusGasto();return f>0?`Restam ${f} ponto(s) de bônus.`:(f<0?'Pontos de bônus estourados.':'')}
+  case 10:return S.sangue?'':'Role os Pontos de Sangue iniciais.';
+ }
+ return '';
+}
+
+function tela(){
+ const c=cla();const i=S.passo;
+ let h=`<div class="head"><h2>${esc(STEPS[i])}</h2>${i<STEPS.length-1?`<button class="btn s" data-rand="${i}"><span class="dice"></span>Aleatorizar esta etapa</button>`:''}</div>`;
+ if(i===0)h+=`<div class="allrand"><button class="btn p" data-randall="1"><span class="dice"></span>Aleatorizar a ficha inteira</button><span class="ref">Sorteia tudo, do nome à rolagem de sangue, seguindo as regras de criação. Depois é só ajustar o que quiser.</span></div>`;
+ if(i===0){
+  h+=`<p class="lead">Todo personagem de Vampiro é um Membro, um mortal que recebeu o Abraço. Comece por quem ele era antes disso.</p>
+  <div class="grid2"><div><label for="nome">Nome do personagem</label><input type="text" id="nome" data-f="nome" value="${esc(S.nome)}" placeholder="Ex.: Lúcia Aranha"></div>
+  <div><label for="jogador">Jogador</label><input type="text" id="jogador" data-f="jogador" value="${esc(S.jogador)}"></div></div>
+  <label for="cronica">Crônica</label><input type="text" id="cronica" data-f="cronica" value="${esc(S.cronica)}" placeholder="Ex.: Noites de São Luís">
+  <label>Conceito: quem ele era em vida</label><div class="chips">${CONC.map(x=>`<button class="chip ${S.conceito===x?'on':''}" data-set="conceito|${x}">${x}</button>`).join('')}</div>
+  <label for="conceito">Ou escreva o seu</label><input type="text" id="conceito" data-f="conceito" value="${esc(S.conceito)}" placeholder="Ex.: enfermeira do plantão noturno">
+  <label for="vida">Vida mortal, em poucas linhas</label><textarea id="vida" data-f="vida" placeholder="Onde vivia, o que queria, quem amava, como chamou a atenção de um vampiro.">${esc(S.vida)}</textarea>
+  <p class="ref">Livro: conceito e criação, p. 102-103.</p>`;
+ }
+ if(i===1){
+  h+=`<p class="lead">O clã é a linhagem do vampiro que te Abraçou. Ele define suas três Disciplinas e uma fraqueza.</p>
+  <div class="cards">${CLAS.map(x=>`<button class="card ${S.cla===x.id?'on':''}" data-cla="${x.id}"${tip(x.n,x.t+' Disciplinas: '+(x.d.join(', ')||'qualquer uma')+'.')}><b>${x.n}</b><span>${x.ap?esc(x.ap)+' · ':''}${x.s}</span></button>`).join('')}</div>`;
+  if(c)h+=`<div class="detail"><h3 style="margin-top:0">${c.n}${c.ap?` <small class="ref">“${esc(c.ap)}”</small>`:''}</h3><p>${c.t}</p>
+  <p><b>Disciplinas:</b> ${c.d.length?c.d.map(d=>`<span${tip(d)}>${d}</span>`).join(', '):'qualquer uma (à sua escolha)'}</p><p><b>Fraqueza:</b> ${c.f}</p><p class="ref">Livro: p. ${c.p}.</p></div>`;
+ }
+ if(i===2){
+  h+=`<p class="lead">A quem você deve lealdade, ao menos em público.${c?` A maioria dos ${c.n} é ${c.s==='Independente'?'independente':`da ${c.s==='Anarquistas'?'causa anarquista':c.s}`}.`:''}</p>
+  <div class="cards">${SEITAS.map(([n,t])=>`<button class="card ${S.seita===n?'on':''}" data-set="seita|${n}"><b>${n}</b><span>${t}</span></button>`).join('')}</div><p class="ref">Livro: seitas, p. 43.</p>`;
+ }
+ if(i===3){
+  const op=v=>ARQ.map(([n,t])=>`<option ${v===n?'selected':''} value="${n}">${n}: ${t}</option>`).join('');
+  h+=`<p class="lead"><b>Natureza</b> é quem você é por dentro; recupera Força de Vontade quando age de acordo com ela. <b>Comportamento</b> é a máscara que mostra aos outros.</p>
+  <label for="nat"><span${tip('Natureza')}>Natureza</span></label><select id="nat" data-f="nat"><option value="">Escolha…</option>${op(S.nat)}</select>
+  <label for="comp"><span${tip('Comportamento')}>Comportamento</span></label><select id="comp" data-f="comp"><option value="">Escolha…</option>${op(S.comp)}</select>
+  <p class="ref">Livro: Arquétipos, p. 112-115.</p>`;
+ }
+ if(i===4){
+  h+=`<p class="lead">Escolha a ordem das categorias: a primária recebe 7 pontos, a secundária 5, a terciária 3. Todo Atributo já começa com 1 ponto.${nosf()?' Nosferatu: Aparência fica em 0.':''}</p><div class="grp">`;
+  for(const g of Object.keys(AT)){
+   const resto=S.pa[g]-gastoAttr(g);
+   h+=`<div class="gbox"><div class="ghead"><strong${tip(ATN[g])}>${ATN[g]}</strong><span class="seg">${[7,5,3].map(n=>`<button class="${S.pa[g]===n?'on':''}" data-pa="${g}|${n}">${n}</button>`).join('')}</span></div>
+   <div class="left ${resto<0?'bad':''}">${resto} ponto(s) restantes</div>
+   ${AT[g].map(k=>linha(k,dotsHTML(totA(k),baseA(k)-(S.b.a[k]?0:0),'a|'+k,5,k==='Aparência'&&nosf()))).join('')}</div>`;
+  }
+  h+=`</div><p class="ref">Livro: Atributos, p. 115-119. Bolinhas claras: pontos da criação; vermelhas: pontos de bônus.</p>`;
+ }
+ if(i===5){
+  h+=`<p class="lead">Ordem das categorias: 13, 9 e 5 pontos. Nesta etapa, nenhuma Habilidade passa de 3.</p><div class="grp">`;
+  for(const g of Object.keys(HB)){
+   const resto=S.ph[g]-gastoHab(g);
+   h+=`<div class="gbox"><div class="ghead"><strong${tip(HBN[g])}>${HBN[g]}</strong><span class="seg">${[13,9,5].map(n=>`<button class="${S.ph[g]===n?'on':''}" data-ph="${g}|${n}">${n}</button>`).join('')}</span></div>
+   <div class="left ${resto<0?'bad':''}">${resto} ponto(s) restantes</div>
+   ${HB[g].map(k=>linha(k,dotsHTML(totH(k),S.h[k]||0,'h|'+k))).join('')}</div>`;
+  }
+  h+=`</div><p class="ref">Livro: Habilidades, p. 119-129.</p>`;
+ }
+ if(i===6){
+  h+=`<p class="lead">3 pontos entre as Disciplinas ${c&&c.d.length?`do clã ${c.n}`:'que quiser'}.</p>
+  <div class="gbox"><div class="left">${3-sum(S.d)} ponto(s) restantes</div>${discsDisp().map(k=>linha(k,dotsHTML(totD(k),S.d[k]||0,'d|'+k))).join('')}</div>
+  <p class="ref">Livro: Disciplinas, capítulo 4 (p. 144-187).</p>`;
+ }
+ if(i===7){
+  h+=`<p class="lead">5 pontos. No jogo solo, Aliados, Contatos, Lacaios e Mentor dão companhia e ganchos à história.</p>
+  <div class="gbox"><div class="left">${5-sum(S.an)} ponto(s) restantes · Geração resultante: ${geracao()}ª</div>${ANT.map(([k,t])=>`<div class="row"><span class="nm">${k} <span class="ref">· ${t}</span></span>${dotsHTML(totAn(k),S.an[k]||0,'an|'+k)}</div>`).join('')}</div>
+  <p class="ref">Livro: Antecedentes, p. 129-133.</p>`;
+ }
+ if(i===8){
+  h+=`<p class="lead">7 pontos; cada Virtude já começa com 1. Elas definem a Humanidade (Consciência + Autocontrole) e a Força de Vontade (Coragem).</p>
+  <div class="gbox"><div class="left">${7-sum(S.v)} ponto(s) restantes · Humanidade ${humanidade()} · Força de Vontade ${fdv()}</div>${VIRT.map(k=>linha(k,dotsHTML(totV(k),1+(S.v[k]||0),'v|'+k))).join('')}</div>
+  <p class="ref">Livro: Virtudes, p. 133-134; Humanidade, p. 134; Força de Vontade, p. 136.</p>`;
+ }
+ if(i===9){
+  const f=bonusTotal()-bonusGasto();
+  h+=`<div class="budget"><span class="big">${f}</span><span>pontos de bônus restantes de ${bonusTotal()}</span><span class="ref">Custos: Atributo 5 · Habilidade 2 · Disciplina 7 · Antecedente 1 · Virtude 2 · Humanidade 1 · Força de Vontade 1 (p. 104)</span></div>
+  <details data-det="qd" ${UI.qd||S.qual||S.def?'open':''}><summary>Qualidades e Defeitos (opcional, p. 295-302)</summary>
+   <div class="grid2"><div><label for="qual">Qualidades</label><input type="text" id="qual" data-f="qual" value="${esc(S.qual)}" placeholder="Ex.: Sono Leve (2)"><label for="qualP">Custo total em pontos</label><input type="text" inputmode="numeric" id="qualP" data-n="qualP" value="${S.qualP||0}"></div>
+   <div><label for="def">Defeitos</label><input type="text" id="def" data-f="def" value="${esc(S.def)}" placeholder="Ex.: Pesadelos (1)"><label for="defP">Pontos recebidos (máx. 7)</label><input type="text" inputmode="numeric" id="defP" data-n="defP" value="${S.defP||0}"></div></div></details>
+  <div class="bgrp">
+   <div class="gbox"><strong>Atributos</strong>${Object.values(AT).flat().map(k=>linha(k,`<span>${ro(totA(k),baseA(k))}${pm('a',k)}</span>`)).join('')}</div>
+   <div class="gbox"><strong>Disciplinas</strong>${discsDisp().map(k=>linha(k,`<span>${ro(totD(k),S.d[k]||0)}${pm('d',k)}</span>`)).join('')}
+    <strong style="display:block;margin-top:12px">Virtudes e traços</strong>${VIRT.map(k=>linha(k,`<span>${ro(totV(k),1+(S.v[k]||0))}${pm('v',k)}</span>`)).join('')}
+    ${linha('Humanidade '+humanidade(),pm('hum',''))}${linha('Força de Vontade '+fdv(),pm('fdv',''))}</div>
+   <div class="gbox"><strong>Antecedentes</strong>${ANT.map(([k])=>linha(k,`<span>${ro(totAn(k),S.an[k]||0)}${pm('an',k)}</span>`)).join('')}</div>
+  </div>
+  <details data-det="hab" ${UI.hab?'open':''}><summary>Habilidades</summary><div class="bgrp">${Object.keys(HB).map(g=>`<div class="gbox"><strong${tip(HBN[g])}>${HBN[g]}</strong>${HB[g].map(k=>linha(k,`<span>${ro(totH(k),S.h[k]||0)}${pm('h',k)}</span>`)).join('')}</div>`).join('')}</div></details>`;
+ }
+ if(i===10){
+  const altos=[...Object.values(AT).flat().filter(k=>totA(k)>=4),...Object.values(HB).flat().filter(k=>totH(k)>=4)];
+  h+=`<p class="lead">Os detalhes que fazem o personagem existir.</p>
+  <label><span${tip('Especialização')}>Especializações</span> (Características com 4 ou mais, p. 117)</label>${altos.length?altos.map(k=>`<div class="row"><span class="nm">${esc(k)}</span><input type="text" style="max-width:60%" data-esp="${esc(k)}" value="${esc(S.esp[k]||'')}" placeholder="Ex.: Mentiras convincentes"></div>`).join(''):'<p class="ref">Nenhuma Característica com 4 ou mais. Use os pontos de bônus se quiser uma.</p>'}
+  ${S.cla==='ven'?`<label for="extra">Ventrue: de que tipo de mortal você se alimenta?</label><input type="text" id="extra" data-f="extra" value="${esc(S.extra)}" placeholder="Ex.: músicos">`:''}
+  ${S.cla==='malk'?`<label for="extra">Malkaviano: sua perturbação (p. 222-224)</label><input type="text" id="extra" data-f="extra" value="${esc(S.extra)}" placeholder="Ex.: Paranoia">`:''}
+  ${S.cla==='tzi'?`<label for="extra">Tzimisce: de onde vem a sua terra?</label><input type="text" id="extra" data-f="extra" value="${esc(S.extra)}" placeholder="Ex.: quintal da casa da avó">`:''}
+  ${S.cla==='rav'?`<label for="extra">Ravnos: qual é o seu vício?</label><input type="text" id="extra" data-f="extra" value="${esc(S.extra)}" placeholder="Ex.: jogos de azar">`:''}
+  <label for="aparencia">Aparência</label><textarea id="aparencia" data-f="aparencia" placeholder="Como os outros te veem.">${esc(S.aparencia)}</textarea>
+  <label for="preludio">Prelúdio: a noite do Abraço (p. 108)</label><textarea id="preludio" data-f="preludio" placeholder="Pode deixar em branco: o Narrador joga essa cena com você.">${esc(S.preludio)}</textarea>
+  <h3>Pontos de Sangue iniciais</h3><p>Pelo livro, é a única rolagem da criação: 1d10 (p. 107).</p>
+  <div class="budget"><span class="big">${S.sangue??'–'}</span><span>${S.sangue?`de no máximo ${SANGUE[geracao()][0]} (${geracao()}ª geração)`:'ainda não rolado'}</span>${S.sangue?'':'<button class="btn p" data-rolar="1">Rolar 1d10</button>'}</div>`;
+ }
+ if(i===11){
+  const p=STEPS.map((_,j)=>pend(j)).filter(Boolean);
+  h+=p.length?`<p class="warn">Ainda falta: ${p.map(esc).join(' ')}</p>`:`<p class="lead">Pronto. Copie a ficha e salve em <b>personagens/${esc(arquivo())}</b> na pasta da campanha, ou cole no Claude Code e peça: “salva essa ficha”.</p>`;
+  h+=`<div class="nav" style="margin-top:12px"><button class="btn p" data-copiar="1">Copiar ficha</button><button class="btn" data-baixar="1">Baixar .md</button><button class="btn" data-pdf="1">Baixar PDF para imprimir</button></div><pre id="md">${esc(markdown())}</pre>`;
+ }
+ h+=`<div class="msg" id="msg">${esc(flash)}</div><div class="nav">${i>0?'<button class="btn" data-ir="-1">Voltar</button>':'<span></span>'}${i<STEPS.length-1?'<button class="btn p" data-ir="1">Próximo</button>':'<button class="btn" data-reset="1">Começar outro personagem</button>'}</div>`;
+ return h;
+}
+const arquivo=()=>(S.nome||'personagem').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'.md';
+const pts=n=>`<span class="sdots">${[1,2,3,4,5].map(i=>`<i class="${i<=n?'f':''}"></i>`).join('')}</span>`;
+const fr=(k,v)=>`<div class="r"><span${tip(k)}>${esc(k)}</span>${pts(v)}</div>`;
+
+function folha(){
+ const c=cla();const g=geracao();const [mx,pt]=SANGUE[g];
+ const dsc=TODAS.filter(k=>totD(k)>0);const an=ANT.map(a=>a[0]).filter(k=>totAn(k)>0);
+ const hab=Object.values(HB).flat().filter(k=>totH(k)>0);
+ return `<h3>${esc(S.nome||'Sem nome')}</h3><div class="sub"><span${tip('Clã',c?c.n+': '+c.t+' Fraqueza: '+c.f:'')}>${c?c.n:'Clã?'}</span> · <span${tip('Seita')}>${esc(S.seita||'Seita?')}</span> · <span${tip('Geração')}>${g}ª geração</span>${S.conceito?' · '+esc(S.conceito):''}</div>
+ <div class="sec"><span${tip('Atributos')}>Atributos</span></div>${Object.values(AT).flat().map(k=>fr(k,totA(k))).join('')}
+ <div class="sec"><span${tip('Habilidades')}>Habilidades</span></div>${hab.length?hab.map(k=>fr(k,totH(k))).join(''):'<div class="none">nenhuma ainda</div>'}
+ <div class="sec"><span${tip('Disciplinas')}>Disciplinas</span></div>${dsc.length?dsc.map(k=>fr(k,totD(k))).join(''):'<div class="none">nenhuma ainda</div>'}
+ <div class="sec"><span${tip('Antecedentes')}>Antecedentes</span></div>${an.length?an.map(k=>fr(k,totAn(k))).join(''):'<div class="none">nenhum ainda</div>'}
+ <div class="sec"><span${tip('Virtudes')}>Virtudes</span></div>${VIRT.map(k=>fr(k,totV(k))).join('')}
+ <div class="sec">Traços</div><div class="r"><span${tip('Humanidade')}>Humanidade</span><b>${humanidade()}</b></div><div class="r"><span${tip('Força de Vontade')}>Força de Vontade</span><b>${fdv()}</b></div><div class="r"><span${tip('Sangue')}>Sangue</span><b>${S.sangue??'?'} / ${mx} (${pt}/turno)</b></div>`;
+}
+
+function markdown(){
+ const c=cla();const g=geracao();const [mx,pt]=SANGUE[g];
+ const L=[];const t=(k,v)=>`${k} ${v}`;
+ L.push(`# Ficha — ${S.nome||'Sem nome'}`,'',
+ `- Jogador: ${S.jogador}  - Crônica: ${S.cronica}`,
+ `- Natureza: ${S.nat}  - Comportamento: ${S.comp}  - Conceito: ${S.conceito}`,
+ `- Clã: ${c?c.n:''}  - Geração: ${g}ª  - Senhor (Sire): `,
+ `- Refúgio:   - Seita: ${S.seita}`,'',
+ '## Atributos',...Object.keys(AT).map(gr=>`- ${ATN[gr]} (${S.pa[gr]}): `+AT[gr].map(k=>t(k,totA(k))).join(' · ')),'',
+ '## Habilidades',...Object.keys(HB).map(gr=>`- ${HBN[gr]} (${S.ph[gr]}): `+(HB[gr].filter(k=>totH(k)>0).map(k=>t(k,totH(k))).join(' · ')||'nenhuma')),'');
+ const esp=Object.entries(S.esp).filter(([k,v])=>v&&(totA(k)>=4||totH(k)>=4));
+ L.push('Especializações: '+(esp.map(([k,v])=>`${k} (${v})`).join('; ')||'nenhuma'),'',
+ '## Vantagens',`- Disciplinas: `+(TODAS.filter(k=>totD(k)>0).map(k=>t(k,totD(k))).join(' · ')||'nenhuma'),
+ `- Antecedentes: `+(ANT.map(a=>a[0]).filter(k=>totAn(k)>0).map(k=>t(k,totAn(k))).join(' · ')||'nenhum'),
+ `- Virtudes: `+VIRT.map(k=>t(k,totV(k))).join(' · '),'',
+ '## Qualidades e Defeitos',`- Qualidades: ${S.qual||'nenhuma'} (${+S.qualP||0} pts)`,`- Defeitos: ${S.def||'nenhum'} (${Math.min(7,+S.defP||0)} pts)`,'',
+ '## Traços derivados',`- Humanidade: ${humanidade()}`,`- Força de Vontade permanente: ${fdv()}   atual: ${fdv()}`,
+ `- Pontos de Sangue: atual ${S.sangue??'?'} / máx. ${mx}   gasto por turno: ${pt}`,'',
+ '## Vitalidade','Escoriado [ ] · Machucado -1 [ ] · Ferido -1 [ ] · Ferido gravemente -2 [ ] · Espancado -2 [ ] · Aleijado -5 [ ] · Incapacitado [ ]','',
+ '## Experiência','- Total ganho: 0   Disponível: 0','',
+ '## Pontos de bônus gastos na criação',`- ${bonusGasto()} de ${bonusTotal()}: `+[
+  ...Object.entries(S.b.a).filter(e=>e[1]).map(([k,v])=>`${k} +${v}`),...Object.entries(S.b.h).filter(e=>e[1]).map(([k,v])=>`${k} +${v}`),
+  ...Object.entries(S.b.d).filter(e=>e[1]).map(([k,v])=>`${k} +${v}`),...Object.entries(S.b.an).filter(e=>e[1]).map(([k,v])=>`${k} +${v}`),
+  ...Object.entries(S.b.v).filter(e=>e[1]).map(([k,v])=>`${k} +${v}`),...(S.b.hum?[`Humanidade +${S.b.hum}`]:[]),...(S.b.fdv?[`Força de Vontade +${S.b.fdv}`]:[])].join(', '),'',
+ '## Fraqueza do clã',c?`${c.f}${S.extra?` — ${S.extra}`:''} (p. ${c.p})`:'','',
+ '## Perturbações',S.cla==='malk'&&S.extra?S.extra:'','',
+ '## Notas',`- Vida mortal: ${S.vida}`,`- Aparência: ${S.aparencia}`,`- Prelúdio: ${S.preludio||'a jogar com o Narrador'}`);
+ return L.join('\n');
+}
+
+async function baixar(){
+ const nome=arquivo(),txt=markdown();
+ if(window.claude?.use){
+  let dl=null;try{dl=await window.claude.use('downloads')}catch(e){}
+  if(dl){try{await dl.save({filename:nome,data:new Blob([txt],{type:'text/markdown'})});aviso('Ficha salva: '+nome)}catch(e){aviso('Download cancelado ou bloqueado: use Copiar ficha.')}return}
+ }
+ try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/markdown'}));a.download=nome;document.body.appendChild(a);a.click();a.remove();aviso('Se o download não começar, use Copiar ficha.')}catch(err){aviso('Download bloqueado aqui: use Copiar ficha.')}
+}
+// ---------- aleatorizar ----------
+const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
+const pick=a=>a[rnd(a.length)];
+const embaralhar=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+// distribui 'pts' pontos entre 'chaves', respeitando teto(k); concentra um pouco para fichas com cara de gente
+function distribuir(obj,chaves,pts,teto){
+ for(const k of chaves)obj[k]=0;
+ const foco=embaralhar(chaves).slice(0,Math.max(1,Math.ceil(chaves.length/2)));
+ let guarda=500;
+ while(pts>0&&guarda--){
+  const pool=rnd(3)?foco:chaves;const k=pick(pool);
+  if(obj[k]<teto(k)){obj[k]++;pts--}
+ }
+}
+const NOMES=['Lúcia','Rafael','Helena','Caio','Marina','Tiago','Beatriz','Otávio','Clara','Renan','Isadora','Mateus','Yara','Álvaro','Lívia','Diego','Rosa','Vicente','Iara','Nicolau'];
+const SOBRENOMES=['Aranha','Valença','Moreira','Cordeiro','Albuquerque','Sampaio','Vasconcelos','Rocha','Brandão','Prado','Teixeira','Saldanha','Lacerda','Bittencourt','Nóbrega'];
+const VIDAS=['Trabalhava de madrugada e conhecia a cidade que dorme.','Tinha uma dívida com as pessoas erradas.','Era respeitado no bairro e ninguém sabia de onde vinha o dinheiro.','Estava prestes a desistir de tudo quando conheceu alguém que não envelhecia.','Investigava desaparecimentos que ninguém queria investigar.','Vivia para a arte e morreu por ela.'];
+const EXTRAS={ven:['músicos','policiais','pessoas apaixonadas','médicos de plantão','fiéis de igreja','estudantes de direito'],malk:['Paranoia','Obsessão','Megalomania','Amnésia'],tzi:['quintal da casa da avó','cemitério da cidade natal','praia onde cresceu','terreiro da fazenda da família'],rav:['jogos de azar','mentir','roubar pequenos objetos','chantagem']};
+const ESP={'Força':'Levantar peso','Destreza':'Mãos rápidas','Vigor':'Incansável','Carisma':'Sorriso desarmante','Manipulação':'Mentiras convincentes','Aparência':'Elegante','Percepção':'Visão aguçada','Inteligência':'Memória','Raciocínio':'Reação rápida'};
+
+function aleat(i){
+ const limpaBonus=()=>{S.b={a:{},h:{},d:{},an:{},v:{},hum:0,fdv:0}};
+ if(i===0){S.nome=pick(NOMES)+' '+pick(SOBRENOMES);S.conceito=pick(CONC);if(!S.vida)S.vida=pick(VIDAS)}
+ if(i===1){const n=pick(CLAS);if(S.cla!==n.id){S.d={};S.b.d={};S.extra=''}S.cla=n.id;if(n.id==='nosf'){S.a['Aparência']=0;S.b.a['Aparência']=0}S.seita=n.s}
+ if(i===2){const c=cla();S.seita=c&&rnd(4)?c.s:pick(SEITAS)[0]}
+ if(i===3){const [a,b]=embaralhar(ARQ);S.nat=a[0];S.comp=b[0]}
+ if(i===4){limpaBonus();const p=embaralhar([7,5,3]);Object.keys(AT).forEach((g,j)=>{S.pa[g]=p[j];distribuir(S.a,AT[g],p[j],k=>(k==='Aparência'&&nosf())?0:4)})}
+ if(i===5){limpaBonus();const p=embaralhar([13,9,5]);Object.keys(HB).forEach((g,j)=>{S.ph[g]=p[j];distribuir(S.h,HB[g],p[j],()=>3)})}
+ if(i===6){limpaBonus();S.d={};distribuir(S.d,discsDisp(),3,()=>3)}
+ if(i===7){limpaBonus();S.an={};distribuir(S.an,ANT.map(a=>a[0]),5,()=>3)}
+ if(i===8){limpaBonus();S.v={};distribuir(S.v,VIRT,7,()=>4)}
+ if(i===9){
+  limpaBonus();
+  const opc=()=>{const o=[];const r=bonusTotal()-bonusGasto();
+   for(const k of Object.values(AT).flat())if(r>=5&&totA(k)<5&&!(k==='Aparência'&&nosf()))o.push(['a',k]);
+   for(const k of Object.values(HB).flat())if(r>=2&&totH(k)<5&&(totH(k)>0||!rnd(4)))o.push(['h',k]);
+   for(const k of discsDisp())if(r>=7&&totD(k)<5)o.push(['d',k]);
+   for(const [k] of ANT)if(r>=1&&totAn(k)<5)o.push(['an',k]);
+   for(const k of VIRT)if(r>=2&&totV(k)<5)o.push(['v',k]);
+   if(r>=1&&fdv()<10)o.push(['fdv','']);if(r>=1&&humanidade()<10)o.push(['hum','']);
+   return o};
+  let guarda=100,o;
+  while(guarda--&&(o=opc()).length){const [t,k]=pick(o);const custo={a:5,h:2,d:7,an:1,v:2,hum:1,fdv:1}[t];
+   if(t==='hum'||t==='fdv')S.b[t]+=1;else S.b[t][k]=(S.b[t][k]||0)+1;
+   if(bonusGasto()>bonusTotal()){if(t==='hum'||t==='fdv')S.b[t]-=1;else S.b[t][k]-=1;break}}
+ }
+ if(i===10){
+  S.sangue=rnd(10)+1;
+  if(EXTRAS[S.cla])S.extra=pick(EXTRAS[S.cla]);
+  for(const k of Object.values(AT).flat())if(totA(k)>=4&&!S.esp[k])S.esp[k]=ESP[k];
+  for(const k of Object.values(HB).flat())if(totH(k)>=4&&!S.esp[k])S.esp[k]='A definir com o Narrador';
+ }
+}
+function aleatTudo(){
+ const keep={jogador:S.jogador,cronica:S.cronica};
+ S=Object.assign(novo(),keep);
+ for(let i=0;i<=10;i++)aleat(i);
+ S.passo=STEPS.length-1;
+}
+
+// ---------- PDF de uma página ----------
+async function gerarPDF(){
+ if(!window.jspdf){aviso('O gerador de PDF não carregou (precisa de internet). Tente de novo em instantes.');return}
+ const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',format:'a4'});
+ const W=595,M=34,CW=W-2*M,col=CW/3,c=cla(),g=geracao(),[mx,pt]=SANGUE[g];
+ const vinho=[91,13,27],tinta=[36,22,26],cinza=[120,100,92];
+ const cor=a=>doc.setTextColor(...a);
+ const san=s=>String(s??'').replace(/[−–—]/g,'-').replace(/[“”]/g,'"').replace(/…/g,'...');
+ const dots=(x,y,n,tot=5,r=3.3,gap=9.2)=>{doc.setDrawColor(...vinho);doc.setLineWidth(.8);for(let i=0;i<tot;i++){doc.setFillColor(...vinho);doc.circle(x+i*gap,y,r,i<n?'FD':'S')}};
+ const boxes=(x,y,n,tot,s=8,gap=10.4)=>{doc.setDrawColor(...vinho);doc.setLineWidth(.7);for(let i=0;i<tot;i++){doc.setFillColor(...vinho);doc.rect(x+(i%10)*gap,y+Math.floor(i/10)*gap,s,s,i<n?'FD':'S')}};
+ const sec=(t,y)=>{doc.setFont('times','bold');doc.setFontSize(13);cor(vinho);const tw=doc.getTextWidth(t);doc.text(t,W/2,y,{align:'center'});doc.setDrawColor(...vinho);doc.setLineWidth(.8);doc.line(M,y-4,W/2-tw/2-8,y-4);doc.line(W/2+tw/2+8,y-4,W-M,y-4)};
+ const lbl=(t,x,y,sz=9.5,b=false)=>{doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(sz);cor(tinta);doc.text(san(t),x,y)};
+ const linhaTrait=(t,v,x,y,w)=>{lbl(t,x,y);dots(x+w-46,y-3,v)};
+ // cabeçalho
+ doc.setFillColor(...vinho);doc.rect(0,0,W,6,'F');
+ doc.setFont('times','bold');doc.setFontSize(24);cor(vinho);doc.text('Vampiro: A Máscara',W/2,40,{align:'center'});
+ doc.setFont('helvetica','normal');doc.setFontSize(8.5);cor(cinza);doc.text('Ficha de personagem · 3ª edição',W/2,52,{align:'center'});
+ const info=[[['Nome',S.nome],['Natureza',S.nat],['Clã',c?c.n:'']],[['Jogador',S.jogador],['Comportamento',S.comp],['Geração',g+'ª']],[['Crônica',S.cronica],['Conceito',S.conceito],['Seita',S.seita]]];
+ let y=74;
+ info.forEach(row=>{row.forEach(([k,v],j)=>{const x=M+j*col;lbl(k+':',x,y,9,true);const kw=doc.getTextWidth(k+': ');doc.setFont('helvetica','normal');cor(tinta);doc.text(doc.splitTextToSize(san(v),col-kw-10)[0]||'',x+kw,y);doc.setDrawColor(190,170,155);doc.setLineWidth(.5);doc.line(x+kw,y+3,x+col-10,y+3)});y+=17});
+ // atributos
+ y+=10;sec('Atributos',y);y+=16;
+ Object.keys(AT).forEach((gr,j)=>{const x=M+j*col;doc.setFont('times','bold');doc.setFontSize(11);cor(tinta);doc.text(`${ATN[gr]} (${S.pa[gr]})`,x+(col-10)/2,y,{align:'center'});AT[gr].forEach((k,r)=>linhaTrait(k,totA(k),x,y+15+r*14,col-10))});
+ y+=15+3*14+8;
+ sec('Habilidades',y);y+=16;
+ Object.keys(HB).forEach((gr,j)=>{const x=M+j*col;doc.setFont('times','bold');doc.setFontSize(11);cor(tinta);doc.text(`${HBN[gr]} (${S.ph[gr]})`,x+(col-10)/2,y,{align:'center'});HB[gr].forEach((k,r)=>linhaTrait(k,totH(k),x,y+15+r*13.2,col-10))});
+ y+=15+10*13.2+6;
+ sec('Vantagens',y);y+=16;
+ const ds=TODAS.filter(k=>totD(k)>0),an=ANT.map(a=>a[0]).filter(k=>totAn(k)>0);
+ const cab=(t,j)=>{doc.setFont('times','bold');doc.setFontSize(11);cor(tinta);doc.text(t,M+j*col+(col-10)/2,y,{align:'center'})};
+ cab('Disciplinas',0);cab('Antecedentes',1);cab('Virtudes',2);
+ const blank=(x,yy,w)=>{doc.setDrawColor(190,170,155);doc.setLineWidth(.5);doc.line(x,yy+2,x+w-56,yy+2);dots(x+w-46,yy-3,0)};
+ for(let r=0;r<6;r++){const yy=y+15+r*13.2;
+  if(ds[r])linhaTrait(ds[r],totD(ds[r]),M,yy,col-10);else blank(M,yy,col-10);
+  if(an[r])linhaTrait(an[r],totAn(an[r]),M+col,yy,col-10);else blank(M+col,yy,col-10);
+  if(r<3)linhaTrait(VIRT[r],totV(VIRT[r]),M+2*col,yy,col-10)}
+ y+=15+6*13.2+8;
+ // bloco inferior
+ doc.setDrawColor(...vinho);doc.setLineWidth(.8);doc.line(M,y-4,W-M,y-4);y+=10;
+ const x1=M,x2=M+col,x3=M+2*col,top=y;
+ // coluna 1: qualidades, especializações, fraqueza
+ const bloco=(titulo,texto,x,yy,w,maxL)=>{doc.setFont('times','bold');doc.setFontSize(11);cor(vinho);doc.text(titulo,x,yy);doc.setFont('helvetica','normal');doc.setFontSize(8.6);cor(tinta);const ls=doc.splitTextToSize(san(texto||'-'),w).slice(0,maxL);doc.text(ls,x,yy+11);return yy+11+ls.length*10.2+6};
+ let yy=top;
+ yy=bloco('Qualidades',(S.qual||'nenhuma')+(S.qualP?` (${S.qualP} pts)`:''),x1,yy,col-14,2);
+ yy=bloco('Defeitos',(S.def||'nenhum')+(S.defP?` (${Math.min(7,S.defP)} pts)`:''),x1,yy,col-14,2);
+ const esp=Object.entries(S.esp).filter(([k,v])=>v&&(totA(k)>=4||totH(k)>=4)).map(([k,v])=>`${k}: ${v}`).join('; ');
+ yy=bloco('Especializações',esp||'nenhuma',x1,yy,col-14,3);
+ yy=bloco('Fraqueza do clã',c?c.f+(S.extra?` (${S.extra})`:''):'',x1,yy,col-14,5);
+ // coluna 2: humanidade, fdv, sangue
+ let y2=top;const tt=(t,yb)=>{doc.setFont('times','bold');doc.setFontSize(11);cor(vinho);doc.text(t,x2+(col-10)/2,yb,{align:'center'})};
+ tt('Humanidade',y2);dots(x2+(col-10)/2-4.5*10.4,y2+11,humanidade(),10,3.6,10.4);y2+=32;
+ tt('Força de Vontade',y2);dots(x2+(col-10)/2-4.5*10.4,y2+11,fdv(),10,3.6,10.4);boxes(x2+(col-10)/2-4.5*10.4-4,y2+20,0,10);y2+=44;
+ tt('Pontos de Sangue',y2);boxes(x2+(col-10)/2-4.5*10.4-4,y2+8,S.sangue||0,mx);y2+=8+Math.ceil(mx/10)*10.4+10;
+ lbl(`Máximo ${mx} · ${pt} por turno · ${g}ª geração`,x2+(col-10)/2-doc.getTextWidth(`Máximo ${mx} · ${pt} por turno · ${g}ª geração`)/2,y2,8.5);y2+=18;
+ tt('Experiência',y2);doc.setDrawColor(190,170,155);doc.rect(x2+10,y2+6,col-30,22,'S');
+ // coluna 3: vitalidade
+ let y3=top;doc.setFont('times','bold');doc.setFontSize(11);cor(vinho);doc.text('Vitalidade',x3+(col-10)/2,y3,{align:'center'});y3+=14;
+ [['Escoriado',''],['Machucado','-1'],['Ferido','-1'],['Ferido gravemente','-2'],['Espancado','-2'],['Aleijado','-5'],['Incapacitado','']].forEach(([n,p])=>{lbl(n,x3,y3);lbl(p,x3+col-46,y3);doc.setDrawColor(...vinho);doc.rect(x3+col-28,y3-8,9,9,'S');y3+=14});
+ y3+=8;doc.setFont('times','bold');doc.setFontSize(11);cor(vinho);doc.text('Arquétipos',x3,y3);lbl('Natureza: '+(S.nat||''),x3,y3+12,8.6);lbl('Comportamento: '+(S.comp||''),x3,y3+23,8.6);
+ // notas
+ let yn=Math.max(yy,y2+34,y3+34)+8;
+ doc.setDrawColor(...vinho);doc.line(M,yn-10,W-M,yn-10);
+ const notas=[S.vida&&'Vida mortal: '+S.vida,S.aparencia&&'Aparência: '+S.aparencia,S.preludio&&'Prelúdio: '+S.preludio].filter(Boolean).join('   ');
+ doc.setFont('times','bold');doc.setFontSize(11);cor(vinho);doc.text('Notas',M,yn);
+ doc.setFont('helvetica','normal');doc.setFontSize(8.6);cor(tinta);
+ const maxL=Math.max(1,Math.floor((812-yn-8)/10.2));doc.text(doc.splitTextToSize(san(notas),CW).slice(0,maxL),M,yn+11);
+ doc.setFillColor(...vinho);doc.rect(0,836,W,6,'F');
+ const nome=arquivo().replace(/\.md$/,'.pdf');
+ if(window.claude?.use){let dl=null;try{dl=await window.claude.use('downloads')}catch(e){}
+  if(dl){try{await dl.save({filename:nome,data:doc.output('blob')});aviso('PDF salvo: '+nome)}catch(e){aviso('Download do PDF cancelado ou bloqueado.')}return}}
+ try{doc.save(nome);aviso('PDF gerado: '+nome)}catch(e){aviso('Não foi possível baixar o PDF aqui.')}
+}
+
+// ---------- dicas ao passar o mouse ----------
+const tipEl=document.createElement('div');tipEl.id='tip';tipEl.setAttribute('role','tooltip');document.body.appendChild(tipEl);
+function mostrarDica(el){
+ tipEl.innerHTML=`<b>${esc(el.dataset.tt||'')}</b>${esc(el.dataset.tip)}`;tipEl.classList.add('on');
+ const r=el.getBoundingClientRect(),tw=tipEl.offsetWidth,th=tipEl.offsetHeight;
+ let x=Math.min(window.innerWidth-tw-8,Math.max(8,r.left));let y=r.bottom+8;if(y+th>window.innerHeight-8)y=r.top-th-8;
+ tipEl.style.left=x+'px';tipEl.style.top=y+'px';
+}
+const esconderDica=()=>tipEl.classList.remove('on');
+document.addEventListener('mouseover',e=>{const el=e.target.closest('[data-tip]');if(el)mostrarDica(el);else esconderDica()});
+document.addEventListener('focusin',e=>{const el=e.target.closest('[data-tip]');if(el)mostrarDica(el);else esconderDica()});
+document.addEventListener('scroll',esconderDica,true);
+document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.det)UI[d.dataset.det]=d.open},true);
+
+function render(){
+ salvar();esconderDica();
+ document.getElementById('rail').innerHTML=STEPS.map((s,j)=>`<button class="${j===S.passo?'on':''} ${!pend(j)&&j<STEPS.length-1?'ok':''}" data-go="${j}"><span class="n">${j+1}</span>${s}</button>`).join('');
+ document.getElementById('stepsM').innerHTML=STEPS.map((s,j)=>`<button class="${j===S.passo?'on':''}" data-go="${j}">${j+1}. ${s}</button>`).join('');
+ document.getElementById('page').innerHTML=tela();
+ document.getElementById('sheet').innerHTML=folha();
+ document.querySelector('.steps-m .on')?.scrollIntoView({block:'nearest',inline:'center'});
+}
+
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const d=b.dataset;
+ if(d.go!==undefined){S.passo=+d.go;flash='';render();window.scrollTo(0,0)}
+ else if(d.ir){const n=S.passo+(+d.ir);if(+d.ir>0&&pend(S.passo))flash='Atenção: '+pend(S.passo)+' Você pode voltar depois.';else flash='';S.passo=Math.max(0,Math.min(STEPS.length-1,n));render();window.scrollTo(0,0)}
+ else if(d.cb&&d.cb!=='x'&&!b.disabled)clique(d.cb,d.v);
+ else if(d.cla){if(S.cla!==d.cla){S.d={};S.b.d={};if(d.cla==='nosf'){S.a['Aparência']=0;S.b.a['Aparência']=0}S.extra=''}S.cla=d.cla;if(!S.seita)S.seita=cla().s;render()}
+ else if(d.set){const [k,v]=d.set.split('|');S[k]=v;render()}
+ else if(d.pa){const [g,n]=d.pa.split('|');const o=Object.keys(S.pa).find(x=>S.pa[x]===+n);S.pa[o]=S.pa[g];S.pa[g]=+n;render()}
+ else if(d.ph){const [g,n]=d.ph.split('|');const o=Object.keys(S.ph).find(x=>S.ph[x]===+n);S.ph[o]=S.ph[g];S.ph[g]=+n;render()}
+ else if(d.pm){const [t,k,dl]=d.pm.split('|');bonus(t,k,+dl)}
+ else if(d.rolar){const a=new Uint32Array(1);crypto.getRandomValues(a);S.sangue=a[0]%10+1;render()}
+ else if(d.copiar){navigator.clipboard.writeText(markdown()).then(()=>aviso('Ficha copiada.'),()=>aviso('Não deu para copiar: selecione o texto abaixo e copie.'))}
+ else if(d.baixar){baixar()}
+ else if(d.reset){S=novo();render()}
+ else if(d.rand!==undefined){aleat(+d.rand);flash=(+d.rand>=4&&+d.rand<=8)?'Sorteado. Os pontos de bônus foram zerados para não passar dos limites.':'Sorteado.';render()}
+ else if(d.randall){aleatTudo();flash='Ficha inteira sorteada. Use as etapas para ajustar o que quiser.';render();window.scrollTo(0,0)}
+ else if(d.pdf){gerarPDF()}
+});
+document.addEventListener('input',e=>{
+ const el=e.target;
+ if(el.dataset.f){S[el.dataset.f]=el.value;if(el.dataset.f==='conceito')document.querySelectorAll('[data-set^="conceito|"]').forEach(c=>c.classList.toggle('on',c.dataset.set==='conceito|'+el.value));salvar();document.getElementById('sheet').innerHTML=folha()}
+ if(el.dataset.esp){S.esp[el.dataset.esp]=el.value;salvar()}
+});
+document.addEventListener('change',e=>{
+ const el=e.target;
+ if(el.dataset.n){S[el.dataset.n]=Math.max(0,Math.min(el.dataset.n==='defP'?7:30,parseInt(el.value)||0));render()}
+ if(el.tagName==='SELECT')render();
+});
+render();
+}
+</script>
+</body>
+</html>
