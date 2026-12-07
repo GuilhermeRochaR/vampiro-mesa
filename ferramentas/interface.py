@@ -17,7 +17,7 @@ A sessão em uso fica em campanha/.sessao-interface; o histórico do chat em cam
 As configurações (engrenagem na página: provedor Claude/DeepSeek, modelo, esforço, conversa nova a cada
 inicialização) ficam em ferramentas/config-interface.json (tem a chave da DeepSeek: não compartilhe).
 
-Campanha e personagem pela página: botões "Campanha" (nova, guardar, carregar; mesmas funções do Jogar.bat)
+Campanha e personagem pela página: botões "Campanha" (nova, guardar, carregar)
 e "Personagem" (assistente de criação, que envia a ficha direto para a mesa). "Jogar em grupo" passa a mesa
 aberta para o modo grupo sem reiniciar. Voz do Narrador e microfone começam desligados (⚙ liga; preferencias.py).
 
@@ -53,8 +53,9 @@ CHAT = CAMPANHA / "chat.jsonl"
 PORTA = 8765
 CONFIG = AQUI / "config-interface.json"
 sys.path.insert(0, str(AQUI))
-import mesa            # noqa: E402  guardar / carregar / zerar campanha (o mesmo do Jogar.bat)
+import mesa            # noqa: E402  guardar / carregar / zerar campanha
 import preferencias    # noqa: E402  voz do Narrador e microfone
+import anotar          # noqa: E402  aba Notas (campanha/anotacoes.json)
 MARCA_NOVA = "NOVA"        # conteúdo de SESSAO que pede uma conversa nova na próxima mensagem
 DEEPSEEK_URL = "https://api.deepseek.com/anthropic"   # API da DeepSeek compatível com a da Anthropic
 
@@ -173,7 +174,15 @@ def baixar_modelo(comp):
 # ---------------------------------------------------------------- ficha
 
 def ficha_atual():
+    """Ficha do modo solo: a escolhida pelo jogador (campanha/.personagem); senão, a mexida por último."""
     fichas = [f for f in PERSONAGENS.glob("*.md") if f.name != "ficha-modelo.md"]
+    try:
+        marcada = (CAMPANHA / ".personagem").read_text(encoding="utf-8").strip()
+    except OSError:
+        marcada = ""
+    for f in fichas:
+        if f.name == marcada:
+            return f
     return max(fichas, key=lambda f: f.stat().st_mtime) if fichas else None
 
 
@@ -211,6 +220,55 @@ def tabela_em_pares(bloco):
     return grupos
 
 
+GRUPOS_FICHA = {
+    "Físicos": ["Força", "Destreza", "Vigor"],
+    "Sociais": ["Carisma", "Manipulação", "Aparência"],
+    "Mentais": ["Percepção", "Inteligência", "Raciocínio"],
+    "Talentos": ["Prontidão", "Esportes", "Briga", "Esquiva", "Empatia", "Expressão", "Intimidação",
+                 "Liderança", "Manha", "Lábia"],
+    "Perícias": ["Empatia c/ Animais", "Ofícios", "Condução", "Etiqueta", "Armas de Fogo", "Armas Brancas",
+                 "Performance", "Segurança", "Furtividade", "Sobrevivência"],
+    "Conhecimentos": ["Acadêmicos", "Computador", "Finanças", "Investigação", "Direito", "Linguística",
+                      "Medicina", "Ocultismo", "Política", "Ciência"],
+}
+VITALIDADE_PADRAO = [("Escoriado", "0"), ("Machucado", "-1"), ("Ferido", "-1"), ("Ferido gravemente", "-2"),
+                     ("Espancado", "-2"), ("Aleijado", "-5"), ("Incapacitado", "—")]
+
+
+def grupos_em_lista(bloco):
+    """Formato do assistente de criação: "- Físicos (3): Força 1 · Destreza 2 · Vigor 3".
+    Completa com zero as Características que a linha não cita (a lista só traz as que têm pontos)."""
+    grupos = []
+    for l in bloco.splitlines():
+        m = re.match(r"\s*-\s*([^:(]+?)\s*(?:\([^)]*\))?\s*:\s*(.*)$", l)
+        if not m:
+            continue
+        nome_g, itens = m.group(1).strip(), {}
+        for parte in re.split(r"\s*[·;,]\s*", m.group(2)):
+            mi = re.match(r"(.+?)\s+(\d+)\s*(?:\((.*)\))?$", parte.strip())
+            if mi:
+                itens[mi.group(1).strip()] = (int(mi.group(2)), (mi.group(3) or "").strip())
+        ordem = GRUPOS_FICHA.get(nome_g, [])
+        nomes = ordem + [n for n in itens if n not in ordem]
+        grupos.append({"grupo": nome_g, "itens": [{"nome": n, "valor": itens.get(n, (0, ""))[0],
+                                                   "nota": itens.get(n, (0, ""))[1]} for n in nomes]})
+    return grupos
+
+
+def ler_vitalidade(bloco):
+    """Tabela | Nível | Penalidade | Dano | ou a linha "Escoriado [ ] · Machucado -1 [/] · ..."."""
+    vit = []
+    for l in linhas_tabela(bloco)[1:]:
+        if len(l) >= 3:
+            vit.append({"nivel": l[0], "pen": l[1], "dano": l[2].strip("[] ")})
+    if vit:
+        return vit
+    for nivel, pen, marca in re.findall(r"([A-Za-zÀ-ú][A-Za-zÀ-ú ]*?)\s*(-\d+|—)?\s*\[([^\]]*)\]", bloco):
+        padrao = dict(VITALIDADE_PADRAO).get(nivel.strip(), "0")
+        vit.append({"nivel": nivel.strip(), "pen": pen or padrao, "dano": marca.strip()})
+    return vit
+
+
 def ler_ficha(arq=None):
     arq = arq or ficha_atual()
     if not arq or not arq.exists():
@@ -244,11 +302,7 @@ def ler_ficha(arq=None):
     sang = re.search(r"Pontos de Sangue:\s*atual\s*(\d+|_+)\s*/\s*máx\.?\s*(\d+)", trac)
     turno = re.search(r"gasto por turno:\s*(\d+)", trac)
 
-    vit = []
-    for l in linhas_tabela(secao("Vitalidade"))[1:]:
-        if len(l) >= 3:
-            marca = l[2].strip("[] ")
-            vit.append({"nivel": l[0], "pen": l[1], "dano": marca})
+    vit = ler_vitalidade(secao("Vitalidade"))
 
     vant = []
     for l in secao("Vantagens").splitlines():
@@ -265,7 +319,7 @@ def ler_ficha(arq=None):
     esp = re.search(r"Especializações[^:]*:\s*(.*)", hab)
 
     extras = {}
-    for t in ("Qualidades", "Perturbações", "Notas"):
+    for t in ("Qualidades", "Fraqueza", "Perturbações", "Notas"):
         c = secao(t).strip()
         if c:
             extras[t.split(" (")[0]] = c
@@ -274,8 +328,8 @@ def ler_ficha(arq=None):
         "arquivo": arq.name,
         "nome": nome.group(1).strip() if nome else arq.stem,
         "cabecalho": cab,
-        "atributos": tabela_em_pares(secao("Atributos")),
-        "habilidades": tabela_em_pares(hab),
+        "atributos": tabela_em_pares(secao("Atributos")) or grupos_em_lista(secao("Atributos")),
+        "habilidades": tabela_em_pares(hab) or grupos_em_lista(hab),
         "especializacoes": esp.group(1).strip() if esp else "",
         "vantagens": vant,
         "humanidade": int(hum.group(1)) if hum else None,
@@ -302,7 +356,7 @@ def ler_cena():
 
 
 def versao(ficha=None):
-    arqs = [ficha or ficha_atual(), CAMPANHA / "estado-atual.md"]
+    arqs = [ficha or ficha_atual(), CAMPANHA / "estado-atual.md", anotar.ARQUIVO]
     return str(sum(a.stat().st_mtime_ns for a in arqs if a and a.exists()))   # texto: número grande demais p/ JS
 
 
@@ -340,6 +394,8 @@ def resumo_ferramenta(nome, entrada):
         return "voz", "voz do Narrador"
     if "trilha.py" in cmd:
         return "musica", "trilha: " + cmd.split("trilha.py", 1)[1].strip()
+    if "anotar.py" in cmd:
+        return "nota", "anotou nas Notas"
     if nome in ("Edit", "Write"):
         caminho = pathlib.Path(entrada.get("file_path", "")).name
         return "edicao", f"atualizou {caminho}"
@@ -355,7 +411,7 @@ def para_da_rolagem(cmd):
     return m.group(1).strip() if m else ""
 
 
-def comando_claude(sessao_nova):
+def comando_claude(sessao_nova, arq_sessao=None):
     exe = shutil.which("claude")
     if not exe and (pathlib.Path.home() / ".local/bin/claude.exe").exists():
         exe = str(pathlib.Path.home() / ".local/bin/claude.exe")   # instalador oficial, antes de reabrir o PC
@@ -385,29 +441,40 @@ def comando_claude(sessao_nova):
             args += ["--model", cfg["modelo_claude"]]
         if cfg.get("esforco"):
             args += ["--effort", cfg["esforco"]]
-    sessao = SESSAO.read_text(encoding="utf-8").strip() if SESSAO.exists() else ""
+    arq = arq_sessao or SESSAO
+    sessao = arq.read_text(encoding="utf-8").strip() if arq.exists() else ""
     if sessao_nova or sessao == MARCA_NOVA:
         pass
     elif sessao:
         args += ["--resume", sessao]
+    elif arq_sessao:
+        pass                                       # canal de dúvidas: sem sessão ainda, começa uma
     else:
         args += ["--continue", "--fork-session"]   # pega a última conversa do terminal sem mexer nela
     return args, env
 
 
-def conversar(texto, escrever, sessao_nova=False, salvar=True):
+def conversar(texto, escrever, sessao_nova=False, salvar=True, arq_sessao=None, extras=()):
     """Envia `texto` ao Narrador e chama escrever(dict) para cada evento.
-    salvar=False: quem chama guarda o histórico (modo grupo)."""
+    salvar=False: quem chama guarda o histórico (modo grupo).
+    arq_sessao/extras: outra conversa (canal de dúvidas), que não é a da cena."""
     global processo_atual
+    principal = arq_sessao is None
+    arq_sessao = arq_sessao or SESSAO
     if salvar:
         salvar_chat("jogador", texto)
-    args, env = comando_claude(sessao_nova)
+    args, env = comando_claude(sessao_nova, None if principal else arq_sessao)
+    if not principal:
+        args = [a for a in args if a not in ("--permission-mode", "acceptEdits")]
+    args += list(extras)
     flags = 0x08000000 if os.name == "nt" else 0   # CREATE_NO_WINDOW
     proc = subprocess.Popen(args, cwd=str(RAIZ), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE, creationflags=flags, env=env)
-    processo_atual = proc
-    recados = "".join(f"[Aviso da mesa: {a}]\n" for a in avisos_narrador)
-    avisos_narrador.clear()
+    recados = ""
+    if principal:
+        processo_atual = proc
+        recados = "".join(f"[Aviso da mesa: {a}]\n" for a in avisos_narrador)
+        avisos_narrador.clear()
     proc.stdin.write((recados + texto).encode("utf-8"))
     proc.stdin.close()
 
@@ -423,7 +490,7 @@ def conversar(texto, escrever, sessao_nova=False, salvar=True):
                 continue
             tipo = ev.get("type")
             if ev.get("session_id") and tipo in ("system", "result"):
-                SESSAO.write_text(ev["session_id"], encoding="utf-8")
+                arq_sessao.write_text(ev["session_id"], encoding="utf-8")
             if tipo == "stream_event":
                 e = ev.get("event", {})
                 if e.get("type") == "message_start":
@@ -451,8 +518,12 @@ def conversar(texto, escrever, sessao_nova=False, salvar=True):
                         if cat == "dados":
                             dados_pendentes[bloco.get("id")] = para_da_rolagem(bloco.get("input", {}).get("command", ""))
                             continue
-                        ferramentas.append({"cat": cat, "texto": desc})
-                        escrever({"tipo": "ferramenta", "cat": cat, "texto": desc})
+                        ev_f = {"cat": cat, "texto": desc}
+                        para = para_da_rolagem(bloco.get("input", {}).get("command", "")) if cat == "nota" else ""
+                        if para:
+                            ev_f["para"] = para
+                        ferramentas.append(ev_f)
+                        escrever(dict(ev_f, tipo="ferramenta"))
             elif tipo == "user":
                 for bloco in ev.get("message", {}).get("content", []):
                     if isinstance(bloco, dict) and bloco.get("type") == "tool_result" \
@@ -475,7 +546,8 @@ def conversar(texto, escrever, sessao_nova=False, salvar=True):
             erro = proc.stderr.read().decode("utf-8", errors="replace").strip()
             escrever({"tipo": "erro", "texto": erro or f"O Narrador saiu com código {proc.returncode}."})
     finally:
-        processo_atual = None
+        if principal:
+            processo_atual = None
         if salvar and (resposta or ferramentas):
             salvar_chat("narrador", "".join(resposta).strip(), {"ferramentas": ferramentas})
         escrever({"tipo": "fim"})
@@ -615,22 +687,34 @@ def estado_rodada(nome):
             lista.append({"nome": n, "personagem": j.get("personagem", ""), "online": online(j),
                           "declarou": n in rodada["acoes"], "anfitriao": bool(j.get("anfitriao"))})
         acoes = []
-        for n, a in rodada["acoes"].items():
-            ver = not a["privado"] or n == nome
-            acoes.append({"nome": n, "personagem": a["personagem"], "privado": a["privado"],
-                          "texto": a["texto"] if ver else ""})
-        return {"numero": rodada["numero"], "narrando": rodada["narrando"], "jogadores": lista,
-                "acoes": acoes, "auto": bool(timer_fechar)}
+        for n, a, privado in acoes_da_rodada(rodada["acoes"]):
+            ver = not privado or n == nome
+            acoes.append({"nome": n, "personagem": a["personagem"], "privado": privado,
+                          "texto": (a["privada"] if privado else a["publica"]) if ver else ""})
+        estado = {"numero": rodada["numero"], "narrando": rodada["narrando"], "jogadores": lista,
+                  "acoes": acoes, "auto": bool(timer_fechar)}
+    estado["espera"] = "" if estado["narrando"] else falta_companhia()
+    return estado
+
+
+def acoes_da_rodada(acoes):
+    """Cada jogador pode ter, na mesma rodada, uma ação pública e uma privada (só ele e o Narrador)."""
+    for n, a in acoes.items():
+        if a.get("publica"):
+            yield n, a, False
+        if a.get("privada"):
+            yield n, a, True
 
 
 def declarar(nome, texto, privado):
+    """Declara (ou, com texto vazio, retira) a ação pública ou a privada de `nome` nesta rodada."""
     texto = texto.strip()[:MAX_TEXTO]
     with cond:
-        if texto:
-            j = jogadores[nome]
-            rodada["acoes"][nome] = {"texto": texto, "privado": bool(privado), "personagem": j.get("personagem", ""),
-                                     "ficha": j.get("ficha", "")}
-        else:
+        j = jogadores[nome]
+        a = rodada["acoes"].setdefault(nome, {"publica": "", "privada": ""})
+        a.update(personagem=j.get("personagem", ""), ficha=j.get("ficha", ""))
+        a["privada" if privado else "publica"] = texto
+        if not a["publica"] and not a["privada"]:
             rodada["acoes"].pop(nome, None)
         publicar({"tipo": "rodada"})
     verificar_fechamento()
@@ -641,6 +725,11 @@ def verificar_fechamento():
     global timer_fechar
     with cond:
         if rodada["narrando"] or timer_fechar or not todos_declararam():
+            return
+    if falta_companhia():
+        return
+    with cond:
+        if rodada["narrando"] or timer_fechar:
             return
         timer_fechar = threading.Timer(3, _fechar_automatico)
         timer_fechar.daemon = True
@@ -666,20 +755,29 @@ def montar_pedido(num, acoes):
             mesa.append(f"{n} joga com {j['personagem']} (personagens/{j['ficha']})" if j.get("ficha")
                         else f"{n} (ainda sem ficha)")
     linhas = [f"[MODO GRUPO · Rodada {num}]", "Na mesa: " + "; ".join(mesa) + ".", "", "Ações declaradas:"]
-    for n, a in acoes.items():
+    for n, a, privado in acoes_da_rodada(acoes):
         quem = f"{n} ({a['personagem']})" if a["personagem"] else n
-        priv = " [PRIVADA: só o Narrador e este jogador sabem]" if a["privado"] else ""
-        linhas.append(f"- {quem}{priv}: {a['texto']}")
+        priv = " [PRIVADA: só o Narrador e este jogador sabem]" if privado else ""
+        linhas.append(f"- {quem}{priv}: {a['privada'] if privado else a['publica']}")
     faltou = [n for n, j in jogadores.items() if online(j) and n not in acoes]
     if faltou:
         linhas.append("Não declararam nada nesta rodada: " + ", ".join(faltou) + ".")
     linhas += ["", "(Siga a seção \"Modo grupo\" do CLAUDE.md: o que for só de um jogador vai em "
-                   "[privado: Nome] ... [/privado]; rolagem privada com --para \"Nome\".)"]
+                   "[privado: Nome] ... [/privado]; rolagem privada com --para \"Nome\"; anotação privada com "
+                   "anotar.py --para \"Nome\".)"]
     return "\n".join(linhas)
 
 
 def fechar_rodada():
     global timer_fechar
+    falta = falta_companhia()
+    if falta:
+        with cond:
+            if timer_fechar:
+                timer_fechar.cancel()
+                timer_fechar = None
+            publicar({"tipo": "rodada"})
+        return falta
     with cond:
         if rodada["narrando"]:
             return "O Narrador já está narrando."
@@ -691,8 +789,9 @@ def fechar_rodada():
         num, acoes = rodada["numero"], dict(rodada["acoes"])
         pedido = montar_pedido(num, acoes)
         reg = {"quem": "rodada", "numero": num, "hora": time.strftime("%Y-%m-%d %H:%M"),
-               "acoes": [{"nome": n, "personagem": a["personagem"], "texto": a["texto"], "privado": a["privado"],
-                          **({"para": n} if a["privado"] else {})} for n, a in acoes.items()]}
+               "acoes": [{"nome": n, "personagem": a["personagem"], "privado": privado,
+                          "texto": a["privada"] if privado else a["publica"], **({"para": n} if privado else {})}
+                         for n, a, privado in acoes_da_rodada(acoes)]}
         salvar_chat("rodada", "", {k: v for k, v in reg.items() if k not in ("quem", "hora")})
         rodada["acoes"] = {}
         rodada["narrando"] = True
@@ -803,6 +902,7 @@ def escolher_ficha(nome, arquivo):
                 return f"Essa ficha já está com {n}."
         dados = ler_ficha(arq) or {}
         jogadores[nome].update(ficha=arq.name, personagem=dados.get("nome", arq.stem))
+        lembrar_ficha_grupo(nome, arq.name)      # volta sozinha quando ele entrar de novo nesta crônica
         publicar({"tipo": "rodada"})
     return ""
 
@@ -847,7 +947,10 @@ def entrar(corpo):
         if j:
             tokens.pop(j["token"], None)
         token = secrets.token_urlsafe(24)
-        j = j or {"ficha": "", "personagem": ""}
+        if not j:
+            lembrada = ficha_lembrada(nome)
+            j = {"ficha": lembrada,
+                 "personagem": (ler_ficha(PERSONAGENS / lembrada) or {}).get("nome", "") if lembrada else ""}
         j.update(token=token, anfitriao=anfitriao or bool(j.get("anfitriao")), visto=agora)
         jogadores[nome] = j
         tokens[token] = nome
@@ -862,8 +965,208 @@ def info_campanhas():
     atual = None if vazia else mesa.id_atual()
     salvas = sorted([p for p in mesa.SALVAS.glob("*") if p.is_dir()]) if mesa.SALVAS.exists() else []
     return {"vazia": vazia, "atual": None if vazia else mesa.resumo(CAMPANHA),
-            "salvas": [{"id": p.name, "resumo": mesa.resumo(p / "campanha")} for p in salvas if p.name != atual],
+            "salvas": [{"id": p.name, "resumo": mesa.resumo(p / "campanha"), "modo": modo_da_pasta(p / "campanha")}
+                       for p in salvas if p.name != atual and (p / "campanha").is_dir()],
+            "modo_mesa": modo_mesa(),
             "fichas": [f.name for f in mesa.fichas()]}
+
+
+# ---------------------------------------------------------------- escolha da crônica ao abrir a interface
+
+MARCA_PERSONAGEM = ".personagem"          # campanha/.personagem: ficha que o jogador usa (modo solo)
+FICHAS_GRUPO = ".fichas-grupo.json"       # campanha/.fichas-grupo.json: jogador -> ficha (modo grupo)
+MARCA_MODO = ".modo"                      # campanha/.modo: "solo" ou "grupo" (cada crônica é de um jeito)
+cronica_escolhida = False                 # a tela "Qual crônica?" só aparece uma vez por abertura da mesa
+
+
+def contar_narracoes(arquivos):
+    n = 0
+    for a in arquivos:
+        try:
+            n += a.read_text(encoding="utf-8").count('"quem": "narrador"')
+        except OSError:
+            pass
+    return n
+
+
+def modo_da_pasta(pasta_campanha):
+    """"solo" ou "grupo". Crônicas de antes da marca .modo: o jeito em que o Narrador mais narrou."""
+    try:
+        m = (pasta_campanha / MARCA_MODO).read_text(encoding="utf-8").strip()
+        if m in ("solo", "grupo"):
+            return m
+    except OSError:
+        pass
+    grupo = contar_narracoes(pasta_campanha.glob("chat-grupo*.jsonl"))
+    solo = contar_narracoes([a for a in pasta_campanha.glob("chat*.jsonl") if not a.name.startswith("chat-grupo")])
+    return "grupo" if grupo > solo else "solo"
+
+
+def modo_atual():
+    return modo_da_pasta(CAMPANHA)
+
+
+def marcar_modo(modo):
+    try:
+        (CAMPANHA / MARCA_MODO).write_text(modo, encoding="utf-8")
+    except OSError:
+        pass
+
+
+def modo_mesa():
+    return "grupo" if MODO_GRUPO else "solo"
+
+
+def falta_companhia():
+    """Crônica em grupo só anda com pelo menos dois jogadores na mesa (e, se ela já começou, com personagem)."""
+    with cond:
+        on = [j for j in jogadores.values() if online(j)]
+        if mesa.campanha_vazia():
+            if len(on) < 2:
+                return "Crônica em grupo: espere pelo menos mais um jogador entrar na mesa (botão Convidar)."
+        elif sum(1 for j in on if j.get("ficha")) < 2:
+            return ("Crônica em grupo: é preciso pelo menos mais um jogador desta crônica na mesa, "
+                    "com o personagem escolhido.")
+    return ""
+
+
+def campo_longo(texto, nome):
+    """Campo "- Nome: valor" do estado, juntando as linhas de continuação (recuadas) que vierem depois."""
+    m = re.search(rf"^- {re.escape(nome)}:[ \t]*(.*(?:\n[ \t]+\S.*)*)", texto, re.M)
+    return re.sub(r"\s*\n\s*", " ", m.group(1)).strip() if m else ""
+
+
+def personagem_da_pasta(pasta_campanha, pasta_fichas, texto_cena=""):
+    """Ficha usada por último nesta crônica: a marcada em .personagem; senão (crônica de antes desta marca),
+    a do personagem mais citado no estado atual e na última sessão; no empate, a ficha mexida por último."""
+    fichas = [f for f in pasta_fichas.glob("*.md") if f.name != mesa.FICHA_MODELO]
+    try:
+        marcada = (pasta_campanha / MARCA_PERSONAGEM).read_text(encoding="utf-8").strip()
+    except OSError:
+        marcada = ""
+    if any(f.name == marcada for f in fichas):
+        return marcada
+    cena = normalizar(texto_cena)
+
+    def citado(f):
+        nome = normalizar((ler_ficha(f) or {}).get("nome", f.stem)).split(" ")[0]
+        return len(re.findall(rf"\b{re.escape(nome)}\b", cena)) if nome else 0
+    return max(fichas, key=lambda f: (citado(f), f.stat().st_mtime)).name if fichas else ""
+
+
+def marcar_personagem(arquivo):
+    try:
+        (CAMPANHA / MARCA_PERSONAGEM).write_text(arquivo, encoding="utf-8")
+    except OSError:
+        pass
+
+
+def ler_fichas_grupo():
+    try:
+        d = json.loads((CAMPANHA / FICHAS_GRUPO).read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def lembrar_ficha_grupo(nome, arquivo):
+    d = ler_fichas_grupo()
+    d[normalizar(nome)] = arquivo
+    try:
+        (CAMPANHA / FICHAS_GRUPO).write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def ficha_lembrada(nome):
+    """Ficha que `nome` usava nesta crônica no modo grupo (se ainda existir)."""
+    arq = ler_fichas_grupo().get(normalizar(nome), "")
+    return arq if arq and (PERSONAGENS / arq).exists() else ""
+
+
+def dados_cronica(ident, pasta_campanha, pasta_fichas, atual=False):
+    try:
+        cron = (pasta_campanha / "cronica.md").read_text(encoding="utf-8")
+        est = (pasta_campanha / "estado-atual.md").read_text(encoding="utf-8")
+    except OSError:
+        cron = est = ""
+    sessoes = sorted(pasta_campanha.glob("sessoes/sessao-*.md"),
+                     key=lambda p: int(re.sub(r"\D", "", p.stem) or 0))
+    ultima = ""
+    if sessoes:
+        try:
+            ultima = sessoes[-1].read_text(encoding="utf-8").strip()[:6000]
+        except OSError:
+            pass
+    fichas = []
+    for f in sorted(pasta_fichas.glob("*.md")):
+        if f.name == mesa.FICHA_MODELO:
+            continue
+        d = ler_ficha(f) or {}
+        cab = dict(d.get("cabecalho", []))
+        fichas.append({"arquivo": f.name, "nome": d.get("nome", f.stem), "cla": cab.get("Clã", "")})
+    return {
+        "id": ident, "atual": atual, "modo": modo_da_pasta(pasta_campanha),
+        "nome": mesa.campo(cron, "Nome da crônica") or "(sem nome)",
+        "cidade": mesa.campo(cron, "Cidade e época").split(".")[0],
+        "sessao": mesa.campo(est, "Sessão atual"),
+        "noite": mesa.campo(est, "Noite no jogo"),
+        "local": mesa.campo(est, "Local"),
+        "gancho": campo_longo(est, "Gancho para retomar"),
+        "ultima_sessao": ultima,
+        "fichas": fichas,
+        "personagem": personagem_da_pasta(pasta_campanha, pasta_fichas, est + "\n" + ultima),
+        "mexida": max((p.stat().st_mtime for p in [pasta_campanha / "estado-atual.md"] if p.exists()), default=0),
+    }
+
+
+def listar_cronicas():
+    lista = []
+    if not mesa.campanha_vazia():
+        lista.append(dados_cronica(mesa.id_atual(), CAMPANHA, PERSONAGENS, atual=True))
+    atual = lista[0]["id"] if lista else None
+    salvas = sorted([p for p in mesa.SALVAS.glob("*") if p.is_dir()]) if mesa.SALVAS.exists() else []
+    for p in salvas:
+        if p.name != atual and (p / "campanha").is_dir():
+            lista.append(dados_cronica(p.name, p / "campanha", p / "personagens"))
+    # a crônica em jogo primeiro; depois as guardadas, da jogada mais recente para a mais antiga
+    lista[1 if atual else 0:] = sorted(lista[1 if atual else 0:], key=lambda c: -c["mexida"])
+    return {"pedir": not cronica_escolhida, "cronicas": lista, "modo_mesa": modo_mesa()}
+
+
+def escolher_cronica(nome, corpo):
+    """Tela de abertura: continuar a crônica em jogo, carregar uma guardada ou começar uma nova.
+    Devolve (pedido para o Narrador ou "", erro)."""
+    global cronica_escolhida
+    acao, ident = str(corpo.get("acao") or ""), str(corpo.get("id") or "")
+    ficha = pathlib.Path(str(corpo.get("ficha") or "")).name
+    pedido = ""
+    if acao == "nova":
+        pedido, erro = trocar_campanha("nova")
+        if erro:
+            return "", erro
+    elif acao == "continuar":
+        em_jogo = None if mesa.campanha_vazia() else mesa.id_atual()
+        pasta = CAMPANHA if ident == em_jogo else mesa.SALVAS / pathlib.Path(ident).name / "campanha"
+        if pasta.is_dir() and modo_da_pasta(pasta) != modo_mesa():
+            return "", ("Essa crônica é em grupo: abra a mesa em grupo para jogá-la." if not MODO_GRUPO
+                        else "Essa crônica é solo: jogue-a na mesa solo.")
+        if ident != em_jogo:
+            pedido, erro = trocar_campanha("carregar", ident)
+            if erro:
+                return "", erro
+        elif not ler_chat(1):
+            pedido = mesa.PEDIDO_CONTINUAR      # conversa vazia: o Narrador recapitula e abre a cena
+        if ficha and (PERSONAGENS / ficha).exists() and ficha != mesa.FICHA_MODELO:
+            if MODO_GRUPO and nome:
+                escolher_ficha(nome, ficha)
+            else:
+                marcar_personagem(ficha)
+                os.utime(PERSONAGENS / ficha)
+    elif acao != "fechar":
+        return "", "Ação desconhecida."
+    cronica_escolhida = True
+    return pedido, ""
 
 
 def proxima_rodada():
@@ -883,6 +1186,9 @@ def trocar_campanha(acao, ident=""):
             pasta = mesa.SALVAS / pathlib.Path(str(ident)).name
             if not ident or not (pasta / "campanha").is_dir():
                 return "", "Campanha guardada não encontrada."
+            if modo_da_pasta(pasta / "campanha") != modo_mesa():
+                return "", ("Essa crônica é em grupo: abra a mesa em grupo para jogá-la." if not MODO_GRUPO
+                            else "Essa crônica é solo: jogue-a na mesa solo.")
         elif acao != "nova":
             return "", "Ação desconhecida."
         # campanha em branco não é guardada: as fichas já feitas para ela seguem para a próxima
@@ -893,6 +1199,7 @@ def trocar_campanha(acao, ident=""):
         else:
             mesa.zerar()
             SESSAO.write_text(MARCA_NOVA, encoding="utf-8")
+            marcar_modo(modo_mesa())
         for nome_arq, dados in soltas.items():
             if not (PERSONAGENS / nome_arq).exists():
                 (PERSONAGENS / nome_arq).write_bytes(dados)
@@ -903,8 +1210,10 @@ def trocar_campanha(acao, ident=""):
                 if timer_fechar:
                     timer_fechar.cancel()
                     timer_fechar = None
-                for j in jogadores.values():
-                    j.update(ficha="", personagem="")
+                for n, j in jogadores.items():   # cada um volta com a ficha que usava nesta crônica
+                    lembrada = ficha_lembrada(n)
+                    j.update(ficha=lembrada, personagem=(ler_ficha(PERSONAGENS / lembrada) or {}).get("nome", "")
+                             if lembrada else "")
                 rodada.update(numero=proxima_rodada(), acoes={}, narrando=False)
                 publicar({"tipo": "recarregar"})
         return (mesa.PEDIDO_NOVA if acao == "nova" else mesa.PEDIDO_CONTINUAR), ""
@@ -914,6 +1223,9 @@ def trocar_campanha(acao, ident=""):
 
 def abrir_sessao(nome):
     """Botão do anfitrião quando o chat do grupo está vazio: começa a Sessão Zero ou retoma a crônica."""
+    falta = falta_companhia()
+    if falta:
+        return falta
     texto = mesa.PEDIDO_NOVA if mesa.campanha_vazia() else mesa.PEDIDO_CONTINUAR
     if mesa.campanha_vazia():
         texto += " (Campanha nova em grupo: siga a Sessão Zero e o \"Modo grupo\" do CLAUDE.md.)"
@@ -927,10 +1239,37 @@ def abrir_sessao(nome):
 
 # ---------------------------------------------------------------- ligar o modo grupo com a mesa aberta
 
-def ativar_grupo():
-    """Passa a mesa solo para o modo grupo sem reiniciar. Devolve (chave do anfitrião, erro)."""
+def ativar_grupo(cronica="", nova=False):
+    """Passa a mesa solo para o modo grupo sem reiniciar. Devolve (chave do anfitrião, erro).
+    cronica: id de uma crônica em grupo para abrir; nova: começa uma crônica em grupo do zero.
+    Sem nenhum dos dois, o anfitrião escolhe a crônica ao entrar (a não ser que a em jogo já seja em grupo)."""
+    global cronica_escolhida
     if MODO_GRUPO:
         return ler_config()["chave_anfitriao"], ""
+    if nova:
+        _, erro = trocar_campanha("nova")
+        if erro:
+            return "", erro
+        marcar_modo("grupo")
+        cronica_escolhida = True
+    elif cronica:
+        em_jogo = None if mesa.campanha_vazia() else mesa.id_atual()
+        if cronica != em_jogo:
+            pasta = mesa.SALVAS / pathlib.Path(cronica).name
+            if not (pasta / "campanha").is_dir() or modo_da_pasta(pasta / "campanha") != "grupo":
+                return "", "Crônica em grupo não encontrada."
+            if not trava.acquire(blocking=False):
+                return "", "Espere o Narrador terminar de responder."
+            try:
+                mesa.guardar_atual()
+                mesa.carregar(pasta)
+            finally:
+                trava.release()
+        elif modo_atual() != "grupo":
+            return "", "Essa crônica é solo."
+        cronica_escolhida = True
+    else:
+        cronica_escolhida = not mesa.campanha_vazia() and modo_atual() == "grupo"
     if not trava.acquire(blocking=False):
         return "", "Espere o Narrador terminar de responder."
     try:
@@ -948,7 +1287,7 @@ def ativar_grupo():
 
 def desativar_grupo():
     """Volta ao modo solo: fecha o link público e tira todo mundo da mesa."""
-    global MODO_GRUPO, SESSAO, CHAT
+    global MODO_GRUPO, SESSAO, CHAT, cronica_escolhida
     if not trava.acquire(blocking=False):
         return "Espere o Narrador terminar de responder."
     try:
@@ -964,6 +1303,7 @@ def desativar_grupo():
             tokens.clear()
             jogadores.clear()
             rodada.update(acoes={}, narrando=False)
+        cronica_escolhida = False        # a crônica em grupo não segue no solo: escolha outra ao voltar
     finally:
         trava.release()
     print("Mesa voltou para o modo solo.")
@@ -1066,6 +1406,123 @@ def abrir_tunel():
     threading.Thread(target=ler, daemon=True).start()
 
 
+# ---------------------------------------------------------------- aba Notas, canal de dúvidas, fim de sessão
+
+PEDIDO_FIM = ("Vamos parar: fim da sessão. Siga \"Fim de cena e fim de sessão\" do CLAUDE.md: escreva o resumo "
+              "da sessão, conceda a experiência explicando cada ponto e deixe anotado o gancho para retomar.")
+
+
+def notas_visiveis(nome):
+    """Anotações que `nome` vê (no modo solo, nome = None: todas). Privadas trazem "minha"."""
+    saida = []
+    for n in anotar.ler():
+        if nome is None or pode_ver(nome, n.get("para")):
+            saida.append(dict(n, privada=bool(n.get("para"))))
+    return saida
+
+
+def mexer_nota(nome, corpo):
+    """Adicionar, editar ou apagar uma anotação pela interface. nome = None no modo solo."""
+    acao = corpo.get("acao")
+    if acao == "adicionar":
+        para = nome if (nome and corpo.get("privada")) else ""
+        nota = anotar.adicionar(corpo.get("texto"), nome or "Você", para)
+        return "" if nota else "Anotação vazia."
+    ident = str(corpo.get("id") or "")
+    alvo = next((n for n in anotar.ler() if n.get("id") == ident), None)
+    if not alvo:
+        return "Essa anotação não existe mais."
+    if nome is not None and alvo.get("para") and not pode_ver(nome, alvo["para"]):
+        return "Essa anotação não é sua."
+    if acao == "apagar":
+        anotar.apagar(ident)
+    elif acao == "editar":
+        if not anotar.editar(ident, corpo.get("texto")):
+            return "Anotação vazia."
+    else:
+        return "Ação desconhecida."
+    return ""
+
+
+travas_duvida = {}         # um canal de dúvidas por jogador; cada um responde uma pergunta por vez
+
+
+def slug(nome):
+    return re.sub(r"[^a-z0-9]+", "-", normalizar(nome or "solo")).strip("-")[:30] or "solo"
+
+
+def arquivos_duvida(nome):
+    s = slug(nome)
+    return CAMPANHA / f".sessao-duvidas-{s}", CAMPANHA / f"duvidas-{s}.jsonl"
+
+
+def ler_duvidas(nome):
+    _, hist = arquivos_duvida(nome)
+    try:
+        linhas = hist.read_text(encoding="utf-8").splitlines()[-200:]
+    except OSError:
+        return []
+    saida = []
+    for l in linhas:
+        try:
+            saida.append(json.loads(l))
+        except ValueError:
+            pass
+    return saida
+
+
+def prompt_duvidas(nome):
+    j = jogadores.get(nome or "", {})
+    ficha = j.get("ficha") or (ficha_atual().name if not MODO_GRUPO and ficha_atual() else "")
+    quem = f"o jogador {nome}" if nome else "o jogador"
+    return (
+        "IMPORTANTE: esta conversa é o CANAL DE DÚVIDAS da mesa, separado da cena. Aqui você não narra: "
+        f"responde perguntas fora do jogo de {quem}"
+        + (f" (ficha: personagens/{ficha})" if ficha else "") + ". "
+        "Responda dúvidas de regras (consulte regras/resumo.md, regras/indice-livro.md e regras/livro.txt e cite a "
+        "página), da ficha dele e do que ele já sabe da história. Seja curto e claro, em português do Brasil. "
+        "Não altere nenhum arquivo, não role dados, não continue a cena. Nunca revele segredos do Narrador: "
+        "a seção de segredos de campanha/cronica.md, planos e segredos de NPCs, ameaças escondidas em "
+        "pontas-soltas.md, nem o que for privado de outro jogador. Se a pergunta for uma ação do personagem, "
+        "diga para ele declarar no chat principal.")
+
+
+def perguntar_duvida(nome, texto, escrever):
+    """Uma pergunta no canal de dúvidas de `nome` (None no modo solo). Resposta em fluxo por escrever()."""
+    arq_sessao, hist = arquivos_duvida(nome)
+    resposta = []
+
+    def saida(ev):
+        if ev.get("tipo") == "texto":
+            resposta.append(ev["texto"])
+        if ev.get("tipo") in ("texto", "erro", "fim"):
+            escrever(ev)
+        elif ev.get("tipo") == "ferramenta" and ev.get("cat") == "leitura":
+            escrever(ev)
+    with hist.open("a", encoding="utf-8") as f:
+        f.write(json.dumps({"quem": "jogador", "texto": texto, "hora": time.strftime("%Y-%m-%d %H:%M")},
+                           ensure_ascii=False) + "\n")
+    try:
+        conversar(texto, saida, salvar=False, arq_sessao=arq_sessao,
+                  extras=["--append-system-prompt", prompt_duvidas(nome),
+                          "--allowedTools", "Read,Grep,Glob",
+                          "--disallowedTools", "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Task,Agent"])
+    finally:
+        if resposta:
+            with hist.open("a", encoding="utf-8") as f:
+                f.write(json.dumps({"quem": "narrador", "texto": "".join(resposta).strip(),
+                                    "hora": time.strftime("%Y-%m-%d %H:%M")}, ensure_ascii=False) + "\n")
+
+
+def encerrar_sessao_grupo(nome):
+    """Botão "Encerrar sessão" do anfitrião: o pedido de fim de sessão entra como ação dele e a rodada fecha."""
+    with cond:
+        if rodada["narrando"]:
+            return "Espere o Narrador terminar esta rodada."
+    declarar(nome, PEDIDO_FIM, False)
+    return fechar_rodada()
+
+
 # ---------------------------------------------------------------- servidor HTTP
 
 class Manipulador(BaseHTTPRequestHandler):
@@ -1112,6 +1569,9 @@ class Manipulador(BaseHTTPRequestHandler):
         if caminho == "/criar-ficha.html":
             self.responder(200, (AQUI / "criar-ficha.html").read_bytes(), "text/html; charset=utf-8")
             return
+        if caminho == "/glossario.js":
+            self.responder(200, (AQUI / "glossario.js").read_bytes(), "text/javascript; charset=utf-8")
+            return
         if caminho == "/api/modo":
             self.responder(200, {"grupo": MODO_GRUPO})
             return
@@ -1123,13 +1583,16 @@ class Manipulador(BaseHTTPRequestHandler):
             if q.get("v") == v:
                 self.responder(200, {"versao": v, "igual": True})
             else:
-                self.responder(200, {"versao": v, "ficha": ler_ficha(), "cena": ler_cena()})
+                self.responder(200, {"versao": v, "ficha": ler_ficha(), "cena": ler_cena(),
+                                     "notas": notas_visiveis(None)})
         elif caminho == "/api/fichas":
             atual = ficha_atual()
             self.responder(200, {"fichas": [dict(f, dono="") for f in listar_fichas("")],
                                  "atual": atual.name if atual else ""})
         elif caminho == "/api/campanhas":
             self.responder(200, info_campanhas())
+        elif caminho == "/api/cronicas":
+            self.responder(200, listar_cronicas())
         elif caminho == "/api/historico":
             inicial, pedido_inicial = pedido_inicial, None
             self.responder(200, {"mensagens": ler_chat(), "ocupado": trava.locked(), "inicial": inicial})
@@ -1137,6 +1600,8 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder(200, config_publica())
         elif caminho == "/api/modelos":
             self.responder(200, modelos_status())
+        elif caminho == "/api/duvidas":
+            self.responder(200, {"mensagens": ler_duvidas(None), "ocupado": self.trava_duvida(None).locked()})
         else:
             self.responder(404, {"erro": "não encontrado"})
 
@@ -1150,10 +1615,12 @@ class Manipulador(BaseHTTPRequestHandler):
             arq = PERSONAGENS / pathlib.Path(q.get("ficha") or jogadores[nome].get("ficha") or "nada").name
             arq = arq if arq.suffix == ".md" and arq.name != "ficha-modelo.md" and arq.exists() else None
             v = versao(arq) if arq else versao(CAMPANHA / "estado-atual.md")
+            v += "-" + str(len(notas_visiveis(nome)))
             if q.get("v") == v:
                 self.responder(200, {"versao": v, "igual": True})
             else:
-                self.responder(200, {"versao": v, "ficha": ler_ficha(arq) if arq else None, "cena": ler_cena()})
+                self.responder(200, {"versao": v, "ficha": ler_ficha(arq) if arq else None, "cena": ler_cena(),
+                                     "notas": notas_visiveis(nome)})
         elif caminho == "/api/historico":
             self.responder(200, historico_grupo(nome))
         elif caminho == "/api/eventos":
@@ -1167,6 +1634,8 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder(200, r)
         elif caminho == "/api/fichas":
             self.responder(200, {"fichas": listar_fichas(nome)})
+        elif caminho == "/api/duvidas":
+            self.responder(200, {"mensagens": ler_duvidas(nome), "ocupado": self.trava_duvida(nome).locked()})
         elif caminho == "/api/config":
             cfg = config_publica()
             if not anfitriao:
@@ -1176,6 +1645,12 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder(200, convite(REDE))
         elif caminho == "/api/campanhas" and anfitriao:
             self.responder(200, info_campanhas())
+        elif caminho == "/api/cronicas" and anfitriao:
+            r = listar_cronicas()
+            for c in r["cronicas"]:        # no grupo, o personagem lembrado é o do anfitrião
+                if c["atual"]:
+                    c["personagem"] = jogadores[nome].get("ficha") or ficha_lembrada(nome) or c["personagem"]
+            self.responder(200, r)
         elif caminho == "/api/modelos" and anfitriao:
             self.responder(200, modelos_status())
         else:
@@ -1206,6 +1681,8 @@ class Manipulador(BaseHTTPRequestHandler):
             return
         if caminho == "/api/enviar-ficha":
             arquivo, erro = receber_ficha(str(corpo.get("markdown") or ""))
+            if not erro:
+                marcar_personagem(arquivo)
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "arquivo": arquivo})
             return
         if caminho == "/api/escolher-ficha":
@@ -1213,15 +1690,27 @@ class Manipulador(BaseHTTPRequestHandler):
             if arq.suffix != ".md" or arq.name == "ficha-modelo.md" or not arq.exists():
                 self.responder(400, {"erro": "Ficha não encontrada."})
             else:
-                os.utime(arq)        # a ficha mostrada no modo solo é a mexida por último
+                marcar_personagem(arq.name)     # a ficha mostrada no modo solo
+                os.utime(arq)
                 self.responder(200, {"ok": True})
+            return
+        if caminho == "/api/cronica":
+            pedido, erro = escolher_cronica(None, corpo)
+            self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "pedido": pedido})
             return
         if caminho == "/api/campanha":
             pedido, erro = trocar_campanha(str(corpo.get("acao") or ""), str(corpo.get("id") or ""))
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "pedido": pedido})
             return
+        if caminho == "/api/notas":
+            erro = mexer_nota(None, corpo)
+            self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "notas": notas_visiveis(None)})
+            return
+        if caminho == "/api/duvida":
+            self.fluxo_duvida(None, corpo)
+            return
         if caminho == "/api/ativar-grupo":
-            chave, erro = ativar_grupo()
+            chave, erro = ativar_grupo(str(corpo.get("cronica") or ""), bool(corpo.get("nova")))
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "chave": chave})
             return
         if caminho != "/api/enviar":
@@ -1256,6 +1745,40 @@ class Manipulador(BaseHTTPRequestHandler):
             trava.release()
             self.close_connection = True
 
+    def trava_duvida(self, nome):
+        return travas_duvida.setdefault(slug(nome), threading.Lock())
+
+    def fluxo_duvida(self, nome, corpo):
+        """Canal de dúvidas: resposta em fluxo, como /api/enviar, numa conversa separada da cena."""
+        texto = str(corpo.get("texto") or "").strip()[:MAX_TEXTO]
+        if not texto:
+            self.responder(400, {"erro": "pergunta vazia"})
+            return
+        t = self.trava_duvida(nome)
+        if not t.acquire(blocking=False):
+            self.responder(409, {"erro": "Ainda respondendo a sua pergunta anterior."})
+            return
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+
+            def escrever(ev):
+                try:
+                    self.wfile.write((json.dumps(ev, ensure_ascii=False) + "\n").encode("utf-8"))
+                    self.wfile.flush()
+                except OSError:
+                    pass
+            try:
+                perguntar_duvida(nome, texto, escrever)
+            except Exception as e:
+                escrever({"tipo": "erro", "texto": str(e)})
+                escrever({"tipo": "fim"})
+        finally:
+            t.release()
+            self.close_connection = True
+
     def post_grupo(self, caminho, corpo):
         if caminho == "/api/entrar":
             token, erro = entrar(corpo)
@@ -1285,6 +1808,11 @@ class Manipulador(BaseHTTPRequestHandler):
             if not erro:
                 erro = escolher_ficha(nome, arquivo)
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "eu": dados_jogador(nome)})
+        elif caminho == "/api/notas":
+            erro = mexer_nota(nome, corpo)
+            self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "notas": notas_visiveis(nome)})
+        elif caminho == "/api/duvida":
+            self.fluxo_duvida(nome, corpo)
         elif caminho == "/api/sair":
             with cond:
                 tokens.pop(jogadores[nome]["token"], None)
@@ -1309,8 +1837,14 @@ class Manipulador(BaseHTTPRequestHandler):
         elif caminho == "/api/config":
             trocou, aviso = salvar_config(corpo)
             self.responder(200, {"ok": True, "trocou_provedor": trocou, "aviso": aviso, "config": config_publica()})
+        elif caminho == "/api/cronica":
+            _, erro = escolher_cronica(nome, corpo)
+            self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "eu": dados_jogador(nome)})
         elif caminho == "/api/campanha":
             _, erro = trocar_campanha(str(corpo.get("acao") or ""), str(corpo.get("id") or ""))
+            self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True})
+        elif caminho == "/api/encerrar-sessao":
+            erro = encerrar_sessao_grupo(nome)
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True})
         elif caminho == "/api/abrir-sessao":
             erro = abrir_sessao(nome)
@@ -1368,7 +1902,7 @@ def preparar_grupo(args):
 
 
 def main():
-    global pedido_inicial
+    global pedido_inicial, cronica_escolhida
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     args = sys.argv[1:]
@@ -1378,6 +1912,7 @@ def main():
         SESSAO.unlink(missing_ok=True)
         arquivar_chat()
         pedido_inicial = args[i + 1] if i + 1 < len(args) else "Vamos continuar a crônica."
+        cronica_escolhida = True     # quem abriu com --nova já disse o que quer
     url = f"http://127.0.0.1:{PORTA}/"
     if cfg_grupo:
         url += "?anfitriao=" + cfg_grupo["chave_anfitriao"]

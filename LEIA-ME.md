@@ -64,7 +64,12 @@ Tudo se faz pela janela da mesa, com botões no topo:
 - **⚙ Configurações**: Narrador (Claude ou DeepSeek), **Voz do Narrador** e **Microfone**. Os dois começam
   **desligados**; ligue ali quando quiser (precisam dos modelos de IA local, que se baixam na mesma janela).
 
-O `Jogar.bat` continua existindo (menu no terminal, com as mesmas opções de campanha).
+Ao abrir, a mesa pergunta **qual crônica jogar**: as solo e as em grupo aparecem separadas, com o resumo de onde a história parou
+e o personagem que você usava. Dá para começar uma crônica nova, solo ou em grupo, ali mesmo.
+Crônica em grupo só anda com pelo menos mais um jogador da crônica na mesa.
+
+**Use sempre o atalho "Vampiro - A Máscara" (`Iniciar.bat`)**: ele procura atualização antes de abrir a mesa.
+(`Interface.bat` abre a mesa sem procurar atualização; `Grupo.bat` abre direto a mesa em grupo.)
 
 ## Jogar em grupo pela internet
 
@@ -131,7 +136,8 @@ Instalação (uma vez): `py -3.12 -m pip install faster-whisper sounddevice keyb
 | `ferramentas/rolar.py` | Dados de verdade (log em `campanha/rolagens.log`) |
 | `ferramentas/falar.py`, `voz_servidor.py`, `vozes.json` | Voz local com Chatterbox ou Kokoro (o servidor fica aberto com o modelo carregado; abre sozinho na primeira fala; `falar.py --desligar` fecha) |
 | `ferramentas/microfone.py`, `Microfone.bat` | Aperte para falar (Whisper offline) |
-| `Jogar.bat`, `ferramentas/mesa.py` | Menu que abre tudo (continuar / nova / carregar) |
+| `Iniciar.bat` | Atalho principal: procura atualização e abre a mesa |
+| `ferramentas/mesa.py` | Guardar / carregar / zerar campanha |
 | `campanhas-salvas/`, `modelos/` | Campanhas guardadas e os arquivos em branco de uma campanha nova |
 | `ferramentas/criar-ficha.html` | Assistente de criação de ficha de Vampiro (abre no navegador) |
 | `ferramentas/criar-ficha-lobisomem.html` | Assistente de criação de ficha de Lobisomem W20 |

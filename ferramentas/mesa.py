@@ -1,20 +1,16 @@
 #!/usr/bin/env python3
 """
-Abre a mesa de jogo: menu de campanhas, servidor de voz, microfone e o Claude Code (o Narrador).
+Campanhas da mesa: guardar, carregar e zerar (quem usa é a interface: ferramentas/interface.py).
 
-Quem chama é o Jogar.bat. As campanhas guardadas ficam em campanhas-salvas/<nome>/
+As campanhas guardadas ficam em campanhas-salvas/<nome>/
 (a pasta campanha/, as fichas de personagens/ e as vozes dos NPCs).
 A campanha em jogo é sempre a que está em campanha/ e personagens/.
 """
 import datetime
 import json
-import os
 import pathlib
 import re
 import shutil
-import subprocess
-import sys
-import time
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 CAMPANHA = RAIZ / "campanha"
@@ -131,122 +127,3 @@ def carregar(pasta):
     if (pasta / "vozes.json").exists():
         shutil.copy2(pasta / "vozes.json", VOZES)
     (CAMPANHA / ".id").write_text(pasta.name, encoding="utf-8")
-
-
-# ---------- menu ----------
-def perguntar(texto, opcoes):
-    while True:
-        r = input(texto).strip().lower()
-        if r in opcoes:
-            return r
-        print("  Opção inválida.")
-
-
-def menu():
-    os.system("cls" if os.name == "nt" else "clear")
-    print("=" * 62)
-    print("   VAMPIRO: A MÁSCARA — Mesa com o Narrador")
-    print("=" * 62)
-    vazia = campanha_vazia()
-    salvas = sorted([p for p in SALVAS.glob("*") if p.is_dir()]) if SALVAS.exists() else []
-    atual = None if vazia else id_atual()
-    outras = [p for p in salvas if p.name != atual]
-
-    if vazia:
-        print("\n  Nenhuma campanha em andamento.\n")
-    else:
-        print(f"\n  Campanha atual: {resumo(CAMPANHA)}\n")
-    opcoes = {}
-    if not vazia:
-        print("  [1] Continuar a campanha atual")
-        opcoes["1"] = "continuar"
-    print("  [2] Começar uma campanha nova, do zero" + ("" if vazia else " (a atual fica guardada)"))
-    opcoes["2"] = "nova"
-    if outras:
-        print("  [3] Carregar uma campanha guardada")
-        opcoes["3"] = "carregar"
-    print("  [0] Sair")
-    opcoes["0"] = "sair"
-    escolha = opcoes[perguntar("\n  Escolha: ", opcoes)]
-
-    if escolha == "sair":
-        sys.exit(0)
-    if escolha == "continuar":
-        return PEDIDO_CONTINUAR
-    if escolha == "nova":
-        if not vazia:
-            if perguntar("  Guardar a campanha atual e começar outra do zero? (s/n) ", {"s", "n"}) == "n":
-                return menu()
-            destino = guardar_atual()
-            print(f"  Campanha atual guardada em {destino.relative_to(RAIZ)}")
-        zerar()
-        return PEDIDO_NOVA
-    # carregar
-    print()
-    for i, p in enumerate(outras, 1):
-        print(f"  [{i}] {resumo(p / 'campanha')}")
-    print("  [0] Voltar")
-    n = perguntar("\n  Qual? ", {str(i) for i in range(len(outras) + 1)})
-    if n == "0":
-        return menu()
-    if not vazia:
-        guardar_atual()
-    carregar(outras[int(n) - 1])
-    return PEDIDO_CONTINUAR
-
-
-# ---------- abrir tudo ----------
-def abrir_em_segundo_plano(script, *args):
-    exe = pathlib.Path(sys.executable)
-    pyw = exe.with_name("pythonw.exe")
-    kwargs = {"cwd": str(RAIZ), "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
-    if os.name == "nt":
-        kwargs["creationflags"] = 0x00000008 | 0x00000200  # DETACHED_PROCESS | NEW_PROCESS_GROUP
-    subprocess.Popen([str(pyw if pyw.exists() else exe), str(RAIZ / "ferramentas" / script), *args], **kwargs)
-
-
-def tem_whisper():
-    """O microfone só abre se o Whisper estiver instalado (configurações > Modelos de IA local)."""
-    import importlib.util
-    return all(importlib.util.find_spec(m) for m in ("faster_whisper", "keyboard", "sounddevice"))
-
-
-def microfone_aberto():
-    if os.name != "nt":
-        return False
-    r = subprocess.run(["tasklist", "/v", "/fo", "csv", "/fi", "IMAGENAME eq pythonw.exe"],
-                       capture_output=True, text=True, errors="ignore")
-    return "Microfone da mesa" in r.stdout
-
-
-def main():
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")
-    os.chdir(RAIZ)
-    pedido = menu()
-
-    # voz do Narrador e microfone só abrem se estiverem ligados nas configurações (⚙); começam desligados
-    sys.path.insert(0, str(RAIZ / "ferramentas"))
-    import preferencias
-    preferencias.abrir_ao_iniciar()
-    print()
-
-    if perguntar("  Jogar na interface gráfica (chat + ficha ao vivo)? (s/n) ", {"s", "n"}) == "s":
-        print("  Abrindo a interface… (feche esta janela para encerrar a mesa)\n")
-        subprocess.call([sys.executable, str(RAIZ / "ferramentas" / "interface.py"), "--nova", pedido], cwd=str(RAIZ))
-        return
-
-    claude = shutil.which("claude")
-    if not claude and (pathlib.Path.home() / ".local/bin/claude.exe").exists():
-        claude = str(pathlib.Path.home() / ".local/bin/claude.exe")
-    if not claude:
-        print("\n  Não achei o Claude Code (comando 'claude'). Instale pelo LEIA-ME e tente de novo.")
-        input("  Enter para sair.")
-        sys.exit(1)
-    print("  Chamando o Narrador…\n")
-    time.sleep(1)
-    subprocess.call([claude, "--permission-mode", "acceptEdits", pedido], cwd=str(RAIZ))
-
-
-if __name__ == "__main__":
-    main()

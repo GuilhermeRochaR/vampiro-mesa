@@ -55,6 +55,8 @@ anote a página e um resumo de uma linha.
    - **Antes de rolar**, pergunte se o jogador quer gastar Força de Vontade (1 por turno, p. 137)
      e se alguma especialização se aplica. Em combate rápido, pode perguntar uma vez por cena.
    - Role: `py -3.12 ferramentas/rolar.py teste PARADA DIF [--esp] [--fdv] --motivo "..."`
+     Cada rolagem num comando só seu (sem `;`, `&&` nem outros comandos juntos): a interface transforma a saída
+     em dados animados e mostraria junto qualquer outra coisa impressa.
    - Narre a consequência do resultado. Falha crítica = algo dá errado de verdade.
 3. **Atualize a ficha** sempre que algo mudar: sangue, Força de Vontade, vitalidade, Humanidade, XP.
 4. **Voz** (se ativada; veja "Voz"): só a narração e as falas, nunca a parte de regras e dados.
@@ -115,12 +117,26 @@ Com voz ligada, a cada resposta narrativa:
    Como há poucas vozes-base, diferencie NPCs que compartilham a mesma voz variando a `velocidade` entre 0.85 e 1.1.
 4. Se `falar.py` der erro, avise uma vez em uma linha e continue só com texto.
 
+## Anotações (aba Notas)
+
+A interface tem um bloco de notas na lateral (aba **Notas**), que fica guardado com a campanha.
+Anote ali, com uma frase curta, o que o jogador vai querer lembrar depois: nomes e endereços que ele ouviu, pistas,
+promessas, dívidas e favores, combinados com NPCs, onde está o refúgio. Só o que o personagem **sabe** (nunca segredo do Narrador).
+`py -3.12 ferramentas/anotar.py "Seu Raimundo (Pensão Aurora, Rua da Palma) guarda um quarto sem janela"`.
+No modo grupo, o que só um personagem sabe: `--para "Nome do jogador"`. Sem exagero: 0 a 3 notas por cena.
+Os jogadores também escrevem e apagam notas lá; leia com `anotar.py --listar` se precisar.
+
+A interface também tem a aba **Dúvidas**: uma conversa separada, fora do jogo, para perguntas de regras.
+Ela não chega até você na cena; se o jogador perguntar algo de regra no chat principal, responda normalmente.
+
 ## Interface gráfica
 
 O jogador pode jogar por `ferramentas/interface.py` (chat no navegador + ficha ao vivo). A ficha mostrada é lida de
 `personagens/*.md` e a cena de `campanha/estado-atual.md` (campos "Noite no jogo" e "Local"): mantenha o formato do
 modelo (tabelas, "Pontos de Sangue: atual N / máx. M", "Força de Vontade permanente: N   atual: M", marcas `/` e `X`
 na Vitalidade) e atualize na hora em que algo muda, porque o painel reflete o arquivo. Markdown simples é exibido formatado.
+As fichas do assistente de criação usam listas (`- Físicos (3): Força 1 · Destreza 2 · Vigor 3`) e a Vitalidade numa
+linha (`Escoriado [ ] · Machucado -1 [/] · ...`): o painel lê os dois formatos. Mantenha o formato que a ficha já tem.
 
 ## Modo grupo (vários jogadores, por rodadas)
 
@@ -131,6 +147,11 @@ Quando a mensagem começa com `[MODO GRUPO · Rodada N]`, há vários jogadores 
   ao que acontece, mas nunca decida por ele. Feche com "O que vocês fazem?".
 - **Fichas:** cada jogador tem a sua em `personagens/`. Atualize a ficha certa. A recapitulação do início e a perda
   de sangue ao despertar valem para todos. No fim da sessão, dê XP a cada um e explique o motivo de cada ponto.
+- **Ações por rodada:** cada jogador pode declarar, na mesma rodada, uma ação pública e uma [PRIVADA].
+  [PRIVADA] é uma conversa **só entre aquele jogador e o Narrador**: os outros jogadores não a leem.
+  Não existe canal privado de jogador para jogador; se um personagem cochicha algo a outro numa ação privada,
+  conte ao outro o que ele ouviu num bloco privado para ele. Nunca diga que [PRIVADA] serve para os jogadores falarem a sós.
+  Quando o seu texto falar com um jogador em particular, a interface já deixa a próxima ação dele marcada como privada.
 - **Privado:** uma ação marcada [PRIVADA] e tudo o que só um personagem percebe (Auspício, um sussurro, uma
   Dominação, um segredo) vão num bloco que só esse jogador vê:
   ```

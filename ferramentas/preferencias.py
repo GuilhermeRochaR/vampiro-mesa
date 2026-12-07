@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Preferências da mesa que valem em todo lugar (interface solo, grupo, Jogar.bat e terminal):
+Preferências da mesa que valem em todo lugar (interface solo, grupo e terminal):
 voz do Narrador e microfone. Ficam em ferramentas/config-interface.json e começam DESLIGADAS.
 
 Uso pelo terminal (o Narrador usa quando o jogador diz "com voz"/"sem voz"):
