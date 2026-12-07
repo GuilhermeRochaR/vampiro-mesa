@@ -385,7 +385,7 @@ function tela(){
  if(i===11){
   const p=STEPS.map((_,j)=>pend(j)).filter(Boolean);
   h+=p.length?`<p class="warn">Ainda falta: ${p.map(esc).join(' ')}</p>`:`<p class="lead">Pronto. Copie a ficha e salve em <b>personagens/${esc(arquivo())}</b> na pasta da campanha, ou cole no Claude Code e peça: “salva essa ficha”.</p>`;
-  h+=`<div class="nav" style="margin-top:12px"><button class="btn p" data-copiar="1">Copiar ficha</button><button class="btn" data-baixar="1">Baixar .md</button><button class="btn" data-pdf="1">Baixar PDF para imprimir</button></div><pre id="md">${esc(markdown())}</pre>`;
+  h+=`<div class="nav" style="margin-top:12px">${NA_MESA?'<button class="btn p" data-enviarmesa="1">Enviar para a mesa</button>':''}<button class="btn ${NA_MESA?'':'p'}" data-copiar="1">Copiar ficha</button><button class="btn" data-baixar="1">Baixar .md</button><button class="btn" data-pdf="1">Baixar PDF para imprimir</button></div><pre id="md">${esc(markdown())}</pre>`;
  }
  h+=`<div class="msg" id="msg">${esc(flash)}</div><div class="nav">${i>0?'<button class="btn" data-ir="-1">Voltar</button>':'<span></span>'}${i<STEPS.length-1?'<button class="btn p" data-ir="1">Próximo</button>':'<button class="btn" data-reset="1">Começar outro personagem</button>'}</div>`;
  return h;
@@ -437,6 +437,26 @@ function markdown(){
  return L.join('\n');
 }
 
+// ---------- aberto pela mesa (interface.py): envia a ficha direto, sem copiar e colar ----------
+let NA_MESA=false;
+if(/^https?:$/.test(location.protocol)){
+ fetch('/api/modo').then(r=>r.ok?r.json():null).then(j=>{if(j&&'grupo' in j){NA_MESA=true;if(typeof render==='function')render()}}).catch(()=>{});
+}
+async function enviarParaMesa(){
+ const h={'Content-Type':'application/json','X-Mesa':'1'};
+ const tok=localStorage.getItem('grupoToken');if(tok)h['X-Token']=tok;
+ try{
+  const r=await fetch('/api/enviar-ficha',{method:'POST',headers:h,body:JSON.stringify({markdown:markdown()})});
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401){aviso('Entre na mesa primeiro (na outra janela) e tente de novo.');return}
+  if(!r.ok||j.erro){aviso(j.erro||'A mesa recusou a ficha.');return}
+  if(window.opener&&!window.opener.closed){
+   window.opener.postMessage({tipo:'ficha-enviada',resposta:j},location.origin);
+   aviso('Ficha enviada! Ela já está na mesa. Esta janela vai fechar.');
+   setTimeout(()=>{window.close()},1800);
+  }else aviso('Ficha enviada! Volte para a mesa.');
+ }catch(e){aviso('Não consegui falar com a mesa: use Copiar ficha.')}
+}
 async function baixar(){
  const nome=arquivo(),txt=markdown();
  if(window.claude?.use){
@@ -613,6 +633,7 @@ document.addEventListener('click',e=>{
  else if(d.ph){const [g,n]=d.ph.split('|');const o=Object.keys(S.ph).find(x=>S.ph[x]===+n);S.ph[o]=S.ph[g];S.ph[g]=+n;render()}
  else if(d.pm){const [t,k,dl]=d.pm.split('|');bonus(t,k,+dl)}
  else if(d.rolar){const a=new Uint32Array(1);crypto.getRandomValues(a);S.sangue=a[0]%10+1;render()}
+ else if(d.enviarmesa){enviarParaMesa()}
  else if(d.copiar){navigator.clipboard.writeText(markdown()).then(()=>aviso('Ficha copiada.'),()=>aviso('Não deu para copiar: selecione o texto abaixo e copie.'))}
  else if(d.baixar){baixar()}
  else if(d.reset){S=novo();render()}

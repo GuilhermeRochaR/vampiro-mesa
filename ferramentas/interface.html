@@ -229,6 +229,20 @@ body.grupo:not(.anfitriao) .so-anfitriao { display: none !important; }
 .ficha-op button { height: 34px; font-size: 13px; padding: 0 12px; }
 .convite-link { font-family: var(--mono); font-size: 14px; background: var(--fundo); border: 1px solid var(--linha); border-radius: 8px; padding: 8px 10px; margin-top: 6px; word-break: break-all; }
 #fichaSel { margin: -4px 0 14px; }
+.grande { width: 100%; height: 50px !important; font-size: 15px; margin: 4px 0 8px; }
+.janela details { margin-top: 14px; } .janela details summary { color: var(--suave); }
+.camp-atual { background: var(--painel2); border: 1px solid var(--linha); border-radius: 8px; padding: 10px 12px; font-size: 15.5px; }
+.guia { background: var(--painel2); border: 1px solid var(--linha); border-radius: 12px; padding: 18px 20px; font-style: normal; color: var(--texto); }
+.guia h3 { font-family: var(--titulo); color: var(--ouro); font-weight: 500; letter-spacing: .1em; font-size: 15px; margin: 0 0 10px; }
+.guia ol { margin: 0 0 12px; padding-left: 1.3em; } .guia li { margin: 5px 0; }
+.guia button { height: 44px; margin: 4px 8px 0 0; }
+.chave { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--linha); cursor: pointer; }
+.chave input { display: none; }
+.chave .trilho { flex: none; width: 42px; height: 24px; border-radius: 12px; background: var(--linha); position: relative; transition: background .15s; margin-top: 2px; }
+.chave .trilho::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--suave); transition: left .15s, background .15s; }
+.chave input:checked + .trilho { background: var(--sangue); }
+.chave input:checked + .trilho::after { left: 21px; background: #fff; }
+.chave .txt { font-size: 16px; } .chave .txt small { display: block; color: var(--fraco); font-size: 13.5px; line-height: 1.35; }
 #fichaSel select { width: 100%; background: var(--fundo); color: var(--texto); border: 1px solid var(--linha); border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 15px; }
 
 @media (max-width: 980px) {
@@ -247,8 +261,10 @@ body.grupo:not(.anfitriao) .so-anfitriao { display: none !important; }
     <div class="cena" id="cenaTopo"></div>
     <span id="euTopo" class="so-grupo"></span>
     <span id="narradorTopo"></span>
+    <button class="sec mini so-solo" id="botaoGrupo" type="button" title="Abre a mesa para os amigos entrarem pelo navegador">Jogar em grupo</button>
     <button class="sec mini so-grupo so-anfitriao" id="botaoConvite" type="button">Convidar</button>
-    <button class="sec mini so-grupo" id="botaoPersonagem" type="button">Personagem</button>
+    <button class="sec mini so-anfitriao" id="botaoCampanha" type="button">Campanha</button>
+    <button class="sec mini" id="botaoPersonagem" type="button">Personagem</button>
     <button class="sec so-anfitriao" id="botaoConfig" type="button" title="Configurações">⚙</button>
     <button class="sec" id="botaoFicha" type="button">Ficha</button>
   </div>
@@ -266,7 +282,7 @@ body.grupo:not(.anfitriao) .so-anfitriao { display: none !important; }
         <label><input type="radio" name="tipoEnvio" value="mesa"> Conversa da mesa (o Narrador não lê)</label>
         <label id="rotPrivada"><input type="checkbox" id="privada"> 🔒 Ação privada (só você e o Narrador)</label>
       </div>
-      <div class="dica so-solo">Enter envia · Shift+Enter quebra a linha · (texto entre parênteses) é fora do jogo · F9 = microfone</div>
+      <div class="dica so-solo">Enter envia · Shift+Enter quebra a linha · (texto entre parênteses) é fora do jogo</div>
       <div class="dica so-grupo">Enter envia · cada rodada vale a última ação que você declarou · (parênteses) = pergunta fora do jogo ao Narrador</div>
     </div>
   </div>
@@ -289,13 +305,26 @@ body.grupo:not(.anfitriao) .so-anfitriao { display: none !important; }
 <div class="janela" id="janelaFichas" hidden>
   <div class="caixa">
     <h2>SEU PERSONAGEM</h2>
-    <div id="listaFichas"><div class="nota">Carregando…</div></div>
-    <label class="campo">Ou cole aqui a ficha nova (botão "Copiar ficha" do
-      <a href="/criar-ficha.html" target="_blank">assistente de criação</a>):
-      <textarea id="fichaColada" placeholder="# Ficha — Nome do personagem"></textarea></label>
+    <button type="button" class="grande" id="fichaCriar">✦ Criar um personagem novo</button>
+    <div class="nota" style="margin-top:0">Abre o assistente passo a passo (com botões de sortear). No fim, clique em
+      <b>Enviar para a mesa</b> e a ficha aparece aqui sozinha.</div>
+    <div id="listaFichas" style="margin-top:12px"><div class="nota">Carregando…</div></div>
+    <details><summary>Já tenho a ficha em texto (colar)</summary>
+      <textarea id="fichaColada" placeholder="# Ficha — Nome do personagem"></textarea>
+      <div class="acoes" style="margin-top:8px"><button type="button" id="fichaEnviar">Enviar ficha colada</button></div>
+    </details>
     <div class="acoes"><span class="erro-msg" id="fichaErro"></span>
-      <button class="sec" type="button" id="fichaSem">Ficar sem ficha por enquanto</button>
-      <button type="button" id="fichaEnviar">Enviar ficha</button></div>
+      <button class="sec so-grupo" type="button" id="fichaSem">Ficar sem ficha por enquanto</button>
+      <button class="sec" type="button" id="fichaFechar">Fechar</button></div>
+  </div>
+</div>
+
+<div class="janela" id="janelaCampanha" hidden>
+  <div class="caixa">
+    <h2>CAMPANHA</h2>
+    <div id="campanhaCorpo"><div class="nota">Carregando…</div></div>
+    <div class="acoes"><span class="erro-msg" id="campanhaErro"></span>
+      <button class="sec" type="button" id="campanhaFechar">Fechar</button></div>
   </div>
 </div>
 
@@ -304,6 +333,7 @@ body.grupo:not(.anfitriao) .so-anfitriao { display: none !important; }
     <h2>CONVIDAR AMIGOS</h2>
     <div id="conviteCorpo"><div class="nota">Carregando…</div></div>
     <div class="acoes"><span class="erro-msg" id="conviteStatus" style="color:var(--ok)"></span>
+      <button class="sec" type="button" id="encerrarGrupo" title="Fecha o link e volta a jogar sozinho">Encerrar o grupo</button>
       <button class="sec" type="button" id="conviteFechar">Fechar</button>
       <button type="button" id="conviteCopiar">Copiar convite</button></div>
   </div>
@@ -312,6 +342,13 @@ body.grupo:not(.anfitriao) .so-anfitriao { display: none !important; }
 <div id="config" hidden>
   <form class="caixa" id="formConfig">
     <h2>CONFIGURAÇÕES</h2>
+    <label class="chave"><input type="checkbox" id="cfgVoz"><span class="trilho"></span>
+      <span class="txt">Voz do Narrador
+        <small>O Narrador lê a narração em voz alta, no seu PC. Precisa do modelo de voz (abaixo, em Modelos de IA local). No grupo, compartilhe o áudio numa chamada.</small></span></label>
+    <label class="chave"><input type="checkbox" id="cfgMic"><span class="trilho"></span>
+      <span class="txt">Microfone (falar em vez de digitar)
+        <small>Abre uma janelinha: aperte F9 para falar e F9 de novo para enviar. Precisa do Whisper (abaixo).</small></span></label>
+    <div style="height:14px"></div>
     <label class="marcar"><input type="checkbox" id="cfgNova">
       <span>Iniciar nova conversa a cada inicialização
         <div class="nota">Economiza limite: o Narrador recomeça lendo os arquivos da campanha, sem arrastar o histórico inteiro. O chat antigo fica arquivado em campanha/.</div>
@@ -381,7 +418,7 @@ body.grupo:not(.anfitriao) .so-anfitriao { display: none !important; }
 const $ = s => document.querySelector(s);
 let GRUPO = false, TOKEN = "", EU = null;
 async function api(url, opts = {}) {
-  opts.headers = Object.assign({}, opts.headers || {}, TOKEN ? { "X-Token": TOKEN } : {});
+  opts.headers = Object.assign({ "X-Mesa": "1" }, opts.headers || {}, TOKEN ? { "X-Token": TOKEN } : {});
   const r = await fetch(url, opts);
   if (r.status === 401 && GRUPO) { TOKEN = ""; localStorage.removeItem("grupoToken"); reentrar(); throw new Error("Entre na mesa de novo."); }
   return r;
@@ -471,7 +508,7 @@ async function carregarHistorico() {
     }
   }
   if (!j.mensagens.length) {
-    lista.innerHTML = '<div class="msg narrador vazio">A conversa com o Narrador continua daqui. Escreva o que o seu personagem faz.</div>';
+    lista.innerHTML = '<div class="msg narrador vazio">A conversa com o Narrador continua daqui. Escreva o que o seu personagem faz.<br><br>Quer outra história? Botão <b>Campanha</b> lá em cima. Jogar com amigos? <b>Jogar em grupo</b>.</div>';
   }
   rolar(true);
   if (j.ocupado) esperarLivre();
@@ -548,6 +585,8 @@ function trocarBlocos() {
 async function abrirConfig() {
   const c = await (await api("/api/config")).json();
   $("#cfgNova").checked = !!c.nova_conversa_ao_iniciar;
+  $("#cfgVoz").checked = !!c.voz_narrador;
+  $("#cfgMic").checked = !!c.microfone;
   $("#cfgProvedor").value = c.provedor;
   $("#cfgModeloClaude").value = c.modelo_claude;
   $("#cfgEsforco").value = c.esforco;
@@ -622,6 +661,8 @@ $("#formConfig").addEventListener("submit", async e => {
   e.preventDefault();
   const dados = {
     nova_conversa_ao_iniciar: $("#cfgNova").checked,
+    voz_narrador: $("#cfgVoz").checked,
+    microfone: $("#cfgMic").checked,
     provedor: $("#cfgProvedor").value,
     modelo_claude: $("#cfgModeloClaude").value,
     esforco: $("#cfgEsforco").value,
@@ -636,6 +677,7 @@ $("#formConfig").addEventListener("submit", async e => {
   try {
     const j = await (await api("/api/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dados) })).json();
     mostrarNarrador(j.config);
+    if (j.aviso) { st.style.color = "var(--sangue-vivo)"; st.textContent = j.aviso; return; }
     st.style.color = "var(--ok)";
     st.textContent = j.trocou_provedor ? "Salvo. A próxima mensagem começa uma conversa nova." : "Salvo.";
     setTimeout(() => { $("#config").hidden = true; }, j.trocou_provedor ? 1800 : 700);
@@ -878,7 +920,7 @@ document.addEventListener("mousemove", e => {
 });
 
 /* ---------------- modo grupo ---------------- */
-let ultimoEv = 0, loopAtivo = false, narrAtual = null, fichaVista = "", minhaAcao = null, entrando = false;
+let ultimoEv = 0, loopAtivo = false, narrAtual = null, fichaVista = "", minhaAcao = null, entrando = false, aposEntrar = null;
 
 function addMsgGrupo(m) {
   if (m.quem === "rodada") {
@@ -914,6 +956,8 @@ function aplicarEvento(ev) {
   if (ev.tipo === "chat") { if (lista.querySelector(".vazio")) lista.innerHTML = ""; addMsgGrupo(ev.msg); }
   else if (ev.tipo === "narr_inicio") iniciarNarracao();
   else if (ev.tipo === "convite") { if (!$("#janelaConvite").hidden) abrirConvite(); }
+  else if (ev.tipo === "recarregar") { recarregarMesa(); return; }
+  else if (ev.tipo === "encerrado") { mesaEncerrada(); return; }
   else if (["texto", "ferramenta", "dados", "erro"].includes(ev.tipo)) {
     if (!narrAtual) iniciarNarracao();
     if (ev.tipo === "texto") {
@@ -983,7 +1027,7 @@ async function carregarGrupo() {
   mostrarEu();
   lista.innerHTML = "";
   j.mensagens.forEach(addMsgGrupo);
-  if (!j.mensagens.length) lista.innerHTML = '<div class="msg narrador vazio">A mesa está aberta. Cada um declara a ação do seu personagem; quando todos declararem (ou o anfitrião fechar a rodada), o Narrador responde a todos de uma vez.</div>';
+  if (!j.mensagens.length) mostrarGuiaGrupo(j.campanha_vazia);
   if (j.andamento) {
     iniciarNarracao(); j.andamento.ferramentas.forEach(f => addFerramenta(narrAtual, f));
     narrAtual.segs = j.andamento.segmentos; renderSegs(narrAtual);
@@ -1038,32 +1082,36 @@ async function entrar(nome, senha, silencioso) {
     if (senha) localStorage.setItem("grupoSenha", senha);
     $("#janelaEntrar").hidden = true;
     await carregarGrupo();
-    if (!EU.ficha && !silencioso) abrirFichas();
+    if (aposEntrar && EU.anfitriao) { const f = aposEntrar; aposEntrar = null; f(); }
+    else if (!EU.ficha && !silencioso) abrirFichas();
   } catch (e) { mostrarEntrada("Não consegui falar com a mesa: " + e.message); }
   finally { entrando = false; }
 }
 $("#formEntrar").addEventListener("submit", e => { e.preventDefault(); entrar($("#entNome").value.trim(), $("#entSenha").value); });
 
-/* personagem */
+/* personagem (solo e grupo) */
 async function abrirFichas() {
   $("#janelaFichas").hidden = false; $("#fichaErro").textContent = "";
   const j = await (await api("/api/fichas")).json();
   const caixa = $("#listaFichas"); caixa.innerHTML = "";
-  if (!j.fichas.length) caixa.innerHTML = '<div class="nota">Ainda não há fichas na mesa. Cole a sua abaixo.</div>';
+  if (!j.fichas.length) caixa.innerHTML = '<div class="nota">Ainda não há fichas nesta campanha. Crie a sua no botão acima.</div>';
+  else caixa.insertAdjacentHTML("beforeend", '<div class="nota" style="margin:0 0 4px">Fichas desta campanha:</div>');
   for (const f of j.fichas) {
     const linha = document.createElement("div"); linha.className = "ficha-op";
-    const minha = EU && f.arquivo === EU.ficha;
+    const minha = GRUPO ? (EU && f.arquivo === EU.ficha) : f.arquivo === j.atual;
     linha.innerHTML = `<div class="info">${esc(f.nome)}<small>${esc([f.cla, f.jogador && "jogador: " + f.jogador].filter(Boolean).join(" · "))}${f.dono && !minha ? " · com " + esc(f.dono) : ""}</small></div>`;
     const b = document.createElement("button"); b.type = "button"; b.className = minha ? "sec" : "";
-    b.textContent = minha ? "Sua ficha" : "Jogar com esta"; b.disabled = minha || (f.dono && f.dono !== EU.nome);
-    b.onclick = async () => { const r = await postar("/api/escolher-ficha", { arquivo: f.arquivo }); fichaEscolhida(r); };
+    b.textContent = minha ? (GRUPO ? "Sua ficha" : "Em jogo") : "Jogar com esta";
+    b.disabled = minha || !!(GRUPO && f.dono && f.dono !== EU.nome);
+    b.onclick = async () => fichaEscolhida(await postar("/api/escolher-ficha", { arquivo: f.arquivo }));
     linha.appendChild(b); caixa.appendChild(linha);
   }
 }
 function fichaEscolhida(r) {
   if (r.erro) { $("#fichaErro").textContent = r.erro; return; }
-  EU = r.eu; mostrarEu(); $("#janelaFichas").hidden = true; fichaVista = ""; versao = 0; ultimoConteudo = "";
-  atualizarFicha(); montarSeletorFicha();
+  if (r.eu) { EU = r.eu; mostrarEu(); }
+  $("#janelaFichas").hidden = true; fichaVista = ""; versao = 0; ultimoConteudo = "";
+  atualizarFicha(); if (GRUPO) montarSeletorFicha();
 }
 $("#fichaEnviar").addEventListener("click", async () => {
   const md = $("#fichaColada").value.trim();
@@ -1072,7 +1120,18 @@ $("#fichaEnviar").addEventListener("click", async () => {
   if (!r.erro) $("#fichaColada").value = "";
   fichaEscolhida(r);
 });
+$("#fichaCriar").addEventListener("click", () => {
+  const w = window.open("/criar-ficha.html", "_blank");
+  if (!w) location.href = "/criar-ficha.html";
+  $("#fichaErro").textContent = "";
+});
+/* o assistente de criação avisa quando enviou a ficha para a mesa */
+window.addEventListener("message", e => {
+  if (e.origin !== location.origin || !e.data || e.data.tipo !== "ficha-enviada") return;
+  fichaEscolhida(e.data.resposta || {});
+});
 $("#fichaSem").addEventListener("click", async () => { fichaEscolhida(await postar("/api/escolher-ficha", { arquivo: "" })); });
+$("#fichaFechar").addEventListener("click", () => { $("#janelaFichas").hidden = true; });
 $("#botaoPersonagem").addEventListener("click", abrirFichas);
 $("#janelaFichas").addEventListener("click", e => { if (e.target.id === "janelaFichas") $("#janelaFichas").hidden = true; });
 
@@ -1089,6 +1148,84 @@ async function montarSeletorFicha() {
   $("#verFicha").onfocus = () => montarSeletorFicha();
 }
 
+/* campanha: nova, carregar (solo e anfitrião) */
+let confirmarNova = false;
+async function abrirCampanha() {
+  $("#janelaCampanha").hidden = false; $("#campanhaErro").textContent = ""; confirmarNova = false;
+  const c = await (await api("/api/campanhas")).json();
+  const corpo = $("#campanhaCorpo");
+  corpo.innerHTML = `
+    <div class="camp-atual">${c.vazia ? "<i>Nenhuma campanha em andamento: a próxima mensagem começa a Sessão Zero.</i>"
+                                       : "<b>Em jogo:</b> " + esc(c.atual)}</div>
+    <button type="button" class="grande" id="campNova" style="margin-top:14px">✦ Começar uma campanha nova</button>
+    <div class="nota" style="margin-top:0">${c.vazia ? "" : "A campanha atual fica guardada, com as fichas, e pode ser carregada depois. "}
+      ${GRUPO ? "Depois, cada um cria o personagem e você clica em <b>Começar a Sessão Zero</b>." : "O Narrador já começa a Sessão Zero com você."}</div>
+    ${c.salvas.length ? `<h3 style="font-family:var(--titulo);color:var(--ouro);font-weight:500;font-size:14px;letter-spacing:.1em;margin:20px 0 4px">CAMPANHAS GUARDADAS</h3>
+      ${c.salvas.map(s => `<div class="ficha-op"><div class="info">${esc(s.resumo)}</div>
+        <button type="button" data-carregar="${attr(s.id)}">Carregar</button></div>`).join("")}` : ""}`;
+  $("#campNova").onclick = () => {
+    if (!c.vazia && !confirmarNova) {
+      confirmarNova = true; $("#campNova").textContent = "Tem certeza? Clique de novo para guardar a atual e começar outra";
+      return;
+    }
+    trocarCampanha({ acao: "nova" });
+  };
+  corpo.querySelectorAll("[data-carregar]").forEach(b => b.onclick = () => trocarCampanha({ acao: "carregar", id: b.dataset.carregar }));
+}
+async function trocarCampanha(dados) {
+  $("#campanhaCorpo").querySelectorAll("button").forEach(b => b.disabled = true);
+  $("#campanhaErro").style.color = "var(--suave)"; $("#campanhaErro").textContent = "Guardando e trocando…";
+  const r = await postar("/api/campanha", dados);
+  if (r.erro) { $("#campanhaErro").style.color = ""; $("#campanhaErro").textContent = r.erro; abrirCampanha(); return; }
+  $("#janelaCampanha").hidden = true;
+  versao = 0; ultimoConteudo = ""; anterior = {};
+  if (GRUPO) return;                       // o grupo inteiro recarrega pelo evento "recarregar"
+  await carregarHistorico(); atualizarFicha();
+  enviar(r.pedido, true);
+}
+$("#botaoCampanha").addEventListener("click", abrirCampanha);
+$("#campanhaFechar").addEventListener("click", () => { $("#janelaCampanha").hidden = true; });
+$("#janelaCampanha").addEventListener("click", e => { if (e.target.id === "janelaCampanha") $("#janelaCampanha").hidden = true; });
+
+/* grupo: guia da mesa vazia, campanha trocada, grupo encerrado */
+function mostrarGuiaGrupo(vazia) {
+  const anf = EU && EU.anfitriao;
+  lista.innerHTML = `<div class="msg vazio guia"><h3>${vazia ? "CAMPANHA NOVA" : "A MESA ESTÁ ABERTA"}</h3><ol>
+    ${anf ? "<li>Clique em <b>Convidar</b> e mande o link e a senha para os amigos.</li>" : ""}
+    <li>Cada um escolhe ou cria o seu personagem no botão <b>Personagem</b>.</li>
+    <li>${anf ? `Quando todos estiverem prontos, clique em <b>${vazia ? "Começar a Sessão Zero" : "Continuar a crônica"}</b>.`
+              : `Espere o anfitrião ${vazia ? "começar a Sessão Zero" : "retomar a crônica"}.`}</li>
+    <li>Depois, a cada rodada, cada um declara a ação do personagem; quando todos declararem, o Narrador responde a todos.</li></ol>
+    ${vazia ? '<div class="nota">Na Sessão Zero o Narrador combina com o grupo a cidade, a época, o tom e os limites da história.</div>' : ""}
+    <div>${anf ? `<button type="button" id="btAbrirSessao">${vazia ? "Começar a Sessão Zero" : "Continuar a crônica"}</button>` : ""}
+      <button type="button" class="sec" id="btGuiaPersonagem">${EU && EU.ficha ? "Trocar de personagem" : "Escolher ou criar personagem"}</button></div></div>`;
+  const b = $("#btAbrirSessao");
+  if (b) b.onclick = async () => { b.disabled = true; const r = await postar("/api/abrir-sessao", {}); if (r.erro) { alertaRodada(r.erro); b.disabled = false; } };
+  $("#btGuiaPersonagem").onclick = abrirFichas;
+}
+async function recarregarMesa() {
+  versao = 0; ultimoConteudo = ""; anterior = {}; fichaVista = "";
+  ["#janelaCampanha", "#janelaFichas"].forEach(s => $(s).hidden = true);
+  await carregarGrupo();
+  if (EU && !EU.ficha) abrirFichas();
+}
+function mesaEncerrada() {
+  if (EU && EU.anfitriao) { location.href = "/"; return; }
+  TOKEN = ""; localStorage.removeItem("grupoToken");
+  lista.innerHTML = '<div class="msg narrador vazio">O anfitrião encerrou a mesa em grupo. Até a próxima!</div>';
+  $("#entrada").hidden = true;
+}
+
+/* passar a mesa solo para o grupo */
+$("#botaoGrupo").addEventListener("click", async () => {
+  const b = $("#botaoGrupo"); b.disabled = true; b.textContent = "Abrindo…";
+  const r = await postar("/api/ativar-grupo", {});
+  if (r.erro) { b.textContent = r.erro; setTimeout(() => { b.disabled = false; b.textContent = "Jogar em grupo"; }, 3000); return; }
+  localStorage.setItem("grupoChave", r.chave);
+  localStorage.removeItem("grupoToken");
+  location.href = "/?convidar=1";
+});
+
 /* convite (anfitrião) */
 let textoConvite = "";
 async function abrirConvite() {
@@ -1096,36 +1233,54 @@ async function abrirConvite() {
   const c = await (await api("/api/convite")).json();
   const corpo = $("#conviteCorpo");
   const links = c.links.map(l => `<div class="convite-link">${esc(l)}</div>`).join("");
-  corpo.innerHTML = (links
-      ? `<div class="nota">Mande o link e a senha para os amigos. Eles abrem no navegador, sem instalar nada.</div>${links}`
-      : (c.tunel ? '<div class="nota">Abrindo o túnel do Cloudflare… o link aparece aqui em alguns segundos.</div>'
-                 : `<div class="nota">Sem link público: ${esc(c.tunel_erro || "o túnel está desligado")}.<br>
-                    Instale o cloudflared (PowerShell: <code>winget install Cloudflare.cloudflared</code>) e abra a mesa em grupo de novo.</div>`))
+  let semLink;
+  if (c.instalando) semLink = `<div class="nota">${esc(c.tunel_erro)}</div>`;
+  else if (c.tunel) semLink = '<div class="nota">Criando o link público… ele aparece aqui em alguns segundos.</div>';
+  else if (!c.tem_cloudflared) semLink = `<div class="nota">Para os amigos entrarem pela internet, a mesa usa um programinha gratuito
+      do Cloudflare (cloudflared), que cria o link sem mexer no roteador. Instala uma vez só.</div>
+      <button type="button" class="grande" id="instalarTunel" style="margin-top:10px">Instalar e criar o link</button>`;
+  else semLink = `<div class="nota">Sem link público: ${esc(c.tunel_erro || "o túnel está desligado")}.</div>
+      <button type="button" class="grande" id="instalarTunel" style="margin-top:10px">Tentar de novo</button>`;
+  corpo.innerHTML = (links ? `<div class="nota">Mande o link e a senha para os amigos. Eles abrem no navegador (celular também), sem instalar nada.</div>${links}` : semLink)
     + `<label class="campo">Senha da mesa<div class="convite-link">${esc(c.senha)}</div></label>
        <div class="nota">O link muda cada vez que você abre a mesa. A senha fica a mesma (mude na engrenagem ⚙).</div>`;
+  const it = $("#instalarTunel");
+  if (it) it.onclick = async () => { it.disabled = true; it.textContent = "Instalando…"; await postar("/api/instalar-tunel", {}); setTimeout(abrirConvite, 1500); };
   textoConvite = c.links.length ? `Mesa de Vampiro: ${c.links[0]}\nSenha: ${c.senha}` : "";
   $("#conviteCopiar").disabled = !textoConvite;
+  clearTimeout(abrirConvite.t);
+  if (!links && (c.tunel || c.instalando) && !$("#janelaConvite").hidden) abrirConvite.t = setTimeout(abrirConvite, 3000);
 }
 $("#botaoConvite").addEventListener("click", abrirConvite);
 $("#conviteFechar").addEventListener("click", () => { $("#janelaConvite").hidden = true; });
 $("#conviteCopiar").addEventListener("click", () => navigator.clipboard.writeText(textoConvite)
   .then(() => { $("#conviteStatus").textContent = "Copiado."; }, () => { $("#conviteStatus").textContent = "Selecione e copie à mão."; }));
+$("#encerrarGrupo").addEventListener("click", async () => {
+  const b = $("#encerrarGrupo");
+  if (b.dataset.conf !== "1") { b.dataset.conf = "1"; b.textContent = "Clique de novo para encerrar"; return; }
+  const r = await postar("/api/desativar-grupo", {});
+  if (r.erro) { $("#conviteStatus").textContent = r.erro; return; }
+  location.href = "/";
+});
 
 async function iniciar() {
   try { GRUPO = !!(await (await fetch("/api/modo")).json()).grupo; } catch (e) {}
   setInterval(atualizarFicha, 1500);
+  const q = new URLSearchParams(location.search);
   if (!GRUPO) {
+    history.replaceState(null, "", "/");
     api("/api/config").then(r => r.json()).then(mostrarNarrador).catch(() => {});
     atualizarFicha(); carregarHistorico(); return;
   }
   document.body.classList.add("grupo");
   $("#parar").remove();
   tipoEnvio();
-  const q = new URLSearchParams(location.search);
-  if (q.get("anfitriao")) { localStorage.setItem("grupoChave", q.get("anfitriao")); history.replaceState(null, "", "/"); }
+  if (q.get("anfitriao")) localStorage.setItem("grupoChave", q.get("anfitriao"));
+  const convidar = q.get("convidar");
+  history.replaceState(null, "", "/");
   TOKEN = localStorage.getItem("grupoToken") || "";
-  if (!TOKEN) { reentrar(); return; }
-  try { await carregarGrupo(); if (!EU.ficha) abrirFichas(); } catch (e) { /* 401: reentrar() já cuidou */ }
+  if (!TOKEN) { reentrar(); if (convidar && localStorage.getItem("grupoChave")) aposEntrar = abrirConvite; return; }
+  try { await carregarGrupo(); if (!EU.ficha) abrirFichas(); else if (convidar && EU.anfitriao) abrirConvite(); } catch (e) { /* 401: reentrar() já cuidou */ }
 }
 iniciar();
 </script>

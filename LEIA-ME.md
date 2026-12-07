@@ -53,36 +53,42 @@ Esta pasta é o repositório. A atualização automática **não roda aqui** (s�
    Se o comando `py -3.12` não funcionar no seu PC, troque por `python` no `CLAUDE.md`.
 4. **Claude Code** — instale seguindo docs.claude.com (Claude Code) e entre com a sua conta do Claude.
 
-## Jeito mais fácil: Jogar.bat
+## Jeito mais fácil: o atalho "Vampiro - A Máscara" (Iniciar.bat)
 
-Dê dois cliques em **`Jogar.bat`**. Abre um menu:
-- **[1] Continuar a campanha atual** — o Narrador retoma de onde parou.
-- **[2] Começar uma campanha nova, do zero** — a atual é guardada em `campanhas-salvas/` antes.
-- **[3] Carregar uma campanha guardada** — troca de campanha (a atual também é guardada).
+Tudo se faz pela janela da mesa, com botões no topo:
+- **Campanha**: começar uma campanha nova (a atual fica guardada em `campanhas-salvas/`, com as fichas) ou
+  carregar uma guardada. Numa campanha nova, o Narrador já começa a Sessão Zero.
+- **Personagem**: **Criar um personagem novo** abre o assistente passo a passo; no fim, **Enviar para a mesa** e
+  a ficha aparece sozinha. Também dá para escolher uma ficha que já existe.
+- **Jogar em grupo**: abre a mesa para os amigos na hora, sem fechar nada (veja abaixo).
+- **⚙ Configurações**: Narrador (Claude ou DeepSeek), **Voz do Narrador** e **Microfone**. Os dois começam
+  **desligados**; ligue ali quando quiser (precisam dos modelos de IA local, que se baixam na mesma janela).
 
-Depois ele abre sozinho a voz do Narrador, o microfone (F9 fala, F10 cancela) e o Claude Code,
-já aceitando as edições da ficha sem pedir confirmação.
+O `Jogar.bat` continua existindo (menu no terminal, com as mesmas opções de campanha).
 
-## Jogar em grupo pela internet (Grupo.bat)
+## Jogar em grupo pela internet
 
-Um de vocês é o **anfitrião**: o Claude roda no PC dele, e o uso sai da conta dele. Os amigos só precisam de um navegador.
+Um de vocês é o **anfitrião**: o Claude roda no PC dele, e o uso sai da conta dele. Os amigos só precisam de um navegador
+(celular também).
 
-1. Uma vez só, no PC do anfitrião, instale o túnel do Cloudflare (gera um link público sem abrir portas no roteador):
-   `winget install Cloudflare.cloudflared` (no PowerShell). Não precisa criar conta.
-2. Dê dois cliques em **`Grupo.bat`**. A sua janela abre já como anfitrião (★).
-3. Clique em **Convidar** e mande o link e a senha para os amigos. O link muda a cada abertura; a senha fica a mesma
-   (troque na engrenagem ⚙).
-4. Cada amigo entra com nome e senha e escolhe o personagem. Quem ainda não tem ficha monta no assistente
-   (link na própria tela), clica em **Copiar ficha** e cola na mesa.
-5. **Rodadas:** cada um declara a ação do personagem. Quando todos declararem, a rodada fecha sozinha em 3 segundos
+1. Abra a mesa e clique em **Jogar em grupo** (ou dê dois cliques em `Grupo.bat`). Você vira o anfitrião (★).
+2. Clique em **Convidar**. Na primeira vez, clique em **Instalar e criar o link**: a mesa instala sozinha o cloudflared
+   (programinha gratuito do Cloudflare que cria o link sem mexer no roteador; o Windows pode pedir permissão).
+3. **Copiar convite** e mande o link e a senha para os amigos. O link muda a cada abertura; a senha fica a mesma (⚙).
+4. Cada amigo entra com nome e senha e escolhe ou **cria o personagem** (botão Personagem → Criar um personagem novo
+   → Enviar para a mesa). Você também cria o seu.
+5. **Campanha nova juntos:** botão **Campanha → Começar uma campanha nova** (a atual fica guardada). A tela de todos
+   recarrega; cada um cria o personagem e você clica em **Começar a Sessão Zero**. O Narrador combina com o grupo
+   cidade, época, tom e limites.
+6. **Rodadas:** cada um declara a ação do personagem. Quando todos declararem, a rodada fecha sozinha em 3 segundos
    (o anfitrião também pode fechar antes). O Narrador responde a todos de uma vez. Dá para mudar ou retirar a ação até a rodada fechar.
    - **🔒 Ação privada:** só você e o Narrador veem. Ele responde em privado o que só o seu personagem percebe.
    - **Conversa da mesa:** papo entre os jogadores, fora do jogo. O Narrador não lê.
-6. Voz do Narrador e trilha tocam no PC do anfitrião. Para todos ouvirem, compartilhe o áudio numa chamada (Discord etc.).
+7. Voz do Narrador e trilha tocam no PC do anfitrião. Para todos ouvirem, compartilhe o áudio numa chamada (Discord etc.).
+8. Para voltar a jogar sozinho: **Convidar → Encerrar o grupo** (o link deixa de funcionar).
 
-A conversa do grupo fica em `campanha/chat-grupo.jsonl`, separada do modo solo. Para uma crônica nova do grupo,
-guarde a atual pelo `Jogar.bat` (opção 2) antes. Opções avançadas: `Grupo.bat --rede` também aceita conexões pela
-rede local ou Tailscale; `Grupo.bat --sem-tunel` não abre o túnel.
+A conversa do grupo fica em `campanha/chat-grupo.jsonl`, separada do modo solo. Opções avançadas: `Grupo.bat --rede`
+também aceita conexões pela rede local ou Tailscale; `Grupo.bat --sem-tunel` não abre o túnel.
 
 ## Como jogar
 
@@ -94,7 +100,7 @@ rede local ou Tailscale; `Grupo.bat --sem-tunel` não abre o túnel.
    (se a ficha já estiver em `personagens/`, ele só confere e segue para o Prelúdio).
 4. Nas próximas vezes: **"Vamos continuar a crônica."**
 5. Comandos úteis durante o jogo:
-   - `com voz` / `sem voz`
+   - `com voz` / `sem voz` (a voz começa desligada; também liga na engrenagem ⚙ da interface)
    - `(pergunta fora do jogo)` — entre parênteses, ex.: `(quanto sangue eu tenho?)`
    - `fim da sessão` — ele resume, dá experiência e deixa o gancho anotado
 6. Dica: aperte **Shift+Tab** pra deixar o Claude Code aceitar edições automaticamente; assim ele não
@@ -105,13 +111,13 @@ rede local ou Tailscale; `Grupo.bat --sem-tunel` não abre o túnel.
 Instalação (uma vez): `py -3.12 -m pip install faster-whisper sounddevice keyboard`
 (o modelo do Whisper, ~1,6 GB, baixa sozinho na primeira vez; roda na placa de vídeo se o PyTorch CUDA estiver instalado).
 
-1. Abra o `claude` no terminal e diga "com voz" (para ouvir o Narrador).
-2. Dê dois cliques em **`Microfone.bat`**. Uma janelinha fica por cima, no canto da tela.
-3. Com o terminal em foco, aperte **F9** e fale: a transcrição aparece na janelinha.
-4. Aperte **F9** de novo: o texto é colado no terminal e enviado. **F10** cancela.
+1. Ligue o microfone na engrenagem ⚙ da mesa (ou dê dois cliques em **`Microfone.bat`**). Uma janelinha fica por cima,
+   no canto da tela, e passa a abrir sozinha junto com a mesa. Para desligar, use a engrenagem.
+2. Com a janela do jogo em foco, aperte **F9** e fale: a transcrição aparece na janelinha.
+3. Aperte **F9** de novo: o texto é colado e enviado. **F10** cancela.
    Desmarque "Enviar sozinho" se quiser revisar antes de apertar Enter.
-- Se o Ctrl+V não colar no seu terminal, abra com `Microfone.bat --digitar`.
-- Outra tecla: `Microfone.bat --tecla f8`. Erros ficam em `ferramentas/microfone.log`.
+- Se o Ctrl+V não colar no seu terminal: `pyw -3.12 ferramentas/microfone.py --digitar`.
+- Outra tecla: `pyw -3.12 ferramentas/microfone.py --tecla f8`. Erros ficam em `ferramentas/microfone.log`.
 
 ## O que tem aqui
 

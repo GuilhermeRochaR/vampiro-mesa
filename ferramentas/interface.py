@@ -17,6 +17,10 @@ A sessão em uso fica em campanha/.sessao-interface; o histórico do chat em cam
 As configurações (engrenagem na página: provedor Claude/DeepSeek, modelo, esforço, conversa nova a cada
 inicialização) ficam em ferramentas/config-interface.json (tem a chave da DeepSeek: não compartilhe).
 
+Campanha e personagem pela página: botões "Campanha" (nova, guardar, carregar; mesmas funções do Jogar.bat)
+e "Personagem" (assistente de criação, que envia a ficha direto para a mesa). "Jogar em grupo" passa a mesa
+aberta para o modo grupo sem reiniciar. Voz do Narrador e microfone começam desligados (⚙ liga; preferencias.py).
+
 Modo grupo: o anfitrião roda o servidor; os amigos entram pelo navegador com a senha da mesa
 (o túnel do Cloudflare dá um link https público). Cada um declara a ação da rodada; quando todos
 declaram (ou o anfitrião fecha a rodada) o Narrador recebe tudo junto. Respostas e rolagens privadas
@@ -48,6 +52,9 @@ SESSAO = CAMPANHA / ".sessao-interface"
 CHAT = CAMPANHA / "chat.jsonl"
 PORTA = 8765
 CONFIG = AQUI / "config-interface.json"
+sys.path.insert(0, str(AQUI))
+import mesa            # noqa: E402  guardar / carregar / zerar campanha (o mesmo do Jogar.bat)
+import preferencias    # noqa: E402  voz do Narrador e microfone
 MARCA_NOVA = "NOVA"        # conteúdo de SESSAO que pede uma conversa nova na próxima mensagem
 DEEPSEEK_URL = "https://api.deepseek.com/anthropic"   # API da DeepSeek compatível com a da Anthropic
 
@@ -60,11 +67,14 @@ CONFIG_PADRAO = {
     "chave_deepseek": "",
     "senha_grupo": "",                 # modo grupo: senha que os amigos digitam para entrar
     "chave_anfitriao": "",             # modo grupo: chave secreta do link do anfitrião (gerada sozinha)
+    "voz_narrador": False,             # voz do Narrador (TTS): começa desligada
+    "microfone": False,                # microfone com Whisper (F9): começa desligado
 }
 
 trava = threading.Lock()
 processo_atual = None
 pedido_inicial = None      # texto a enviar sozinho ao abrir (modo --nova)
+avisos_narrador = []       # recados da mesa para a próxima mensagem ao Narrador (ex.: voz ligada/desligada)
 
 
 # ---------------------------------------------------------------- configurações
@@ -88,8 +98,13 @@ def config_publica():
 
 
 def salvar_config(novo):
+    """Grava as configurações. Devolve (trocou_provedor, aviso)."""
     cfg = ler_config()
     antes = cfg["provedor"]
+    voz_antes, mic_antes = bool(cfg.get("voz_narrador")), bool(cfg.get("microfone"))
+    for k in ("voz_narrador", "microfone"):
+        if k in novo:
+            cfg[k] = bool(novo[k])
     if novo.get("provedor") in ("claude", "deepseek"):
         cfg["provedor"] = novo["provedor"]
     if novo.get("esforco", "") in ("", "low", "medium", "high", "xhigh", "max"):
@@ -108,7 +123,16 @@ def salvar_config(novo):
     if cfg["provedor"] != antes:
         # a conversa de um provedor não pode ser retomada pelo outro: a próxima mensagem começa do zero
         SESSAO.write_text(MARCA_NOVA, encoding="utf-8")
-    return cfg["provedor"] != antes
+    aviso = ""
+    if cfg["voz_narrador"] != voz_antes:
+        preferencias.ligar_voz(cfg["voz_narrador"])
+        avisos_narrador.append(
+            "a voz do Narrador foi LIGADA nas configurações: siga a seção \"Voz\" do CLAUDE.md a cada resposta."
+            if cfg["voz_narrador"] else
+            "a voz do Narrador foi DESLIGADA nas configurações: não escreva fala.txt nem rode falar.py.")
+    if cfg["microfone"] != mic_antes:
+        aviso = preferencias.ligar_microfone(cfg["microfone"])
+    return cfg["provedor"] != antes, aviso
 
 
 def arquivar_chat():
@@ -271,7 +295,7 @@ def ler_cena():
         return {}
     cena = {}
     for chave in ("Sessão atual", "Noite no jogo", "Local", "Voz", "Trilha sonora"):
-        m = re.search(rf"^- {re.escape(chave)}:\s*(.*)$", est, re.M)
+        m = re.search(rf"^- {re.escape(chave)}:[ \t]*(.*)$", est, re.M)   # campo vazio não pega a linha seguinte
         if m:
             cena[chave] = m.group(1).strip()
     return cena
@@ -382,7 +406,9 @@ def conversar(texto, escrever, sessao_nova=False, salvar=True):
     proc = subprocess.Popen(args, cwd=str(RAIZ), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE, creationflags=flags, env=env)
     processo_atual = proc
-    proc.stdin.write(texto.encode("utf-8"))
+    recados = "".join(f"[Aviso da mesa: {a}]\n" for a in avisos_narrador)
+    avisos_narrador.clear()
+    proc.stdin.write((recados + texto).encode("utf-8"))
     proc.stdin.close()
 
     resposta, ferramentas = [], []
@@ -742,7 +768,7 @@ def historico_grupo(nome):
         andamento = {"segmentos": [s for s in list(f.segmentos) if pode_ver(nome, s["para"])],
                      "ferramentas": [x for x in list(f.ferramentas) if pode_ver(nome, x.get("para"))]}
     return {"mensagens": msgs, "ultimo": ult, "andamento": andamento, "rodada": estado_rodada(nome),
-            "eu": dados_jogador(nome)}
+            "eu": dados_jogador(nome), "campanha_vazia": mesa.campanha_vazia()}
 
 
 def dados_jogador(nome):
@@ -781,7 +807,9 @@ def escolher_ficha(nome, arquivo):
     return ""
 
 
-def receber_ficha(md):
+def receber_ficha(md, pode_substituir=""):
+    """Salva uma ficha colada/enviada pelo assistente. pode_substituir: arquivo que o jogador já usa
+    (reenviar a própria ficha corrigida a substitui)."""
     md = (md or "").replace("\r\n", "\n").strip()
     if len(md) > 60000:
         return "", "Ficha grande demais."
@@ -791,7 +819,7 @@ def receber_ficha(md):
     base = normalizar(m.group(1))
     base = re.sub(r"[^a-z0-9]+", "-", base).strip("-")[:40] or "personagem"
     arq = PERSONAGENS / f"{base}.md"
-    if arq.exists() or base == "ficha-modelo":
+    if base == "ficha-modelo" or (arq.exists() and arq.name != pode_substituir):
         return "", "Já existe uma ficha com esse nome. Escolha-a na lista ou mude o nome do personagem."
     arq.write_text(md + "\n", encoding="utf-8")
     return arq.name, ""
@@ -827,6 +855,155 @@ def entrar(corpo):
     return token, ""
 
 
+# ---------------------------------------------------------------- campanhas (botão "Campanha")
+
+def info_campanhas():
+    vazia = mesa.campanha_vazia()
+    atual = None if vazia else mesa.id_atual()
+    salvas = sorted([p for p in mesa.SALVAS.glob("*") if p.is_dir()]) if mesa.SALVAS.exists() else []
+    return {"vazia": vazia, "atual": None if vazia else mesa.resumo(CAMPANHA),
+            "salvas": [{"id": p.name, "resumo": mesa.resumo(p / "campanha")} for p in salvas if p.name != atual],
+            "fichas": [f.name for f in mesa.fichas()]}
+
+
+def proxima_rodada():
+    nums = [m.get("numero", 0) for m in ler_chat(5000) if m.get("quem") == "rodada"]
+    return (max(nums) if nums else 0) + 1
+
+
+def trocar_campanha(acao, ident=""):
+    """acao "nova": guarda a atual e começa do zero; "carregar": guarda a atual e abre a guardada `ident`.
+    Devolve (pedido para o Narrador, erro)."""
+    global timer_fechar
+    if not trava.acquire(blocking=False):
+        return "", "Espere o Narrador terminar de responder."
+    try:
+        pasta = None
+        if acao == "carregar":
+            pasta = mesa.SALVAS / pathlib.Path(str(ident)).name
+            if not ident or not (pasta / "campanha").is_dir():
+                return "", "Campanha guardada não encontrada."
+        elif acao != "nova":
+            return "", "Ação desconhecida."
+        # campanha em branco não é guardada: as fichas já feitas para ela seguem para a próxima
+        soltas = {f.name: f.read_bytes() for f in mesa.fichas()} if mesa.campanha_vazia() else {}
+        mesa.guardar_atual()
+        if pasta:
+            mesa.carregar(pasta)
+        else:
+            mesa.zerar()
+            SESSAO.write_text(MARCA_NOVA, encoding="utf-8")
+        for nome_arq, dados in soltas.items():
+            if not (PERSONAGENS / nome_arq).exists():
+                (PERSONAGENS / nome_arq).write_bytes(dados)
+        preferencias.anotar_voz_no_estado(preferencias.voz_ligada())
+        avisos_narrador.clear()
+        if MODO_GRUPO:
+            with cond:
+                if timer_fechar:
+                    timer_fechar.cancel()
+                    timer_fechar = None
+                for j in jogadores.values():
+                    j.update(ficha="", personagem="")
+                rodada.update(numero=proxima_rodada(), acoes={}, narrando=False)
+                publicar({"tipo": "recarregar"})
+        return (mesa.PEDIDO_NOVA if acao == "nova" else mesa.PEDIDO_CONTINUAR), ""
+    finally:
+        trava.release()
+
+
+def abrir_sessao(nome):
+    """Botão do anfitrião quando o chat do grupo está vazio: começa a Sessão Zero ou retoma a crônica."""
+    texto = mesa.PEDIDO_NOVA if mesa.campanha_vazia() else mesa.PEDIDO_CONTINUAR
+    if mesa.campanha_vazia():
+        texto += " (Campanha nova em grupo: siga a Sessão Zero e o \"Modo grupo\" do CLAUDE.md.)"
+    with cond:
+        if rodada["narrando"]:
+            return "O Narrador já está narrando."
+        rodada["acoes"] = {}
+    declarar(nome, texto, False)
+    return fechar_rodada()
+
+
+# ---------------------------------------------------------------- ligar o modo grupo com a mesa aberta
+
+def ativar_grupo():
+    """Passa a mesa solo para o modo grupo sem reiniciar. Devolve (chave do anfitrião, erro)."""
+    if MODO_GRUPO:
+        return ler_config()["chave_anfitriao"], ""
+    if not trava.acquire(blocking=False):
+        return "", "Espere o Narrador terminar de responder."
+    try:
+        cfg = preparar_grupo([])
+        rodada["numero"] = proxima_rodada()
+    finally:
+        trava.release()
+    if achar_cloudflared():
+        abrir_tunel()
+    else:
+        tunel["erro"] = "falta instalar o programa do link (cloudflared)"
+    print("Mesa passou para o modo GRUPO. Senha da mesa: " + cfg["senha_grupo"])
+    return cfg["chave_anfitriao"], ""
+
+
+def desativar_grupo():
+    """Volta ao modo solo: fecha o link público e tira todo mundo da mesa."""
+    global MODO_GRUPO, SESSAO, CHAT
+    if not trava.acquire(blocking=False):
+        return "Espere o Narrador terminar de responder."
+    try:
+        p = tunel.get("proc")
+        if p and p.poll() is None:
+            p.kill()
+        tunel.update(url="", proc=None, erro="")
+        with cond:
+            publicar({"tipo": "encerrado"})
+            MODO_GRUPO = False
+            SESSAO = CAMPANHA / ".sessao-interface"
+            CHAT = CAMPANHA / "chat.jsonl"
+            tokens.clear()
+            jogadores.clear()
+            rodada.update(acoes={}, narrando=False)
+    finally:
+        trava.release()
+    print("Mesa voltou para o modo solo.")
+    return ""
+
+
+instalacao_tunel = {"rodando": False}
+
+
+def instalar_tunel():
+    """Instala o cloudflared pelo winget (pode pedir permissão do Windows) e abre o link ao terminar."""
+    if instalacao_tunel["rodando"]:
+        return
+    if achar_cloudflared():
+        if not tunel.get("proc") or tunel["proc"].poll() is not None:
+            abrir_tunel()
+        return
+    instalacao_tunel["rodando"] = True
+    tunel["erro"] = "instalando o cloudflared… (se o Windows pedir permissão, clique em Sim)"
+    publicar({"tipo": "convite"})
+
+    def rodar():
+        try:
+            flags = 0x08000000 if os.name == "nt" else 0
+            subprocess.run(["winget", "install", "--id", "Cloudflare.cloudflared", "-e", "--silent",
+                            "--accept-source-agreements", "--accept-package-agreements"],
+                           capture_output=True, creationflags=flags, timeout=600)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        instalacao_tunel["rodando"] = False
+        if achar_cloudflared():
+            tunel["erro"] = ""
+            abrir_tunel()
+        else:
+            tunel["erro"] = ("não consegui instalar sozinho. No PowerShell: winget install Cloudflare.cloudflared "
+                             "e clique em Convidar de novo")
+        publicar({"tipo": "convite"})
+    threading.Thread(target=rodar, daemon=True).start()
+
+
 def enderecos_rede():
     ips = set()
     try:
@@ -841,8 +1018,9 @@ def convite(rede):
     links = [tunel["url"]] if tunel["url"] else []
     if rede:
         links += [f"http://{ip}:{PORTA}/" for ip in enderecos_rede()]
-    return {"links": links, "senha": cfg.get("senha_grupo", ""), "tunel": bool(tunel["proc"]),
-            "tunel_erro": tunel.get("erro", "")}
+    return {"links": links, "senha": cfg.get("senha_grupo", ""), "tunel": bool(tunel["proc"]) and not tunel.get("erro"),
+            "tunel_erro": tunel.get("erro", ""), "instalando": instalacao_tunel["rodando"],
+            "tem_cloudflared": bool(achar_cloudflared())}
 
 
 def achar_cloudflared():
@@ -872,6 +1050,7 @@ def abrir_tunel():
                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
                             creationflags=flags)
     tunel["proc"] = proc
+    tunel["erro"] = ""
     atexit.register(lambda: proc.poll() is None and proc.kill())
 
     def ler():
@@ -881,8 +1060,9 @@ def abrir_tunel():
                 tunel["url"] = m.group(0).decode()
                 print(f"  Link para os amigos: {tunel['url']}")
                 publicar({"tipo": "convite"})
-        tunel["url"] = ""
-        tunel["erro"] = "o túnel fechou"
+        if tunel.get("proc") is proc:       # um túnel fechado de propósito não apaga o próximo
+            tunel["url"] = ""
+            tunel["erro"] = "o túnel fechou"
     threading.Thread(target=ler, daemon=True).start()
 
 
@@ -944,6 +1124,12 @@ class Manipulador(BaseHTTPRequestHandler):
                 self.responder(200, {"versao": v, "igual": True})
             else:
                 self.responder(200, {"versao": v, "ficha": ler_ficha(), "cena": ler_cena()})
+        elif caminho == "/api/fichas":
+            atual = ficha_atual()
+            self.responder(200, {"fichas": [dict(f, dono="") for f in listar_fichas("")],
+                                 "atual": atual.name if atual else ""})
+        elif caminho == "/api/campanhas":
+            self.responder(200, info_campanhas())
         elif caminho == "/api/historico":
             inicial, pedido_inicial = pedido_inicial, None
             self.responder(200, {"mensagens": ler_chat(), "ocupado": trava.locked(), "inicial": inicial})
@@ -988,6 +1174,8 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder(200, cfg)
         elif caminho == "/api/convite" and anfitriao:
             self.responder(200, convite(REDE))
+        elif caminho == "/api/campanhas" and anfitriao:
+            self.responder(200, info_campanhas())
         elif caminho == "/api/modelos" and anfitriao:
             self.responder(200, modelos_status())
         else:
@@ -999,6 +1187,10 @@ class Manipulador(BaseHTTPRequestHandler):
         if MODO_GRUPO:
             self.post_grupo(caminho, corpo)
             return
+        if self.headers.get("X-Mesa") != "1":
+            # só a página da mesa manda este cabeçalho: outro site aberto no navegador não consegue mandar ordens
+            self.responder(403, {"erro": "pedido recusado"})
+            return
         if caminho == "/api/parar":
             p = processo_atual
             if p:
@@ -1009,8 +1201,28 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder(200, baixar_modelo(str(corpo.get("componente", ""))))
             return
         if caminho == "/api/config":
-            trocou = salvar_config(corpo)
-            self.responder(200, {"ok": True, "trocou_provedor": trocou, "config": config_publica()})
+            trocou, aviso = salvar_config(corpo)
+            self.responder(200, {"ok": True, "trocou_provedor": trocou, "aviso": aviso, "config": config_publica()})
+            return
+        if caminho == "/api/enviar-ficha":
+            arquivo, erro = receber_ficha(str(corpo.get("markdown") or ""))
+            self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "arquivo": arquivo})
+            return
+        if caminho == "/api/escolher-ficha":
+            arq = PERSONAGENS / pathlib.Path(str(corpo.get("arquivo") or "nada")).name
+            if arq.suffix != ".md" or arq.name == "ficha-modelo.md" or not arq.exists():
+                self.responder(400, {"erro": "Ficha não encontrada."})
+            else:
+                os.utime(arq)        # a ficha mostrada no modo solo é a mexida por último
+                self.responder(200, {"ok": True})
+            return
+        if caminho == "/api/campanha":
+            pedido, erro = trocar_campanha(str(corpo.get("acao") or ""), str(corpo.get("id") or ""))
+            self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "pedido": pedido})
+            return
+        if caminho == "/api/ativar-grupo":
+            chave, erro = ativar_grupo()
+            self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "chave": chave})
             return
         if caminho != "/api/enviar":
             self.responder(404, {"erro": "não encontrado"})
@@ -1069,7 +1281,7 @@ class Manipulador(BaseHTTPRequestHandler):
             erro = escolher_ficha(nome, str(corpo.get("arquivo") or ""))
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "eu": dados_jogador(nome)})
         elif caminho == "/api/enviar-ficha":
-            arquivo, erro = receber_ficha(str(corpo.get("markdown") or ""))
+            arquivo, erro = receber_ficha(str(corpo.get("markdown") or ""), jogadores[nome].get("ficha", ""))
             if not erro:
                 erro = escolher_ficha(nome, arquivo)
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "eu": dados_jogador(nome)})
@@ -1095,8 +1307,20 @@ class Manipulador(BaseHTTPRequestHandler):
         elif caminho == "/api/modelos":
             self.responder(200, baixar_modelo(str(corpo.get("componente", ""))))
         elif caminho == "/api/config":
-            trocou = salvar_config(corpo)
-            self.responder(200, {"ok": True, "trocou_provedor": trocou, "config": config_publica()})
+            trocou, aviso = salvar_config(corpo)
+            self.responder(200, {"ok": True, "trocou_provedor": trocou, "aviso": aviso, "config": config_publica()})
+        elif caminho == "/api/campanha":
+            _, erro = trocar_campanha(str(corpo.get("acao") or ""), str(corpo.get("id") or ""))
+            self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True})
+        elif caminho == "/api/abrir-sessao":
+            erro = abrir_sessao(nome)
+            self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True})
+        elif caminho == "/api/instalar-tunel":
+            instalar_tunel()
+            self.responder(200, {"ok": True})
+        elif caminho == "/api/desativar-grupo":
+            erro = desativar_grupo()
+            self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True})
         else:
             self.responder(404, {"erro": "não encontrado"})
 
@@ -1179,10 +1403,8 @@ def main():
             abrir_tunel()
     else:
         print(f"Interface da mesa em {url}  (feche esta janela para encerrar)")
-    try:   # abre o microfone (F9) se ainda não estiver aberto, como o Jogar.bat faz
-        import mesa
-        if mesa.tem_whisper() and not mesa.microfone_aberto():
-            mesa.abrir_em_segundo_plano("microfone.py")
+    try:   # voz do Narrador e microfone: só se estiverem ligados nas configurações (começam desligados)
+        preferencias.abrir_ao_iniciar()
     except Exception:
         pass
     if "--sem-navegador" not in args:

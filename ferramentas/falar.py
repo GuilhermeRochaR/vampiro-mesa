@@ -21,6 +21,10 @@ Uso:
   python ferramentas/falar.py --parar          # interrompe a fala que estiver tocando
   python ferramentas/falar.py --abrir          # abre o servidor de voz (sem falar nada)
   python ferramentas/falar.py --desligar       # fecha o servidor de voz
+  python ferramentas/falar.py --desligar-tudo  # interrompe a fala e fecha o servidor
+
+A voz começa DESLIGADA: liga na engrenagem (⚙) da interface ou com `preferencias.py voz on`.
+Com ela desligada, este programa não fala nem abre o servidor (só --teste e --seco funcionam).
 
 Quem gera e toca é o servidor de voz (ferramentas/voz_servidor.py), que fica aberto com o modelo
 carregado; se ele não estiver aberto, é aberto aqui sozinho (só essa primeira fala demora).
@@ -262,7 +266,17 @@ def main():
         finally:
             PID.unlink(missing_ok=True)
         return
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import preferencias
+    if args[:1] == ["--desligar-tudo"]:
+        enviar_ao_servidor({"cmd": "parar"})
+        parar_anterior()
+        enviar_ao_servidor({"cmd": "desligar"})
+        return
     if args[:1] == ["--abrir"]:
+        if not preferencias.voz_ligada():
+            print("Voz do Narrador desligada nas configurações: o servidor de voz não foi aberto.")
+            return
         if enviar_ao_servidor({"cmd": "motor"}):
             print("Servidor de voz já está aberto.")
         else:
@@ -284,6 +298,10 @@ def main():
         texto = ("[narrador|misterioso] A noite caiu sobre a cidade, e algo antigo despertou.\n"
                  "[padrao_npc|frio] \"Você chegou tarde, cria.\"")
     else:
+        if not seco and not preferencias.voz_ligada():
+            print("Voz do Narrador DESLIGADA nas configurações (⚙). Não escreva fala.txt nem rode falar.py "
+                  "até o jogador ligar a voz.")
+            return
         arquivo = pathlib.Path(args[0]) if args else FALA_PADRAO
         if not arquivo.exists():
             sys.exit(f"Arquivo de fala não encontrado: {arquivo}")

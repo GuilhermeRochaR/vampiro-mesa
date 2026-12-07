@@ -225,11 +225,11 @@ def main():
     os.chdir(RAIZ)
     pedido = menu()
 
-    print("\n  Abrindo a voz do Narrador e o microfone (F9 fala, F10 cancela)…")
-    subprocess.run([sys.executable, str(RAIZ / "ferramentas" / "falar.py"), "--abrir"], cwd=str(RAIZ),
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # motor conforme vozes.json
-    if tem_whisper() and not microfone_aberto():
-        abrir_em_segundo_plano("microfone.py")
+    # voz do Narrador e microfone só abrem se estiverem ligados nas configurações (⚙); começam desligados
+    sys.path.insert(0, str(RAIZ / "ferramentas"))
+    import preferencias
+    preferencias.abrir_ao_iniciar()
+    print()
 
     if perguntar("  Jogar na interface gráfica (chat + ficha ao vivo)? (s/n) ", {"s", "n"}) == "s":
         print("  Abrindo a interface… (feche esta janela para encerrar a mesa)\n")

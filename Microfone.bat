@@ -1,6 +1,5 @@
 @echo off
-rem Abre o microfone da mesa (aperte F9 para falar) e deixa o servidor de voz carregado.
-rem Feche a janelinha do microfone para encerrar. O servidor de voz: py -3.12 ferramentas\falar.py --desligar
+rem Liga o microfone da mesa (aperte F9 para falar) e deixa ele ligado nas proximas vezes.
+rem Para desligar: engrenagem (configuracoes) da interface, ou: py -3.12 ferramentas\preferencias.py microfone off
 cd /d "%~dp0"
-py -3.12 ferramentas\falar.py --abrir >nul
-start "" pyw -3.12 ferramentas\microfone.py %*
+py -3.12 ferramentas\preferencias.py microfone on

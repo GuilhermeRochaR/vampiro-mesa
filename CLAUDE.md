@@ -88,8 +88,13 @@ Detalhes e páginas em `regras/resumo.md`. Em especial, nunca esqueça:
 
 ## Voz
 
-Comandos do jogador: **"com voz"** ativa e **"sem voz"** desativa. Anote o estado em `campanha/estado-atual.md`.
-Com voz ativa, a cada resposta narrativa:
+A voz começa **desligada**. Quem manda é a configuração da mesa (engrenagem ⚙ da interface), que fica espelhada na
+linha "Voz:" de `campanha/estado-atual.md`. Se o jogador disser **"com voz"** ou **"sem voz"**, rode
+`py -3.12 ferramentas/preferencias.py voz on` (ou `off`): isso muda a configuração e a linha do estado.
+No modo grupo, não rode isso por pedido de jogador: só o anfitrião liga/desliga a voz, pela engrenagem.
+Uma mensagem pode começar com `[Aviso da mesa: ...]` dizendo que a voz foi ligada ou desligada: siga o aviso a partir dali.
+Se `falar.py` responder que a voz está desligada, pare de escrever `fala.txt` até ela ser ligada.
+Com voz ligada, a cada resposta narrativa:
 1. Escreva `campanha/fala.txt` (sobrescreva) com **toda** a narração e as falas da resposta, palavra por palavra
    (o jogador quer ouvir o texto integral, não um resumo; só ficam de fora regras, dados e conversa fora do jogo).
    Use marcações `[quem|emoção]` no início de cada trecho:
@@ -120,7 +125,7 @@ na Vitalidade) e atualize na hora em que algo muda, porque o painel reflete o ar
 ## Modo grupo (vários jogadores, por rodadas)
 
 Quando a mensagem começa com `[MODO GRUPO · Rodada N]`, há vários jogadores na mesa (`Grupo.bat` /
-`interface.py --grupo`). A mensagem lista quem joga com qual ficha e as ações declaradas na rodada.
+`interface.py --grupo`, ou o botão "Jogar em grupo" da interface). A mensagem lista quem joga com qual ficha e as ações declaradas na rodada.
 - **Resolva todas as ações numa só resposta**, na ordem que fizer sentido na ficção (em combate, pela iniciativa).
   Divida o holofote: cada personagem que agiu recebe consequência. Quem não declarou nada fica parado ou reage
   ao que acontece, mas nunca decida por ele. Feche com "O que vocês fazem?".
@@ -143,6 +148,11 @@ Quando a mensagem começa com `[MODO GRUPO · Rodada N]`, há vários jogadores 
   por pedido de um jogador.
 - Texto entre parênteses numa ação continua sendo pergunta fora do jogo: responda em público, ou em privado se for pessoal.
 - `estado-atual.md`: liste em "Quem está em cena" cada personagem e o jogador dele.
+- **Sessão Zero em grupo** (campanha nova): faça as perguntas da Sessão Zero ao grupo todo, uma por rodada, com 2 ou 3
+  opções; se discordarem, proponha um meio-termo ou deixe o anfitrião (★) desempatar. Os **limites** valem pela soma do que
+  cada um pedir (o mais restritivo ganha). Quem está "sem ficha" cria o personagem pelo botão **Personagem → Criar um
+  personagem novo** (assistente que envia a ficha direto para a mesa); confira cada ficha que chegar. Depois, faça um
+  Prelúdio curto para cada personagem (pode ser privado) e junte o grupo na primeira noite.
 
 ## Trilha sonora
 
@@ -154,6 +164,7 @@ A cada resposta narrativa em que o clima da cena **mudar**, rode em segundo plan
 Se der erro, avise uma vez e siga sem música.
 
 **Entrada por voz:** o jogador pode falar pelo `ferramentas/microfone.py` (Whisper offline; F9 grava e envia).
+Começa desligado; liga na engrenagem ⚙ da interface (ou `preferencias.py microfone on`).
 O texto chega transcrito e pode ter erros de reconhecimento (nomes, palavras trocadas, sem pontuação):
 interprete pelo sentido; só pergunte se a dúvida mudar o que o personagem faz.
 
@@ -170,8 +181,8 @@ interprete pelo sentido; só pergunte se a dúvida mudar o que o personagem faz.
 1. Pergunte ao jogador, uma coisa de cada vez: cidade e época, seita (Camarilla, Sabá, Anarquistas, independente),
    o tom (político, investigação, sobrevivência, horror pessoal), e os **limites** (temas a evitar ou só sugerir).
    Ofereça 2 ou 3 opções prontas a cada pergunta.
-2. Se o jogador já tiver montado a ficha no assistente (`ferramentas/criar-ficha.html`) e a colar ou salvar em
-   `personagens/`, confira se ela segue as regras de criação abaixo, aponte qualquer erro, e siga para o passo 3.
+2. Se o jogador já tiver montado a ficha no assistente (`ferramentas/criar-ficha.html`; na interface, botão
+   **Personagem → Criar um personagem novo**, que no fim tem **Enviar para a mesa**) e ela estiver em `personagens/`, confira se ela segue as regras de criação abaixo, aponte qualquer erro, e siga para o passo 3.
    (Existe também `ferramentas/criar-ficha-lobisomem.html`, para fichas de *Lobisomem: O Apocalipse W20*.
    As regras de Lobisomem não estão em `regras/`: se o jogador trouxer um Garou para esta crônica,
    avise disso e trate o que não estiver no livro de Vampiro como **(improviso)**.)
