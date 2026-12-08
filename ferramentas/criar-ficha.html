@@ -112,6 +112,9 @@ pre{white-space:pre-wrap;background:#140a0d;border:1px solid var(--line);border-
 #tip b{display:block;font-family:"Cormorant Garamond",serif;font-size:18px;color:var(--bone);margin-bottom:2px}
 @media(max-width:1100px){.app{grid-template-columns:200px minmax(0,1fr)}.sheet{grid-column:2;position:static}}
 @media(max-width:820px){.app{grid-template-columns:minmax(0,1fr);gap:16px}.rail{display:none}.steps-m{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;scroll-snap-type:x mandatory}.steps-m button{all:unset;flex:none;scroll-snap-align:start;padding:7px 12px;border:1px solid var(--line);border-radius:99px;font-size:14px;color:var(--mut);cursor:pointer}.steps-m button.on{background:var(--red);color:#fff;border-color:var(--red)}.sheet{grid-column:auto}.grp,.final{grid-template-columns:minmax(0,1fr)}.grid2{grid-template-columns:minmax(0,1fr)}}
+/* celular e tablet: alvos de toque do tamanho do dedo */
+@media(hover:none) and (pointer:coarse){.dot{width:24px;height:24px}.dots{gap:7px}.pm{gap:8px}.pm button{width:40px;height:40px;font-size:18px}.seg button{padding:9px 14px;font-size:15px}.row{min-height:46px}.chip{padding:10px 16px}.btn{padding:14px 22px}button,a,summary{-webkit-tap-highlight-color:transparent;touch-action:manipulation}}
+@media(max-width:820px){.steps-m{scrollbar-width:none}.nav .btn{flex:1;text-align:center}}
 @media(prefers-reduced-motion:no-preference){.dot{transition:background .15s,transform .15s}.dot:active{transform:scale(1.25)}}
 </style>
 </head>
@@ -454,7 +457,7 @@ async function enviarParaMesa(){
    window.opener.postMessage({tipo:'ficha-enviada',resposta:j},location.origin);
    aviso('Ficha enviada! Ela já está na mesa. Esta janela vai fechar.');
    setTimeout(()=>{window.close()},1800);
-  }else aviso('Ficha enviada! Volte para a mesa.');
+  }else{aviso('Ficha enviada! Voltando para a mesa…');setTimeout(()=>{location.href='/'},1800)}
  }catch(e){aviso('Não consegui falar com a mesa: use Copiar ficha.')}
 }
 async function baixar(){
@@ -615,7 +618,9 @@ document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.
 function render(){
  salvar();esconderDica();
  document.getElementById('rail').innerHTML=STEPS.map((s,j)=>`<button class="${j===S.passo?'on':''} ${!pend(j)&&j<STEPS.length-1?'ok':''}" data-go="${j}"><span class="n">${j+1}</span>${s}</button>`).join('');
- document.getElementById('stepsM').innerHTML=STEPS.map((s,j)=>`<button class="${j===S.passo?'on':''}" data-go="${j}">${j+1}. ${s}</button>`).join('');
+ const sm=document.getElementById('stepsM');
+ sm.innerHTML=STEPS.map((s,j)=>`<button class="${j===S.passo?'on':''}" data-go="${j}">${j+1}. ${s}</button>`).join('');
+ const atual=sm.querySelector('.on');if(atual){const r=atual.getBoundingClientRect(),q=sm.getBoundingClientRect();sm.scrollLeft+=r.left-q.left-(q.width-r.width)/2}   // no celular, a etapa atual fica à vista
  document.getElementById('page').innerHTML=tela();
  document.getElementById('sheet').innerHTML=folha();
  document.querySelector('.steps-m .on')?.scrollIntoView({block:'nearest',inline:'center'});

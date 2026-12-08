@@ -5,6 +5,7 @@
 !/personagens/ficha-modelo.md
 /ferramentas/vozes.json
 /ferramentas/config-interface.json
+/ferramentas/jogadores-grupo.json
 /regras/regras-da-casa.md
 /.claude/settings.local.json
 /.instalacao/

@@ -27,6 +27,7 @@ declaram (ou o anfitrião fecha a rodada) o Narrador recebe tudo junto. Resposta
 vão só para quem deve vê-las. Conversa e sessão do grupo: campanha/chat-grupo.jsonl e campanha/.sessao-grupo.
 """
 import atexit
+import hashlib
 import json
 import os
 import pathlib
@@ -52,6 +53,7 @@ SESSAO = CAMPANHA / ".sessao-interface"
 CHAT = CAMPANHA / "chat.jsonl"
 PORTA = 8765
 CONFIG = AQUI / "config-interface.json"
+JOGADORES_GRUPO = AQUI / "jogadores-grupo.json"   # modo grupo: nome -> aparelho de quem o usa (fica fora das campanhas)
 sys.path.insert(0, str(AQUI))
 import mesa            # noqa: E402  guardar / carregar / zerar campanha
 import preferencias    # noqa: E402  voz do Narrador e microfone
@@ -876,16 +878,84 @@ def dados_jogador(nome):
             "anfitriao": bool(j.get("anfitriao"))}
 
 
+# ------------------------------------------------ de quem é cada ficha (modo grupo)
+# Quem cria (ou escolhe primeiro) uma ficha fica dono dela: só ele joga com ela. Pode ter mais de uma
+# (personagem morreu: cria outro e a antiga fica guardada). O anfitrião pode liberar uma ficha.
+# Guardado em campanha/.donos-fichas.json (vai junto quando a campanha é guardada/carregada).
+
+def ler_json(caminho):
+    try:
+        d = json.loads(caminho.read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return None
+
+
+def gravar_json(caminho, d):
+    try:
+        caminho.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def ler_donos(pasta_campanha=None, pasta_fichas=None):
+    """{arquivo da ficha: nome do dono}, só das fichas com dono. Ficha que ainda não está anotada (campanha de antes
+    desta regra, ficha escrita pelo Narrador): o dono é quem já jogou com ela no grupo; senão, o campo "Jogador"
+    da ficha. Ficha liberada pelo anfitrião fica anotada com dono "" (livre: quem escolher primeiro fica com ela)."""
+    pasta_campanha, pasta_fichas = pasta_campanha or CAMPANHA, pasta_fichas or PERSONAGENS
+    d = ler_json(pasta_campanha / DONOS_FICHAS) or {}
+    nomes = {normalizar(r.get("nome", k)): r.get("nome", k) for k, r in (ler_json(JOGADORES_GRUPO) or {}).items()}
+    usadas = {arq: quem for quem, arq in (ler_json(pasta_campanha / FICHAS_GRUPO) or {}).items()}
+    saida = {}
+    for f in pasta_fichas.glob("*.md"):
+        if f.name == mesa.FICHA_MODELO:
+            continue
+        if f.name in d:
+            dono = d[f.name]
+        elif f.name in usadas:
+            dono = nomes.get(usadas[f.name], usadas[f.name])
+        else:
+            dono = dict((ler_ficha(f) or {}).get("cabecalho", [])).get("Jogador", "").strip()
+            dono = "" if dono.startswith("(") else nomes.get(normalizar(dono), dono)
+        if dono:
+            saida[f.name] = dono
+    return saida
+
+
+def dar_ficha(arquivo, nome):
+    """nome "" = ficha liberada (sem dono)."""
+    d = ler_json(CAMPANHA / DONOS_FICHAS) or ler_donos()
+    d[arquivo] = nome
+    gravar_json(CAMPANHA / DONOS_FICHAS, d)
+
+
+def nome_exibido(dono):
+    """O nome como o jogador digitou ao entrar (as fichas antigas guardam o nome sem maiúsculas)."""
+    r = (ler_json(JOGADORES_GRUPO) or {}).get(normalizar(dono))
+    return r.get("nome", dono) if r else dono
+
+
+def e_dono(dono, nome):
+    return bool(dono) and normalizar(dono) == normalizar(nome)
+
+
+def fichas_de(nome):
+    return [arq for arq, dono in ler_donos().items() if e_dono(dono, nome)]
+
+
 def listar_fichas(nome):
-    donos = {j["ficha"]: n for n, j in jogadores.items() if j.get("ficha") and online(j)}
+    em_uso = {j["ficha"]: n for n, j in jogadores.items() if j.get("ficha") and online(j)}
+    donos = ler_donos() if MODO_GRUPO else {}
     saida = []
     for f in sorted(PERSONAGENS.glob("*.md")):
         if f.name == "ficha-modelo.md":
             continue
         dados = ler_ficha(f) or {}
         cab = dict(dados.get("cabecalho", []))
+        de = nome_exibido(donos.get(f.name, ""))
         saida.append({"arquivo": f.name, "nome": dados.get("nome", f.stem), "cla": cab.get("Clã", ""),
-                      "jogador": cab.get("Jogador", ""), "dono": donos.get(f.name, "")})
+                      "jogador": cab.get("Jogador", ""), "dono": em_uso.get(f.name, ""),
+                      "de": de, "minha": e_dono(de, nome), "livre": not de})
     return saida
 
 
@@ -897,9 +967,14 @@ def escolher_ficha(nome, arquivo):
     if arq.name == "ficha-modelo.md" or arq.suffix != ".md" or not arq.exists():
         return "Ficha não encontrada."
     with cond:
+        dono = ler_donos().get(arq.name, "")
+        if dono and not e_dono(dono, nome):
+            return f"Essa ficha é de {nome_exibido(dono)}: só quem criou joga com ela."
         for n, j in jogadores.items():
             if n != nome and j.get("ficha") == arq.name and online(j):
                 return f"Essa ficha já está com {n}."
+        if not dono:
+            dar_ficha(arq.name, nome)            # ficha sem dono: fica com quem escolheu primeiro
         dados = ler_ficha(arq) or {}
         jogadores[nome].update(ficha=arq.name, personagem=dados.get("nome", arq.stem))
         lembrar_ficha_grupo(nome, arq.name)      # volta sozinha quando ele entrar de novo nesta crônica
@@ -907,8 +982,8 @@ def escolher_ficha(nome, arquivo):
     return ""
 
 
-def receber_ficha(md, pode_substituir=""):
-    """Salva uma ficha colada/enviada pelo assistente. pode_substituir: arquivo que o jogador já usa
+def receber_ficha(md, pode_substituir=()):
+    """Salva uma ficha colada/enviada pelo assistente. pode_substituir: fichas do próprio jogador
     (reenviar a própria ficha corrigida a substitui)."""
     md = (md or "").replace("\r\n", "\n").strip()
     if len(md) > 60000:
@@ -919,43 +994,86 @@ def receber_ficha(md, pode_substituir=""):
     base = normalizar(m.group(1))
     base = re.sub(r"[^a-z0-9]+", "-", base).strip("-")[:40] or "personagem"
     arq = PERSONAGENS / f"{base}.md"
-    if base == "ficha-modelo" or (arq.exists() and arq.name != pode_substituir):
+    if base == "ficha-modelo" or (arq.exists() and arq.name not in pode_substituir):
         return "", "Já existe uma ficha com esse nome. Escolha-a na lista ou mude o nome do personagem."
     arq.write_text(md + "\n", encoding="utf-8")
     return arq.name, ""
 
 
+def marca_aparelho(chave):
+    return hashlib.sha256(chave.encode("utf-8")).hexdigest()
+
+
 def entrar(corpo):
-    """Login: nome + senha da mesa (ou a chave do anfitrião). Devolve (token, erro)."""
+    """Login: nome + senha da mesa (ou a chave do anfitrião). Devolve (token, chave do aparelho, erro).
+    O nome fica preso ao aparelho de quem entrou com ele primeiro (chave secreta guardada no navegador):
+    assim ninguém entra com o nome de outro para jogar com a ficha dele. O anfitrião libera um nome
+    (Convidar → Jogadores) quando alguém troca de aparelho."""
     cfg = ler_config()
     agora = time.time()
     falhas_login[:] = [t for t in falhas_login if agora - t < 60]
     if len(falhas_login) >= 10:
-        return "", "Muitas tentativas erradas. Espere um minuto."
+        return "", "", "Muitas tentativas erradas. Espere um minuto."
     chave = str(corpo.get("chave") or "")
     anfitriao = bool(chave) and secrets.compare_digest(chave, cfg.get("chave_anfitriao") or "\0")
     if not anfitriao and not secrets.compare_digest(str(corpo.get("senha") or ""), cfg.get("senha_grupo") or "\0"):
         falhas_login.append(agora)
-        return "", "Senha errada."
+        return "", "", "Senha errada."
     nome = re.sub(r"[\[\]\n\r:|<>]", "", str(corpo.get("nome") or "")).strip()[:30]
     if len(nome) < 2:
-        return "", "Escreva o seu nome (pelo menos 2 letras)."
+        return "", "", "Escreva o seu nome (pelo menos 2 letras)."
+    aparelho = str(corpo.get("aparelho") or "")[:100]
+    if len(aparelho) < 20:
+        aparelho = secrets.token_urlsafe(24)         # aparelho novo: ganha a sua chave
     with cond:
         j = jogadores.get(nome)
         if j and j.get("anfitriao") and not anfitriao:
-            return "", "Esse nome é do anfitrião. Use outro."
+            return "", "", "Esse nome é do anfitrião. Use outro."
+        registro = ler_json(JOGADORES_GRUPO) or {}
+        k = normalizar(nome)
+        r = registro.get(k)
+        if r and not anfitriao and not secrets.compare_digest(str(r.get("marca", "")), marca_aparelho(aparelho)):
+            return "", "", (f"O nome {r.get('nome', nome)} já é de outro aparelho nesta mesa. Se é você num celular "
+                            "ou navegador novo, peça ao anfitrião para liberar o seu nome (Convidar → Jogadores). "
+                            "Se não, entre com outro nome.")
+        registro[k] = {"nome": nome, "marca": marca_aparelho(aparelho), "visto": time.strftime("%Y-%m-%d %H:%M")}
+        gravar_json(JOGADORES_GRUPO, registro)
         if j:
             tokens.pop(j["token"], None)
         token = secrets.token_urlsafe(24)
         if not j:
             lembrada = ficha_lembrada(nome)
+            if lembrada and not e_dono(ler_donos().get(lembrada, nome), nome):
+                lembrada = ""                        # o anfitrião passou essa ficha para outro
             j = {"ficha": lembrada,
                  "personagem": (ler_ficha(PERSONAGENS / lembrada) or {}).get("nome", "") if lembrada else ""}
         j.update(token=token, anfitriao=anfitriao or bool(j.get("anfitriao")), visto=agora)
         jogadores[nome] = j
         tokens[token] = nome
         publicar({"tipo": "rodada"})
-    return token, ""
+    return token, aparelho, ""
+
+
+def listar_jogadores():
+    """Para o anfitrião: nomes presos a um aparelho, com as fichas de cada um nesta campanha."""
+    donos = ler_donos()
+    saida = []
+    for k, r in sorted((ler_json(JOGADORES_GRUPO) or {}).items()):
+        nome = r.get("nome", k)
+        j = jogadores.get(nome) or {}
+        saida.append({"nome": nome, "visto": r.get("visto", ""), "online": bool(j) and online(j),
+                      "anfitriao": bool(j.get("anfitriao")),
+                      "fichas": [(ler_ficha(PERSONAGENS / a) or {}).get("nome", a) for a, d in donos.items() if e_dono(d, nome)]})
+    return saida
+
+
+def liberar_jogador(nome):
+    with cond:
+        registro = ler_json(JOGADORES_GRUPO) or {}
+        if registro.pop(normalizar(nome), None) is None:
+            return "Jogador não encontrado."
+        gravar_json(JOGADORES_GRUPO, registro)
+    return ""
 
 
 # ---------------------------------------------------------------- campanhas (botão "Campanha")
@@ -975,6 +1093,7 @@ def info_campanhas():
 
 MARCA_PERSONAGEM = ".personagem"          # campanha/.personagem: ficha que o jogador usa (modo solo)
 FICHAS_GRUPO = ".fichas-grupo.json"       # campanha/.fichas-grupo.json: jogador -> ficha (modo grupo)
+DONOS_FICHAS = ".donos-fichas.json"       # campanha/.donos-fichas.json: ficha -> dono (modo grupo)
 MARCA_MODO = ".modo"                      # campanha/.modo: "solo" ou "grupo" (cada crônica é de um jeito)
 cronica_escolhida = False                 # a tela "Qual crônica?" só aparece uma vez por abertura da mesa
 
@@ -1099,12 +1218,14 @@ def dados_cronica(ident, pasta_campanha, pasta_fichas, atual=False):
         except OSError:
             pass
     fichas = []
+    donos = ler_donos(pasta_campanha, pasta_fichas) if modo_da_pasta(pasta_campanha) == "grupo" else {}
     for f in sorted(pasta_fichas.glob("*.md")):
         if f.name == mesa.FICHA_MODELO:
             continue
         d = ler_ficha(f) or {}
         cab = dict(d.get("cabecalho", []))
-        fichas.append({"arquivo": f.name, "nome": d.get("nome", f.stem), "cla": cab.get("Clã", "")})
+        fichas.append({"arquivo": f.name, "nome": d.get("nome", f.stem), "cla": cab.get("Clã", ""),
+                       "de": nome_exibido(donos.get(f.name, ""))})
     return {
         "id": ident, "atual": atual, "modo": modo_da_pasta(pasta_campanha),
         "nome": mesa.campo(cron, "Nome da crônica") or "(sem nome)",
@@ -1653,6 +1774,8 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder(200, r)
         elif caminho == "/api/modelos" and anfitriao:
             self.responder(200, modelos_status())
+        elif caminho == "/api/jogadores" and anfitriao:
+            self.responder(200, {"jogadores": listar_jogadores()})
         else:
             self.responder(404 if anfitriao else 403, {"erro": "não encontrado ou só para o anfitrião"})
 
@@ -1781,11 +1904,11 @@ class Manipulador(BaseHTTPRequestHandler):
 
     def post_grupo(self, caminho, corpo):
         if caminho == "/api/entrar":
-            token, erro = entrar(corpo)
+            token, aparelho, erro = entrar(corpo)
             if erro:
                 self.responder(403, {"erro": erro})
             else:
-                self.responder(200, {"token": token, "eu": dados_jogador(tokens[token])})
+                self.responder(200, {"token": token, "aparelho": aparelho, "eu": dados_jogador(tokens[token])})
             return
         nome = self.jogador()
         if not nome:
@@ -1804,8 +1927,9 @@ class Manipulador(BaseHTTPRequestHandler):
             erro = escolher_ficha(nome, str(corpo.get("arquivo") or ""))
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "eu": dados_jogador(nome)})
         elif caminho == "/api/enviar-ficha":
-            arquivo, erro = receber_ficha(str(corpo.get("markdown") or ""), jogadores[nome].get("ficha", ""))
+            arquivo, erro = receber_ficha(str(corpo.get("markdown") or ""), fichas_de(nome))
             if not erro:
+                dar_ficha(arquivo, nome)             # quem cria a ficha é o dono dela
                 erro = escolher_ficha(nome, arquivo)
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "eu": dados_jogador(nome)})
         elif caminho == "/api/notas":
@@ -1848,6 +1972,18 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True})
         elif caminho == "/api/abrir-sessao":
             erro = abrir_sessao(nome)
+            self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True})
+        elif caminho == "/api/liberar-ficha" and anfitriao:
+            arq = pathlib.Path(str(corpo.get("arquivo") or "")).name
+            with cond:
+                dar_ficha(arq, "")
+                for j in jogadores.values():          # quem estava com ela fica sem ficha até escolher de novo
+                    if j.get("ficha") == arq and not j.get("anfitriao"):
+                        j.update(ficha="", personagem="")
+                publicar({"tipo": "rodada"})
+            self.responder(200, {"ok": True})
+        elif caminho == "/api/liberar-jogador" and anfitriao:
+            erro = liberar_jogador(str(corpo.get("nome") or ""))
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True})
         elif caminho == "/api/instalar-tunel":
             instalar_tunel()

@@ -79,9 +79,13 @@ Um de vocês é o **anfitrião**: o Claude roda no PC dele, e o uso sai da conta
 1. Abra a mesa e clique em **Jogar em grupo** (ou dê dois cliques em `Grupo.bat`). Você vira o anfitrião (★).
 2. Clique em **Convidar**. Na primeira vez, clique em **Instalar e criar o link**: a mesa instala sozinha o cloudflared
    (programinha gratuito do Cloudflare que cria o link sem mexer no roteador; o Windows pode pedir permissão).
-3. **Copiar convite** e mande o link e a senha para os amigos. O link muda a cada abertura; a senha fica a mesma (⚙).
-4. Cada amigo entra com nome e senha e escolhe ou **cria o personagem** (botão Personagem → Criar um personagem novo
+3. **Copiar convite** e mande para os amigos. O link do convite já leva a senha: quem abre por ele só digita o nome.
+   O link muda a cada abertura; a senha fica a mesma (⚙).
+4. Cada amigo entra e escolhe ou **cria o personagem** (botão Personagem → Criar um personagem novo
    → Enviar para a mesa). Você também cria o seu.
+   - **No celular** a mesa tem uma barra embaixo (**Cena · Ficha · Notas · Dúvidas**), os vitais (sangue, Força de Vontade,
+     vitalidade) sempre à vista no alto da cena e o menu **☰** (Personagem, tamanho do texto, manter a tela acesa, vibrar).
+     Um toque num termo sublinhado ou num item da ficha mostra a explicação. No celular, Enter quebra a linha e o botão envia.
 5. **Campanha nova juntos:** botão **Campanha → Começar uma campanha nova** (a atual fica guardada). A tela de todos
    recarrega; cada um cria o personagem e você clica em **Começar a Sessão Zero**. O Narrador combina com o grupo
    cidade, época, tom e limites.

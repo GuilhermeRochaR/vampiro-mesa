@@ -145,7 +145,8 @@ Quando a mensagem começa com `[MODO GRUPO · Rodada N]`, há vários jogadores 
 - **Resolva todas as ações numa só resposta**, na ordem que fizer sentido na ficção (em combate, pela iniciativa).
   Divida o holofote: cada personagem que agiu recebe consequência. Quem não declarou nada fica parado ou reage
   ao que acontece, mas nunca decida por ele. Feche com "O que vocês fazem?".
-- **Fichas:** cada jogador tem a sua em `personagens/`. Atualize a ficha certa. A recapitulação do início e a perda
+- **Fichas:** cada jogador tem a sua em `personagens/`. Atualize a ficha certa. Cada ficha tem dono (só quem a criou joga com ela);
+  se você mesmo escrever a ficha de um jogador, preencha "Jogador:" com o nome que ele usa na mesa. A recapitulação do início e a perda
   de sangue ao despertar valem para todos. No fim da sessão, dê XP a cada um e explique o motivo de cada ponto.
 - **Ações por rodada:** cada jogador pode declarar, na mesma rodada, uma ação pública e uma [PRIVADA].
   [PRIVADA] é uma conversa **só entre aquele jogador e o Narrador**: os outros jogadores não a leem.
