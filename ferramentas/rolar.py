@@ -17,9 +17,11 @@ Uso:
   python ferramentas/rolar.py iniciativa BONUS [--motivo "Nome"]
   python ferramentas/rolar.py d10 [QUANTIDADE]
   (todos aceitam --para "Nome": no modo grupo, só esse jogador vê a rolagem)
+  (todos aceitam --jogador "Nome": a rolagem é do personagem desse jogador, e na interface é ele
+   quem toca no botão para rolar; sem --jogador, é rolagem de NPC e os dados rolam sozinhos)
 
 Exemplos:
-  python ferramentas/rolar.py teste 6 7 --motivo "Destreza+Furtividade de Lúcia"
+  python ferramentas/rolar.py teste 6 7 --jogador "Lúcia" --motivo "Destreza+Furtividade de Lúcia"
   python ferramentas/rolar.py teste 8 6 --esp --fdv --motivo "Carisma+Lábia (esp. Mentiras)"
 """
 import argparse
@@ -115,6 +117,8 @@ def main():
     # --para "Nome": no modo grupo, a rolagem só aparece para esse jogador (a interface lê o argumento)
     comum = argparse.ArgumentParser(add_help=False)
     comum.add_argument("--para", default="", help="modo grupo: rolagem privada deste jogador")
+    # --jogador "Nome": de quem é a rolagem (jogador ou personagem); a interface espera ele tocar para rolar
+    comum.add_argument("--jogador", default="", help="rolagem do personagem deste jogador (não de NPC)")
 
     t = sub.add_parser("teste", help="teste comum", parents=[comum])
     t.add_argument("parada", type=int)

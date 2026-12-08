@@ -324,6 +324,11 @@ body.grupo:not(.anfitriao) .so-anfitriao { display: none !important; }
   box-shadow: 0 0 0 0 #d6282899; animation: chama 1.6s infinite; }
 @keyframes chama { 0% { box-shadow: 0 0 0 0 #d6282899; } 70% { box-shadow: 0 0 0 12px #d6282800; } 100% { box-shadow: 0 0 0 0 #d6282800; } }
 .rolagem.pendente .rol-res { visibility: hidden; }
+.rol-espera { position: absolute; right: 14px; bottom: 12px; display: flex; align-items: center; gap: 10px;
+  font-family: var(--serif); font-style: italic; font-size: 14px; color: var(--suave); }
+.rol-espera button { height: 32px; font-size: 12.5px; padding: 0 12px; font-style: normal; }
+button.perigo { color: var(--sangue-vivo); border-color: #7a1d1d; }
+button.perigo.conf { background: #7a1d1d; color: #fff; }
 .rolagem.pendente .d10w { animation: espera 1.4s ease-in-out infinite; }
 .rolagem.pendente .d10w:nth-child(2n) { animation-delay: .2s; } .rolagem.pendente .d10w:nth-child(3n) { animation-delay: .45s; }
 @keyframes espera { 50% { transform: translateY(-3px) rotate(-4deg); } }
@@ -584,6 +589,7 @@ body.texto-1 { --fs-leitura: 15px; } body.texto-3 { --fs-leitura: 20px; } body.t
   .d10 { width: 36px; height: 42px; font-size: 14px; }
   .d10.extra { width: 30px; height: 35px; }
   .rol-botao { position: static; display: block; width: 100%; height: 48px; margin-top: 10px; font-size: 15px; border-radius: 24px; }
+  .rol-espera { position: static; justify-content: space-between; margin-top: 10px; }
   .guia { padding: 16px; } .guia button { height: 46px; width: 100%; margin: 8px 0 0; }
 }
 
@@ -613,7 +619,7 @@ body.teclado #dica.folha { bottom: 12px; }
     <button class="sec mini so-anfitriao" id="botaoCampanha" type="button">Campanha</button>
     <button class="sec mini" id="botaoPersonagem" type="button">Personagem</button>
     <button class="sec mini so-anfitriao" id="botaoEncerrar" type="button" title="O Narrador faz o resumo, dá a experiência e anota onde parou">Encerrar sessão</button>
-    <button class="sec so-anfitriao" id="botaoConfig" type="button" title="Configurações">⚙</button>
+    <button class="sec" id="botaoConfig" type="button" title="Configurações">⚙</button>
     <button class="sec" id="botaoFicha" type="button">Ficha</button>
     <button id="botaoMenu" type="button" aria-label="Menu"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </div>
@@ -679,7 +685,7 @@ body.teclado #dica.folha { bottom: 12px; }
     <button type="button" class="menu-item so-grupo so-anfitriao" data-alvo="#botaoConvite"><span class="ic">✉</span><span>Convidar amigos<small>Link e senha da mesa</small></span></button>
     <button type="button" class="menu-item so-solo" data-alvo="#botaoGrupo"><span class="ic">👥</span><span>Jogar em grupo<small>Abre a mesa para os amigos entrarem</small></span></button>
     <button type="button" class="menu-item so-anfitriao" data-alvo="#botaoCampanha"><span class="ic">📜</span><span>Campanha<small>Nova, guardar ou carregar</small></span></button>
-    <button type="button" class="menu-item so-anfitriao" data-alvo="#botaoConfig"><span class="ic">⚙</span><span>Configurações<small>Narrador, voz, senha da mesa</small></span></button>
+    <button type="button" class="menu-item" data-alvo="#botaoConfig"><span class="ic">⚙</span><span>Configurações<small>Dados, Narrador, voz</small></span></button>
     <button type="button" class="menu-item so-anfitriao" data-alvo="#botaoEncerrar"><span class="ic">🌅</span><span>Encerrar sessão<small>Resumo, experiência e onde parou</small></span></button>
     <div class="menu-titulo">TAMANHO DO TEXTO</div>
     <div class="tamanhos" id="tamanhos">
@@ -767,6 +773,10 @@ body.teclado #dica.folha { bottom: 12px; }
 <div id="config" hidden>
   <form class="caixa" id="formConfig">
     <h2>CONFIGURAÇÕES</h2>
+    <label class="chave"><input type="checkbox" id="cfgRolarSozinho"><span class="trilho"></span>
+      <span class="txt">Rolar meus dados sozinho
+        <small>Desligado: quando o Narrador pede um teste do seu personagem, os dados esperam você tocar em <b>Rolar os dados</b>. Ligado: eles caem sozinhos. Rolagens de NPC sempre caem sozinhas.</small></span></label>
+    <div class="so-anfitriao">
     <label class="chave"><input type="checkbox" id="cfgVoz"><span class="trilho"></span>
       <span class="txt">Voz do Narrador
         <small>O Narrador lê a narração em voz alta, no seu PC. Precisa do modelo de voz (abaixo, em Modelos de IA local). No grupo, compartilhe o áudio numa chamada.</small></span></label>
@@ -830,6 +840,7 @@ body.teclado #dica.folha { bottom: 12px; }
     <div id="modelos"><div class="nota">Verificando…</div></div>
     <div id="modelosLog"></div>
     <div id="versaoMesa"></div>
+    </div>
 
     <div class="acoes">
       <span class="status" id="cfgStatus"></span>
@@ -928,7 +939,9 @@ function addFerramenta(n, ev, vivo) {
     if (!rols.length) {
       const p = document.createElement("div"); p.className = "dado"; p.textContent = "🎲 " + ev.texto; n.extras.appendChild(p); return;
     }
-    rols.forEach(r => n.extras.appendChild(cartaoRolagem(r, ev.para, vivo)));
+    /* no grupo, uma rolagem do histórico que ainda espera o dono rolar volta com o botão */
+    if (!vivo && GRUPO && ev.id && PENDENTES.has(ev.id)) { vivo = true; ev = { ...ev, espera: true }; }
+    rols.forEach((r, i) => n.extras.appendChild(cartaoRolagem(r, ev, vivo, i)));
   } else {
     let c = n.extras.querySelector(".chips");
     if (!c) { c = document.createElement("div"); c.className = "chips"; n.extras.appendChild(c); }
@@ -977,7 +990,8 @@ function resultadoRolagem(r) {
   if (/^\[/.test(t)) return { cls: "neutro", txt: "", sub: "" };
   return { cls: "neutro", txt: t, sub: "" };
 }
-function cartaoRolagem(r, para, vivo) {
+function cartaoRolagem(r, ev, vivo, ordem) {
+  const para = ev.para;
   const c = document.createElement("div"); c.className = "rolagem";
   const res = resultadoRolagem(r);
   const info = r.tipo === "TESTE" ? [`${r.dados.length} dados`, `dificuldade ${r.dif}`, r.esp && "especialização: 10 rola de novo", r.fdv && "+1 sucesso de Força de Vontade"]
@@ -1005,14 +1019,12 @@ function cartaoRolagem(r, para, vivo) {
     f.w.classList.toggle("dez", cl.includes("dez")); };
   if (!vivo || !faces.length) { faces.forEach(mostrar); return c; }
 
-  /* chegou agora: os dados esperam o jogador clicar para rolar (rolam sozinhos depois de um tempo) */
-  c.classList.add("pendente");
-  faces.forEach(f => { f.d.textContent = "?"; });
-  const b = document.createElement("button"); b.type = "button"; b.className = "rol-botao"; b.textContent = "🎲 Rolar os dados";
-  c.appendChild(b);
+  /* chegou agora. Rolagem de NPC: os dados caem sozinhos. Rolagem de um jogador: só ele rola, tocando no botão
+     (ou sozinha, se ele ligou "Rolar meus dados sozinho" nas configurações); os outros esperam e veem cair. */
   let rolou = false;
   const rolar = () => {
-    if (rolou) return; rolou = true; clearTimeout(auto); b.remove(); c.classList.remove("pendente");
+    if (rolou) return; rolou = true; c.classList.remove("pendente"); c.querySelectorAll(".rol-botao, .rol-espera").forEach(x => x.remove());
+    if (chave) delete ROLAGENS_UI[chave];
     faces.forEach((f, i) => {
       f.w.classList.add("rolando");
       const giro = setInterval(() => { f.d.textContent = 1 + Math.floor(Math.random() * 10); }, 65);
@@ -1028,9 +1040,39 @@ function cartaoRolagem(r, para, vivo) {
     c.querySelector(".rol-res").style.visibility = "hidden";
     setTimeout(() => { c.querySelector(".rol-res").style.visibility = ""; }, 650 + faces.length * 110 + 200);
   };
-  b.addEventListener("click", rolar);
-  const auto = setTimeout(rolar, 12000);
+  const meu = !!ev.dono && (GRUPO ? !!EU && ev.dono === EU.nome : true);
+  const espera = GRUPO ? !!ev.espera : meu && !PREF.rolarSozinho;
+  const chave = ev.id ? ev.id + ":" + (ordem || 0) : "";
+  c.classList.add("pendente");
+  faces.forEach(f => { f.d.textContent = "?"; });
+  if (!espera) { setTimeout(rolar, 350); return c; }
+  if (chave) ROLAGENS_UI[chave] = { rolar, meu };
+  /* no grupo, quem rola avisa a mesa; todos os cartões desta rolagem caem juntos (evento "rolou") */
+  const pedir = async () => {
+    if (!GRUPO || !ev.id) { rolar(); return; }
+    rolarTodos(ev.id);
+    const r = await postar("/api/rolar", { id: ev.id });
+    if (r.erro) alertaRodada(r.erro);
+  };
+  if (meu) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "rol-botao"; b.textContent = "🎲 Rolar os dados";
+    b.addEventListener("click", pedir); c.appendChild(b);
+  } else {
+    const w = document.createElement("div"); w.className = "rol-espera";
+    w.innerHTML = `<span>⏳ Esperando ${esc(ev.dono)} rolar…</span>`;
+    if (EU && EU.anfitriao) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "sec"; b.textContent = "Rolar por " + ev.dono;
+      b.title = "Para quando o jogador não está na mesa"; b.addEventListener("click", pedir); w.appendChild(b);
+    }
+    c.appendChild(w);
+  }
   return c;
+}
+const ROLAGENS_UI = {};          /* rolagens esperando alguém rolar: "id:ordem" -> { rolar, meu } */
+let PENDENTES = new Set();       /* grupo: ids que ainda esperam o dono (vem do servidor ao carregar) */
+function rolarTodos(id) {
+  PENDENTES.delete(id);
+  Object.keys(ROLAGENS_UI).filter(k => k.startsWith(id + ":")).forEach(k => ROLAGENS_UI[k].rolar());
 }
 
 /* ---------------- termos do jogo na narração: explicação ao passar o mouse ---------------- */
@@ -1116,7 +1158,7 @@ async function enviar(texto, nova) {
         if (!linha.trim()) continue;
         const ev = JSON.parse(linha);
         if (ev.tipo === "texto") { n.texto += ev.texto; pintar(n.corpo, n.texto); novidade(); }
-        else if (ev.tipo === "ferramenta" || ev.tipo === "dados") addFerramenta(n, ev.tipo === "dados" ? { cat: "dados", texto: ev.texto } : ev, true);
+        else if (ev.tipo === "ferramenta" || ev.tipo === "dados") addFerramenta(n, ev.tipo === "dados" ? { ...ev, cat: "dados" } : ev, true);
         else if (ev.tipo === "erro") { const e = document.createElement("div"); e.className = "erro"; e.textContent = ev.texto; n.d.appendChild(e); }
         rolar();
       }
@@ -1152,6 +1194,7 @@ function trocarBlocos() {
   $("#blocoDeepseek").hidden = !ds; $("#blocoClaude").hidden = ds;
 }
 async function abrirConfig() {
+  $("#cfgRolarSozinho").checked = GRUPO ? !!(EU && EU.rolar_sozinho) : !!PREF.rolarSozinho;
   const c = await (await api("/api/config")).json();
   $("#cfgNova").checked = !!c.nova_conversa_ao_iniciar;
   $("#cfgVoz").checked = !!c.voz_narrador;
@@ -1168,7 +1211,7 @@ async function abrirConfig() {
   $("#cfgSenha").value = c.senha_grupo || "";
   trocarBlocos();
   $("#config").hidden = false;
-  atualizarModelos();
+  if (!GRUPO || (EU && EU.anfitriao)) atualizarModelos();
 }
 
 /* modelos de IA local */
@@ -1226,8 +1269,27 @@ $("#cfgProvedor").addEventListener("change", trocarBlocos);
 $("#cfgCancelar").addEventListener("click", () => { $("#config").hidden = true; });
 $("#config").addEventListener("click", e => { if (e.target.id === "config") $("#config").hidden = true; });
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("#config").hidden = true; });
+/* rolagem automática: no solo fica neste aparelho; no grupo, guardada com o seu nome na mesa */
+async function salvarRolagem() {
+  const ligar = $("#cfgRolarSozinho").checked;
+  if (!GRUPO) {
+    PREF.rolarSozinho = ligar; salvarPref();
+    if (ligar) Object.values(ROLAGENS_UI).filter(x => x.meu).forEach(x => x.rolar());
+    return;
+  }
+  if (!!(EU && EU.rolar_sozinho) === ligar) return;
+  const r = await postar("/api/pref", { rolar_sozinho: ligar });
+  if (r.eu) EU = r.eu;
+}
 $("#formConfig").addEventListener("submit", async e => {
   e.preventDefault();
+  if (GRUPO && !(EU && EU.anfitriao)) {             /* jogador: só as preferências dele */
+    const st = $("#cfgStatus");
+    try { await salvarRolagem(); st.style.color = "var(--ok)"; st.textContent = "Salvo."; setTimeout(() => { $("#config").hidden = true; }, 600); }
+    catch (err) { st.style.color = "var(--sangue-vivo)"; st.textContent = "Erro ao salvar: " + err.message; }
+    return;
+  }
+  try { await salvarRolagem(); } catch (err) {}
   const dados = {
     nova_conversa_ao_iniciar: $("#cfgNova").checked,
     voz_narrador: $("#cfgVoz").checked,
@@ -1621,6 +1683,7 @@ function aplicarEvento(ev) {
   else if (ev.tipo === "narr_inicio") { iniciarNarracao(); novidade(); }
   else if (ev.tipo === "convite") { if (!$("#janelaConvite").hidden) abrirConvite(); }
   else if (ev.tipo === "recarregar") { recarregarMesa(); return; }
+  else if (ev.tipo === "rolou") { rolarTodos(ev.id); return; }
   else if (ev.tipo === "encerrado") { mesaEncerrada(); return; }
   else if (["texto", "ferramenta", "dados", "erro"].includes(ev.tipo)) {
     if (!narrAtual) iniciarNarracao();
@@ -1630,7 +1693,7 @@ function aplicarEvento(ev) {
       if (para && ev.texto.trim()) narrAtual.falouEmPrivado = true;
       renderSegs(narrAtual); novidade();
     } else if (ev.tipo === "erro") { const e = document.createElement("div"); e.className = "erro"; e.textContent = ev.texto; narrAtual.d.appendChild(e); }
-    else addFerramenta(narrAtual, ev.tipo === "dados" ? { cat: "dados", texto: ev.texto, para: ev.para } : ev, true);
+    else addFerramenta(narrAtual, ev.tipo === "dados" ? { ...ev, cat: "dados" } : ev, true);
   } else if (ev.tipo === "fim") {
     if (narrAtual) { narrAtual.pens.remove(); if (narrAtual.falouEmPrivado) sugerirPrivada(); narrAtual = null; narracaoTerminou(); }
     atualizarFicha();
@@ -1704,7 +1767,8 @@ async function enviarGrupo(t) {
 
 async function carregarGrupo() {
   const j = await (await api("/api/historico")).json();
-  EU = j.eu; ultimoEv = j.ultimo; narrAtual = null;
+  EU = j.eu; ultimoEv = j.ultimo; narrAtual = null; PENDENTES = new Set(j.pendentes || []);
+  Object.keys(ROLAGENS_UI).forEach(k => delete ROLAGENS_UI[k]);
   mostrarEu();
   lista.innerHTML = "";
   j.mensagens.forEach(addMsgGrupo);
@@ -1805,7 +1869,23 @@ async function abrirFichas() {
       b.disabled = emJogo || !!(GRUPO && f.dono && f.dono !== EU.nome);
       b.onclick = async () => fichaEscolhida(await postar("/api/escolher-ficha", { arquivo: f.arquivo }));
     }
-    el.appendChild(b); return el;
+    el.appendChild(b);
+    if (!GRUPO || anf) {                 /* o anfitrião (ou quem joga solo) pode apagar fichas */
+      const x = document.createElement("button"); x.type = "button"; x.className = "sec perigo"; x.textContent = "Apagar";
+      x.title = "Apaga a ficha de " + f.nome + " (vai para a pasta lixeira)";
+      x.onclick = async () => {
+        if (x.dataset.conf !== "1") { x.dataset.conf = "1"; x.classList.add("conf"); x.textContent = "Apagar mesmo?"; return; }
+        x.disabled = true;
+        const r = await postar("/api/apagar-ficha", { arquivo: f.arquivo });
+        if (r.erro) { $("#fichaErro").textContent = r.erro; x.disabled = false; return; }
+        fichaVista = ""; versao = 0; ultimoConteudo = ""; atualizarFicha();
+        if (r.eu) { EU = r.eu; mostrarEu(); }
+        if (GRUPO) montarSeletorFicha();
+        abrirFichas();
+      };
+      el.appendChild(x);
+    }
+    return el;
   };
   const titulo = t => caixa.insertAdjacentHTML("beforeend", `<div class="nota" style="margin:12px 0 2px">${t}</div>`);
   if (minhas.length) { titulo(GRUPO ? "Suas fichas nesta campanha:" : "Fichas desta campanha:"); minhas.forEach(f => caixa.appendChild(linha(f, "minha"))); }
@@ -1957,14 +2037,18 @@ async function abrirCampanha() {
   const c = await (await api("/api/campanhas")).json();
   const corpo = $("#campanhaCorpo");
   corpo.innerHTML = `
-    <div class="camp-atual">${c.vazia ? "<i>Nenhuma campanha em andamento: a próxima mensagem começa a Sessão Zero.</i>"
-                                       : "<b>Em jogo:</b> " + esc(c.atual)}</div>
+    <div class="camp-atual ficha-op">${c.vazia ? "<i>Nenhuma campanha em andamento: a próxima mensagem começa a Sessão Zero.</i>"
+                                       : `<div class="info"><b>Em jogo:</b> ${esc(c.atual)}</div>
+        <button type="button" class="sec perigo" data-apagar="${attr(c.id_atual)}" data-em-jogo="1"
+          title="Apaga a campanha em jogo, com as fichas dela (vai para a pasta lixeira)">Apagar</button>`}</div>
     <button type="button" class="grande" id="campNova" style="margin-top:14px">✦ Começar uma campanha nova</button>
     <div class="nota" style="margin-top:0">${c.vazia ? "" : "A campanha atual fica guardada, com as fichas, e pode ser carregada depois. "}
       ${GRUPO ? "Depois, cada um cria o personagem e você clica em <b>Começar a Sessão Zero</b>." : "O Narrador já começa a Sessão Zero com você."}</div>
     ${(c.salvas = c.salvas.filter(s => s.modo === (GRUPO ? "grupo" : "solo"))).length ? `<h3 style="font-family:var(--titulo);color:var(--ouro);font-weight:500;font-size:14px;letter-spacing:.1em;margin:20px 0 4px">CAMPANHAS ${GRUPO ? "EM GRUPO" : "SOLO"} GUARDADAS</h3>
       ${c.salvas.map(s => `<div class="ficha-op"><div class="info">${esc(s.resumo)}</div>
-        <button type="button" data-carregar="${attr(s.id)}">Carregar</button></div>`).join("")}` : ""}`;
+        <button type="button" data-carregar="${attr(s.id)}">Carregar</button>
+        <button type="button" class="sec perigo" data-apagar="${attr(s.id)}" title="Apaga esta campanha, com as fichas dela (vai para a pasta lixeira)">Apagar</button></div>`).join("")}` : ""}
+    <div class="nota">Apagar manda a campanha (com as fichas dela) para a pasta <b>lixeira</b> da mesa: se apagar sem querer, dá para recuperar de lá.</div>`;
   $("#campNova").onclick = () => {
     if (!c.vazia && !confirmarNova) {
       confirmarNova = true; $("#campNova").textContent = "Tem certeza? Clique de novo para guardar a atual e começar outra";
@@ -1973,6 +2057,20 @@ async function abrirCampanha() {
     trocarCampanha({ acao: "nova" });
   };
   corpo.querySelectorAll("[data-carregar]").forEach(b => b.onclick = () => trocarCampanha({ acao: "carregar", id: b.dataset.carregar }));
+  corpo.querySelectorAll("[data-apagar]").forEach(b => b.onclick = async () => {
+    if (b.dataset.conf !== "1") {
+      b.dataset.conf = "1"; b.classList.add("conf");
+      b.textContent = b.dataset.emJogo ? "Apagar a campanha em jogo?" : "Apagar mesmo?"; return;
+    }
+    corpo.querySelectorAll("button").forEach(x => x.disabled = true);
+    const r = await postar("/api/apagar-campanha", { id: b.dataset.apagar });
+    if (r.erro) { $("#campanhaErro").style.color = ""; $("#campanhaErro").textContent = r.erro; abrirCampanha(); return; }
+    if (!b.dataset.emJogo) { abrirCampanha(); return; }
+    $("#janelaCampanha").hidden = true;
+    versao = 0; ultimoConteudo = ""; anterior = {};
+    if (GRUPO) return;                     /* o grupo inteiro recarrega pelo evento "recarregar" */
+    await carregarHistorico(); atualizarFicha(); talvezEscolherCronica();
+  });
 }
 async function trocarCampanha(dados) {
   $("#campanhaCorpo").querySelectorAll("button").forEach(b => b.disabled = true);

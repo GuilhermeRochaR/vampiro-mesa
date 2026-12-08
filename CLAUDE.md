@@ -54,7 +54,10 @@ anote a página e um resumo de uma linha.
      é sucesso automático mínimo, sem rolar (p. 193).
    - **Antes de rolar**, pergunte se o jogador quer gastar Força de Vontade (1 por turno, p. 137)
      e se alguma especialização se aplica. Em combate rápido, pode perguntar uma vez por cena.
-   - Role: `py -3.12 ferramentas/rolar.py teste PARADA DIF [--esp] [--fdv] --motivo "..."`
+   - Role: `py -3.12 ferramentas/rolar.py teste PARADA DIF [--esp] [--fdv] [--jogador "Nome"] --motivo "..."`
+     **Rolagem do personagem de um jogador: sempre com `--jogador "Nome do personagem"`** (no grupo, o nome do jogador
+     ou do personagem). Na interface, é o jogador quem toca em "Rolar os dados" (ou rolam sozinhos, se ele ligou isso
+     nas configurações). Sem `--jogador` = rolagem de NPC, que cai sozinha. O resultado já vale ao rolar: narre normalmente.
      Cada rolagem num comando só seu (sem `;`, `&&` nem outros comandos juntos): a interface transforma a saída
      em dados animados e mostraria junto qualquer outra coisa impressa.
    - Narre a consequência do resultado. Falha crítica = algo dá errado de verdade.

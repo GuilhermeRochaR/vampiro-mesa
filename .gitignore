@@ -1,6 +1,7 @@
 # ---- Dados de cada mesa (nunca vão para o GitHub; cada jogador tem os seus) ----
 /campanha/
 /campanhas-salvas/
+/lixeira/
 /personagens/*
 !/personagens/ficha-modelo.md
 /ferramentas/vozes.json

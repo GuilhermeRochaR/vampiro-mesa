@@ -407,10 +407,39 @@ def resumo_ferramenta(nome, entrada):
     return "outro", nome
 
 
-def para_da_rolagem(cmd):
-    m = re.search(r'--para[\s=]+"([^"]*)"', cmd) or re.search(r"--para[\s=]+'([^']*)'", cmd) \
-        or re.search(r"--para[\s=]+(\S+)", cmd)
+def arg_do_comando(cmd, nome):
+    m = re.search(rf'--{nome}[\s=]+"([^"]*)"', cmd) or re.search(rf"--{nome}[\s=]+'([^']*)'", cmd) \
+        or re.search(rf"--{nome}[\s=]+(\S+)", cmd)
     return m.group(1).strip() if m else ""
+
+
+def para_da_rolagem(cmd):
+    return arg_do_comando(cmd, "para")
+
+
+def dono_da_rolagem(cmd):
+    """De quem é a rolagem: no grupo, o nome do jogador; no solo, "eu". "" = rolagem de NPC (os dados rolam sozinhos).
+    O Narrador marca com --jogador "Nome"; se esquecer, vale o nome do personagem no --motivo (se só um casar)."""
+    explicito = normalizar(arg_do_comando(cmd, "jogador"))
+    motivo = normalizar(arg_do_comando(cmd, "motivo"))
+
+    def cita(nome):
+        return bool(nome) and re.search(rf"\b{re.escape(nome)}\b", motivo) is not None
+    if not MODO_GRUPO:
+        if explicito:
+            return "eu"
+        f = ficha_atual()
+        nome = normalizar((ler_ficha(f) or {}).get("nome", "")).split(" ")[0] if f else ""
+        return "eu" if cita(nome) else ""
+    with cond:
+        if explicito:
+            for alvo in (explicito, explicito.split(" ")[0]):
+                for n in jogadores:
+                    if alvo in nomes_do_jogador(n):
+                        return n
+            return ""
+        achados = [n for n in jogadores if any(cita(c) for c in nomes_do_jogador(n))]
+        return achados[0] if len(achados) == 1 else ""
 
 
 def comando_claude(sessao_nova, arq_sessao=None):
@@ -518,7 +547,8 @@ def conversar(texto, escrever, sessao_nova=False, salvar=True, arq_sessao=None, 
                         if cat in ("voz", "musica"):
                             continue
                         if cat == "dados":
-                            dados_pendentes[bloco.get("id")] = para_da_rolagem(bloco.get("input", {}).get("command", ""))
+                            cmd = bloco.get("input", {}).get("command", "")
+                            dados_pendentes[bloco.get("id")] = (para_da_rolagem(cmd), dono_da_rolagem(cmd))
                             continue
                         ev_f = {"cat": cat, "texto": desc}
                         para = para_da_rolagem(bloco.get("input", {}).get("command", "")) if cat == "nota" else ""
@@ -534,10 +564,12 @@ def conversar(texto, escrever, sessao_nova=False, salvar=True, arq_sessao=None, 
                         if isinstance(conteudo, list):
                             conteudo = "\n".join(c.get("text", "") for c in conteudo if isinstance(c, dict))
                         saida = str(conteudo or "").strip()
-                        para = dados_pendentes.pop(bloco["tool_use_id"])
-                        ev_dado = {"cat": "dados", "texto": saida}
+                        para, dono = dados_pendentes.pop(bloco["tool_use_id"])
+                        ev_dado = {"cat": "dados", "texto": saida, "id": bloco["tool_use_id"]}
                         if para:
                             ev_dado["para"] = para
+                        if dono:
+                            ev_dado["dono"] = dono      # rolagem de um jogador: ele toca para rolar
                         ferramentas.append(ev_dado)
                         escrever(dict(ev_dado, tipo="dados"))
             elif tipo == "result" and ev.get("is_error"):
@@ -570,6 +602,7 @@ narracao_atual = None      # FiltroPrivado da narração em andamento
 falhas_login = []
 tunel = {"url": "", "proc": None}
 timer_fechar = None
+rolagens_pendentes = {}    # id da rolagem -> {"dono", "para"}: esperando o dono tocar em "Rolar os dados"
 
 
 def publicar(ev):
@@ -765,7 +798,7 @@ def montar_pedido(num, acoes):
     if faltou:
         linhas.append("Não declararam nada nesta rodada: " + ", ".join(faltou) + ".")
     linhas += ["", "(Siga a seção \"Modo grupo\" do CLAUDE.md: o que for só de um jogador vai em "
-                   "[privado: Nome] ... [/privado]; rolagem privada com --para \"Nome\"; anotação privada com "
+                   "[privado: Nome] ... [/privado]; rolagem de personagem com --jogador \"Nome\" (o jogador toca para rolar); rolagem privada com --para \"Nome\"; anotação privada com "
                    "anotar.py --para \"Nome\".)"]
     return "\n".join(linhas)
 
@@ -811,6 +844,8 @@ def narrar(pedido):
         publicar({"tipo": "narr_inicio"})
 
         def saida(ev):
+            if ev.get("tipo") == "dados" and ev.get("dono"):
+                ev["espera"] = esperar_rolagem(ev)
             if ev.get("tipo") != "fim":     # o "fim" sai depois de esvaziar o filtro
                 filtro(ev)
         try:
@@ -828,6 +863,46 @@ def narrar(pedido):
         publicar({"tipo": "fim"})
         publicar({"tipo": "rodada"})
     verificar_fechamento()   # quem declarou durante a narração já conta para a próxima rodada
+
+
+def esperar_rolagem(ev):
+    """Rolagem de um jogador: espera ele tocar para rolar, a não ser que ele tenha ligado a rolagem automática."""
+    with cond:
+        j = jogadores.get(ev["dono"])
+        if not ev.get("id") or (j and j.get("rolar_sozinho")):
+            return False
+        rolagens_pendentes[ev["id"]] = {"dono": ev["dono"], "para": ev.get("para", "")}
+        while len(rolagens_pendentes) > 200:
+            rolagens_pendentes.pop(next(iter(rolagens_pendentes)))
+        return True
+
+
+def rolar_dados(nome, ident):
+    """O dono (ou o anfitrião, por quem não está na mesa) rola: todos veem os dados caírem."""
+    with cond:
+        r = rolagens_pendentes.get(ident)
+        if not r:
+            return ""                        # já rolada
+        if r["dono"] != nome and not jogadores.get(nome, {}).get("anfitriao"):
+            return f"Essa rolagem é de {r['dono']}: é ele quem rola."
+        rolagens_pendentes.pop(ident)
+        publicar({"tipo": "rolou", "id": ident, "por": nome, "para": r["para"]})
+    return ""
+
+
+def mudar_rolagem_automatica(nome, ligar):
+    """Preferência de cada jogador, guardada com o nome dele. Ligar rola na hora o que estava esperando."""
+    with cond:
+        jogadores[nome]["rolar_sozinho"] = ligar
+        registro = ler_json(JOGADORES_GRUPO) or {}
+        r = registro.get(normalizar(nome))
+        if r is not None:
+            r["rolar_sozinho"] = ligar
+            gravar_json(JOGADORES_GRUPO, registro)
+        if ligar:
+            for ident in [i for i, r in rolagens_pendentes.items() if r["dono"] == nome]:
+                r = rolagens_pendentes.pop(ident)
+                publicar({"tipo": "rolou", "id": ident, "por": nome, "para": r["para"]})
 
 
 def falar_mesa(nome, texto):
@@ -868,14 +943,16 @@ def historico_grupo(nome):
     if f:
         andamento = {"segmentos": [s for s in list(f.segmentos) if pode_ver(nome, s["para"])],
                      "ferramentas": [x for x in list(f.ferramentas) if pode_ver(nome, x.get("para"))]}
+    with cond:
+        pendentes = list(rolagens_pendentes)
     return {"mensagens": msgs, "ultimo": ult, "andamento": andamento, "rodada": estado_rodada(nome),
-            "eu": dados_jogador(nome), "campanha_vazia": mesa.campanha_vazia()}
+            "eu": dados_jogador(nome), "campanha_vazia": mesa.campanha_vazia(), "pendentes": pendentes}
 
 
 def dados_jogador(nome):
     j = jogadores[nome]
     return {"nome": nome, "ficha": j.get("ficha", ""), "personagem": j.get("personagem", ""),
-            "anfitriao": bool(j.get("anfitriao"))}
+            "anfitriao": bool(j.get("anfitriao")), "rolar_sozinho": bool(j.get("rolar_sozinho"))}
 
 
 # ------------------------------------------------ de quem é cada ficha (modo grupo)
@@ -1036,7 +1113,8 @@ def entrar(corpo):
             return "", "", (f"O nome {r.get('nome', nome)} já é de outro aparelho nesta mesa. Se é você num celular "
                             "ou navegador novo, peça ao anfitrião para liberar o seu nome (Convidar → Jogadores). "
                             "Se não, entre com outro nome.")
-        registro[k] = {"nome": nome, "marca": marca_aparelho(aparelho), "visto": time.strftime("%Y-%m-%d %H:%M")}
+        registro[k] = {"nome": nome, "marca": marca_aparelho(aparelho), "visto": time.strftime("%Y-%m-%d %H:%M"),
+                       "rolar_sozinho": bool((r or {}).get("rolar_sozinho"))}
         gravar_json(JOGADORES_GRUPO, registro)
         if j:
             tokens.pop(j["token"], None)
@@ -1047,7 +1125,8 @@ def entrar(corpo):
                 lembrada = ""                        # o anfitrião passou essa ficha para outro
             j = {"ficha": lembrada,
                  "personagem": (ler_ficha(PERSONAGENS / lembrada) or {}).get("nome", "") if lembrada else ""}
-        j.update(token=token, anfitriao=anfitriao or bool(j.get("anfitriao")), visto=agora)
+        j.update(token=token, anfitriao=anfitriao or bool(j.get("anfitriao")), visto=agora,
+                 rolar_sozinho=registro[k]["rolar_sozinho"])
         jogadores[nome] = j
         tokens[token] = nome
         publicar({"tipo": "rodada"})
@@ -1082,7 +1161,7 @@ def info_campanhas():
     vazia = mesa.campanha_vazia()
     atual = None if vazia else mesa.id_atual()
     salvas = sorted([p for p in mesa.SALVAS.glob("*") if p.is_dir()]) if mesa.SALVAS.exists() else []
-    return {"vazia": vazia, "atual": None if vazia else mesa.resumo(CAMPANHA),
+    return {"vazia": vazia, "atual": None if vazia else mesa.resumo(CAMPANHA), "id_atual": atual,
             "salvas": [{"id": p.name, "resumo": mesa.resumo(p / "campanha"), "modo": modo_da_pasta(p / "campanha")}
                        for p in salvas if p.name != atual and (p / "campanha").is_dir()],
             "modo_mesa": modo_mesa(),
@@ -1295,9 +1374,9 @@ def proxima_rodada():
     return (max(nums) if nums else 0) + 1
 
 
-def trocar_campanha(acao, ident=""):
+def trocar_campanha(acao, ident="", apagar_atual=False):
     """acao "nova": guarda a atual e começa do zero; "carregar": guarda a atual e abre a guardada `ident`.
-    Devolve (pedido para o Narrador, erro)."""
+    apagar_atual: em vez de guardar a atual, manda ela para a lixeira. Devolve (pedido para o Narrador, erro)."""
     global timer_fechar
     if not trava.acquire(blocking=False):
         return "", "Espere o Narrador terminar de responder."
@@ -1314,7 +1393,9 @@ def trocar_campanha(acao, ident=""):
             return "", "Ação desconhecida."
         # campanha em branco não é guardada: as fichas já feitas para ela seguem para a próxima
         soltas = {f.name: f.read_bytes() for f in mesa.fichas()} if mesa.campanha_vazia() else {}
-        mesa.guardar_atual()
+        copia = mesa.guardar_atual()
+        if apagar_atual and copia:
+            para_lixeira(copia, "campanha-" + copia.name)
         if pasta:
             mesa.carregar(pasta)
         else:
@@ -1336,10 +1417,81 @@ def trocar_campanha(acao, ident=""):
                     j.update(ficha=lembrada, personagem=(ler_ficha(PERSONAGENS / lembrada) or {}).get("nome", "")
                              if lembrada else "")
                 rodada.update(numero=proxima_rodada(), acoes={}, narrando=False)
+                rolagens_pendentes.clear()
                 publicar({"tipo": "recarregar"})
         return (mesa.PEDIDO_NOVA if acao == "nova" else mesa.PEDIDO_CONTINUAR), ""
     finally:
         trava.release()
+
+
+# ---------------------------------------------------------------- apagar (só o anfitrião; vai para a lixeira)
+
+LIXEIRA = RAIZ / "lixeira"
+
+
+def para_lixeira(origem, nome):
+    """Nada é apagado de vez: vai para lixeira/<data>-<nome> (dá para recuperar copiando de volta)."""
+    LIXEIRA.mkdir(exist_ok=True)
+    destino = LIXEIRA / f"{time.strftime('%Y-%m-%d_%H%M%S')}-{nome}"
+    shutil.move(str(origem), str(destino))
+    return destino
+
+
+def apagar_ficha(arquivo):
+    arq = PERSONAGENS / pathlib.Path(str(arquivo or "")).name
+    if arq.suffix != ".md" or arq.name == mesa.FICHA_MODELO or not arq.exists():
+        return "Ficha não encontrada."
+    if not trava.acquire(blocking=False):
+        return "Espere o Narrador terminar de responder."
+    try:
+        try:
+            para_lixeira(arq, "ficha-" + arq.name)
+        except OSError as e:
+            return f"Não consegui apagar a ficha: {e}"
+        donos = ler_json(CAMPANHA / DONOS_FICHAS)
+        if donos and donos.pop(arq.name, None) is not None:
+            gravar_json(CAMPANHA / DONOS_FICHAS, donos)
+        usadas = ler_fichas_grupo()
+        if arq.name in usadas.values():
+            gravar_json(CAMPANHA / FICHAS_GRUPO, {k: v for k, v in usadas.items() if v != arq.name})
+        try:
+            if (CAMPANHA / MARCA_PERSONAGEM).read_text(encoding="utf-8").strip() == arq.name:
+                (CAMPANHA / MARCA_PERSONAGEM).unlink()
+        except OSError:
+            pass
+        if MODO_GRUPO:
+            with cond:
+                for j in jogadores.values():       # quem jogava com ela fica sem ficha até escolher outra
+                    if j.get("ficha") == arq.name:
+                        j.update(ficha="", personagem="")
+                publicar({"tipo": "rodada"})
+    finally:
+        trava.release()
+    return ""
+
+
+def apagar_campanha(ident):
+    """Apaga uma campanha guardada, ou a em jogo (a mesa fica sem campanha, sem guardar). Devolve erro."""
+    global cronica_escolhida
+    ident = pathlib.Path(str(ident or "")).name
+    em_jogo = None if mesa.campanha_vazia() else mesa.id_atual()
+    if not ident:
+        return "Campanha não encontrada."
+    if ident == em_jogo:
+        _, erro = trocar_campanha("nova", apagar_atual=True)
+        if erro:
+            return erro
+        if not MODO_GRUPO:
+            cronica_escolhida = False        # no solo, a mesa pergunta de novo qual crônica jogar
+        return ""
+    pasta = mesa.SALVAS / ident
+    if not (pasta / "campanha").is_dir():
+        return "Campanha não encontrada."
+    try:
+        para_lixeira(pasta, "campanha-" + ident)
+    except OSError as e:
+        return f"Não consegui apagar a campanha: {e}"
+    return ""
 
 
 def abrir_sessao(nome):
@@ -1817,6 +1969,14 @@ class Manipulador(BaseHTTPRequestHandler):
                 os.utime(arq)
                 self.responder(200, {"ok": True})
             return
+        if caminho == "/api/apagar-ficha":
+            erro = apagar_ficha(corpo.get("arquivo"))
+            self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True})
+            return
+        if caminho == "/api/apagar-campanha":
+            erro = apagar_campanha(corpo.get("id"))
+            self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True})
+            return
         if caminho == "/api/cronica":
             pedido, erro = escolher_cronica(None, corpo)
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "pedido": pedido})
@@ -1935,6 +2095,12 @@ class Manipulador(BaseHTTPRequestHandler):
         elif caminho == "/api/notas":
             erro = mexer_nota(nome, corpo)
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "notas": notas_visiveis(nome)})
+        elif caminho == "/api/rolar":
+            erro = rolar_dados(nome, str(corpo.get("id") or ""))
+            self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True})
+        elif caminho == "/api/pref":
+            mudar_rolagem_automatica(nome, bool(corpo.get("rolar_sozinho")))
+            self.responder(200, {"ok": True, "eu": dados_jogador(nome)})
         elif caminho == "/api/duvida":
             self.fluxo_duvida(nome, corpo)
         elif caminho == "/api/sair":
@@ -1982,6 +2148,12 @@ class Manipulador(BaseHTTPRequestHandler):
                         j.update(ficha="", personagem="")
                 publicar({"tipo": "rodada"})
             self.responder(200, {"ok": True})
+        elif caminho == "/api/apagar-ficha":
+            erro = apagar_ficha(corpo.get("arquivo"))
+            self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "eu": dados_jogador(nome)})
+        elif caminho == "/api/apagar-campanha":
+            erro = apagar_campanha(corpo.get("id"))
+            self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True})
         elif caminho == "/api/liberar-jogador" and anfitriao:
             erro = liberar_jogador(str(corpo.get("nome") or ""))
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True})
