@@ -1493,6 +1493,7 @@ $("#botaoFicha").addEventListener("click", () => document.body.classList.toggle(
 const NOMES_ESFORCO = { low: "baixo", medium: "médio", high: "alto", xhigh: "muito alto", max: "máximo" };
 function mostrarNarrador(c) {
   definirEstilo(c.estilo_desenho);
+  if (NO_PC && "trilha_no_pc" in c) TRILHA.doPC(c);
   $("#narradorTopo").textContent = c.provedor === "deepseek"
     ? "DeepSeek · " + (c.modelo_deepseek || "deepseek-chat")
     : "Claude · " + (c.modelo_claude || "padrão") + (c.esforco ? " · " + NOMES_ESFORCO[c.esforco] : "");
@@ -1506,6 +1507,10 @@ async function abrirConfig() {
   $("#cfgTrilha").checked = !!PREF.trilha; $("#cfgVolume").value = PREF.trilhaVol; $("#cfgVolumeNum").textContent = PREF.trilhaVol + "%";
   $("#cfgVerIlustra").checked = PREF.ilustra !== false;
   const c = await (await api("/api/config")).json();
+  if (NO_PC && "trilha_no_pc" in c) {        /* no PC da mesa: a chave e o volume são os do tocador do PC */
+    TRILHA.doPC(c); $("#cfgTrilha").checked = TRILHA.ligada();
+    $("#cfgVolume").value = TRILHA.volPC; $("#cfgVolumeNum").textContent = TRILHA.volPC + "%";
+  }
   $("#cfgNova").checked = !!c.nova_conversa_ao_iniciar;
   $("#cfgVoz").checked = !!c.voz_narrador;
   $("#cfgMic").checked = !!c.microfone;
@@ -2821,7 +2826,11 @@ if (window.visualViewport) {
 /* ---------------- trilha sonora neste aparelho: segue o clima que o Narrador escolhe ---------------- */
 const TRILHA = {
   ctx: null, mestre: null, els: [], ganhos: [], atual: 0, estado: null, chave: "", fila: [], pos: 0, destravado: false,
-  ligada() { return !!PREF.trilha; },
+  /* aberta no próprio PC da mesa: quem toca é o tocador do PC (trilha.py), não o navegador. O botão, a chave e o
+     volume daqui ligam, desligam e ajustam esse tocador (a opção "Tocar a trilha também no PC") */
+  pc: null, volPC: 18, _tv: null,
+  doPC(c) { this.pc = c.trilha_no_pc !== false; this.volPC = Math.round((+c.trilha_volume || 0) * 100); this.atualizar(); },
+  ligada() { return NO_PC && this.pc !== null ? this.pc : !!PREF.trilha; },
   vol() { return Math.max(0, Math.min(100, +PREF.trilhaVol || 0)) / 100; },
   temMusica() { return !!(this.estado && this.estado.faixas && this.estado.faixas.length); },
   /* precisa de um toque: navegadores só tocam som depois que a pessoa mexe na página */
@@ -2845,6 +2854,13 @@ const TRILHA = {
   atualizar() {
     const chave = this.temMusica() ? this.estado.usado + "|" + this.estado.faixas.length : "";
     const b = $("#botaoTrilha");
+    if (NO_PC && this.pc !== null) {          /* PC da mesa: o navegador fica quieto (senão tocaria em dobro) */
+      this.silenciar(); this.chave = "";
+      b.classList.remove("pedindo"); b.classList.toggle("desligada", !this.pc); b.classList.toggle("tocando", this.pc && !!chave);
+      b.title = !this.pc ? "Trilha sonora do PC: desligada (toque para ligar)"
+        : !chave ? "Trilha sonora do PC: ligada (sem música na cena agora)" : "Trilha do PC: " + this.estado.clima + " (toque para desligar)";
+      return;
+    }
     b.classList.toggle("desligada", !this.ligada());
     b.classList.toggle("pedindo", this.ligada() && !!chave && !this.destravado);
     b.classList.toggle("tocando", this.ligada() && !!chave && this.destravado);
@@ -2881,21 +2897,34 @@ const TRILHA = {
     this.els.forEach((a, i) => { this.rampa(i, 0, 2); clearTimeout(a._p); a._p = setTimeout(() => a.pause(), 2200); });
   },
   volume() {
+    if (NO_PC && this.pc !== null) {          /* volume do tocador do PC (espera parar de arrastar) */
+      this.volPC = +PREF.trilhaVol; clearTimeout(this._tv);
+      this._tv = setTimeout(() => postar("/api/config", { trilha_volume: this.volPC / 100 }), 250); return;
+    }
     if (this.mestre) this.mestre.gain.value = this.vol();
     else this.els.forEach((a, i) => { if (i === this.atual && !a.paused) try { a.volume = this.vol(); } catch (e) {} });
   },
-  ligar(sim) { PREF.trilha = sim; salvarPref(); if (sim) this.preparar(); this.chave = ""; this.atualizar(); $("#cfgTrilha").checked = sim; },
+  ligar(sim) {
+    if (NO_PC && this.pc !== null) {          /* liga/desliga o tocador do PC na hora */
+      this.pc = sim; this.atualizar(); $("#cfgTrilha").checked = sim; $("#cfgTrilhaPC").checked = sim;
+      postar("/api/config", { trilha_no_pc: sim }); return;
+    }
+    PREF.trilha = sim; salvarPref(); if (sim) this.preparar(); this.chave = ""; this.atualizar(); $("#cfgTrilha").checked = sim;
+  },
 };
 $("#botaoTrilha").addEventListener("click", () => {
-  if (!TRILHA.ligada()) TRILHA.ligar(true);
+  if (NO_PC && TRILHA.pc !== null) TRILHA.ligar(!TRILHA.pc);
+  else if (!TRILHA.ligada()) TRILHA.ligar(true);
   else if (!TRILHA.destravado && TRILHA.temMusica()) { TRILHA.preparar(); TRILHA.chave = ""; TRILHA.atualizar(); }
   else TRILHA.ligar(false);
 });
 /* qualquer toque na página destrava o som (se a trilha estiver ligada neste aparelho) */
 document.addEventListener("pointerdown", () => {
+  if (NO_PC && TRILHA.pc !== null) return;
   if (TRILHA.ligada() && !TRILHA.destravado && TRILHA.temMusica()) { TRILHA.preparar(); TRILHA.chave = ""; TRILHA.atualizar(); }
 }, { capture: true });
 $("#cfgTrilha").addEventListener("change", e => TRILHA.ligar(e.target.checked));
+$("#cfgTrilhaPC").addEventListener("change", e => { if (NO_PC && TRILHA.pc !== null) { TRILHA.pc = e.target.checked; $("#cfgTrilha").checked = e.target.checked; TRILHA.atualizar(); } });
 $("#cfgVolume").addEventListener("input", e => { PREF.trilhaVol = +e.target.value; $("#cfgVolumeNum").textContent = PREF.trilhaVol + "%"; TRILHA.volume(); salvarPref(); });
 function aplicarIlustra() { document.body.classList.toggle("sem-ilustra", !PREF.ilustra); }
 $("#cfgVerIlustra").addEventListener("change", e => { PREF.ilustra = e.target.checked; salvarPref(); aplicarIlustra(); });

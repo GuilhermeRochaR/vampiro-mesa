@@ -109,6 +109,7 @@ def config_publica():
     cfg.pop("chave_anfitriao", None)
     cfg["tem_chave_imagens"] = bool(cfg.pop("chave_imagens", ""))
     cfg["tem_chave_deepseek"] = bool(chave)
+    cfg["trilha_volume"] = float(trilha.ler_config().get("volume", 0.18))   # volume do tocador do PC
     return cfg
 
 
@@ -133,6 +134,15 @@ def salvar_config(novo):
         cfg["nova_conversa_ao_iniciar"] = bool(novo["nova_conversa_ao_iniciar"])
     if "chave_imagens" in novo and str(novo.get("chave_imagens") or "").strip():
         cfg["chave_imagens"] = re.sub(r"[^\w.\-]", "", str(novo["chave_imagens"]))[:200]
+    if "trilha_volume" in novo:                  # volume do tocador do PC (fica na config da trilha)
+        try:
+            vol = max(0.0, min(1.0, float(novo["trilha_volume"])))
+            tcfg = trilha.ler_config()
+            tcfg["volume"] = vol
+            trilha.salvar_config(tcfg)
+            trilha.enviar({"cmd": "volume", "volume": vol}, espera=1.0)
+        except (TypeError, ValueError, OSError):
+            pass
     if novo.get("gerador_imagens") in ("pollinations", "claude"):
         cfg["gerador_imagens"] = novo["gerador_imagens"]
     if novo.get("estilo_desenho") in ESTILOS_DESENHO:
@@ -3106,6 +3116,39 @@ def preparar_grupo(args):
     return cfg
 
 
+def fechar_tocador():
+    """Fecha o tocador da trilha do PC (ele roda à parte e ficaria tocando depois que a mesa fecha)."""
+    if fechar_tocador.feito:
+        return
+    fechar_tocador.feito = True
+    try:
+        trilha.enviar({"cmd": "desligar"}, espera=1.5)
+    except Exception:
+        pass
+
+
+fechar_tocador.feito = False
+
+
+def ao_encerrar():
+    """Fechar a janela da mesa (ou Ctrl+C, sair do Windows, desligar o PC) também fecha o tocador do PC."""
+    atexit.register(fechar_tocador)
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+        from ctypes import wintypes
+        tipo = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.DWORD)
+
+        def aviso_do_windows(_evento):        # chega numa thread própria; o Windows dá ~5 s antes de encerrar
+            fechar_tocador()
+            return False                      # segue o encerramento normal
+        ao_encerrar.ref = tipo(aviso_do_windows)   # precisa continuar existindo enquanto a mesa roda
+        ctypes.windll.kernel32.SetConsoleCtrlHandler(ao_encerrar.ref, True)
+    except Exception:
+        pass
+
+
 def main():
     global pedido_inicial, cronica_escolhida
     if hasattr(sys.stdout, "reconfigure"):
@@ -3152,6 +3195,7 @@ def main():
         preferencias.abrir_ao_iniciar()
     except Exception:
         pass
+    ao_encerrar()
     if cronica_escolhida:
         retomar_trilha()
     threading.Thread(target=seguro.copia_de_seguranca, daemon=True).start()
