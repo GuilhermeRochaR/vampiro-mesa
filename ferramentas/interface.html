@@ -180,6 +180,9 @@ details .txt { white-space: pre-wrap; font-size: 14.5px; color: var(--suave); ma
 #config .acoes { display: flex; gap: 10px; justify-content: flex-end; align-items: center; margin-top: 22px; }
 #config .acoes button { height: 42px; }
 #config .status { flex: 1; font-size: 14px; color: var(--ok); }
+#config .sub-cfg { margin: -4px 0 10px 54px; } #config .sub-cfg label.campo { margin-top: 8px; font-size: 14px; }
+#config .sub-cfg select { font-size: 14.5px; }
+.ilustra.desenho { background: #ece6da; } .ilustra.desenho img { filter: none; }
 #config h3 { font-family: var(--titulo); color: var(--ouro); font-weight: 500; font-size: 14px; letter-spacing: .1em;
   margin: 24px 0 6px; padding-top: 16px; border-top: 1px solid var(--linha); }
 .modelo { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--linha); }
@@ -198,7 +201,8 @@ body:not(.grupo) .so-grupo { display: none !important; }
 body.grupo .so-solo { display: none !important; }
 body.grupo:not(.anfitriao) .so-anfitriao { display: none !important; }
 #euTopo { color: var(--suave); font-size: 14px; white-space: nowrap; }
-#topo button.sec.mini { height: 36px; padding: 0 12px; font-size: 13px; }
+#topo button.sec.mini { height: 36px; padding: 0 12px; font-size: 13px; white-space: nowrap; flex: none; }
+@media (max-width: 1380px) { #narradorTopo { display: none; } #topo { gap: 8px; } #topo button.sec.mini { padding: 0 9px; } }
 .quem { display: block; font-family: var(--titulo); font-size: 12px; letter-spacing: .08em; color: var(--ouro); margin-bottom: 3px; white-space: normal; }
 .msg.jogador.privada { border-style: dashed; border-color: #6b4b52; }
 .msg.jogador.oculta { color: var(--fraco); font-style: italic; }
@@ -443,6 +447,85 @@ body.texto-1 { --fs-leitura: 15px; } body.texto-3 { --fs-leitura: 20px; } body.t
 .tamanhos button.ativa { border-color: var(--ouro); color: var(--ouro); background: var(--painel2); }
 .tamanhos button:hover { background: var(--painel2); }
 
+/* ---------- ilustrações na narração ---------- */
+.ilustra { margin: 4px 0 18px; border: 1px solid var(--linha); border-radius: 6px; overflow: hidden; background: #0a0909;
+  aspect-ratio: 3 / 2; max-height: 60vh; position: relative; }
+.ilustra img { display: block; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.12) brightness(.95); cursor: zoom-in;
+  animation: revelar 1.2s ease-out; }
+@keyframes revelar { from { opacity: 0; filter: grayscale(1) blur(6px); } to { opacity: 1; } }
+.ilustra .esboco { position: absolute; inset: 0; display: grid; place-items: center; color: var(--fraco); font-style: italic; font-size: 15px;
+  background: repeating-linear-gradient(135deg, #121011 0 9px, #161314 9px 18px); }
+.ilustra .esboco span { animation: pisca 1.6s infinite; }
+.ilustra.falhou { display: none; }
+body.sem-ilustra .ilustra { display: none; }
+#zoomImg { position: fixed; inset: 0; z-index: 70; background: #000e; display: grid; place-items: center; padding: 12px; cursor: zoom-out; }
+#zoomImg img { max-width: 100%; max-height: 100%; filter: grayscale(1) contrast(1.12); border-radius: 4px; }
+
+/* ---------- cochichos e entregas entre jogadores ---------- */
+.msg.cochicho { border: 1px dashed #5b4a7a; background: #17131d; border-radius: 12px; padding: 8px 14px; max-width: 82%; width: fit-content;
+  white-space: pre-wrap; font-size: 16px; margin-bottom: 16px; }
+.linha-jogador .msg.cochicho { border-radius: 12px 12px 4px 12px; }
+.msg.cochicho .quem { color: #b9a4dd; }
+.msg.cochicho .meta-c { display: block; font-family: var(--mono); font-size: 11.5px; color: var(--fraco); margin-top: 4px; }
+.msg.cochicho .meta-c a { color: #b9a4dd; cursor: pointer; margin-left: 8px; }
+.msg.entrega { font-size: 15px; color: var(--suave); margin: 0 0 14px; padding: 6px 12px; border: 1px dashed var(--linha); border-radius: 10px; width: fit-content; }
+#opcCochicho { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; font-size: 14px; color: var(--suave); }
+#opcCochicho select { background: var(--fundo); color: var(--texto); border: 1px solid #5b4a7a; border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 15px; }
+#opcCochicho label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+#opcCochicho input { accent-color: #7d62a8; }
+
+/* ---------- aba Notas: Itens | Anotações ---------- */
+.subabas { display: flex; gap: 6px; margin-bottom: 14px; }
+.subabas button { flex: 1; height: 38px; font-size: 12.5px; background: var(--fundo); color: var(--suave); border-color: var(--linha); position: relative; }
+.subabas button:hover { background: var(--painel2); color: var(--texto); }
+.subabas button.ativa { background: var(--painel2); color: var(--ouro); border-color: var(--ouro); }
+.subabas .cont { display: inline-block; min-width: 17px; height: 17px; line-height: 17px; padding: 0 4px; border-radius: 9px; background: var(--sangue-vivo);
+  color: #fff; font-family: var(--mono); font-size: 10.5px; margin-left: 5px; }
+.item-card { background: var(--painel2); border: 1px solid var(--linha); border-left: 3px solid #6b5a3a; border-radius: 8px; padding: 9px 11px 7px; margin-top: 10px; }
+.item-card.nova { animation: brilho 2.2s ease-out; }
+.item-card .nome { font-size: 16.5px; font-weight: 600; } .item-card .nome b { font-family: var(--mono); font-size: 13px; color: var(--ouro); margin-left: 6px; }
+.item-card .desc { color: var(--suave); font-size: 14.5px; margin-top: 2px; white-space: pre-wrap; word-break: break-word; }
+.item-card .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; font-family: var(--mono); font-size: 11.5px; color: var(--fraco); }
+.item-card .meta span { flex: 1; }
+.item-card .meta a { cursor: pointer; color: var(--suave); padding: 0 2px; } .item-card .meta a:hover { color: var(--texto); } .item-card .meta a.sim { color: var(--sangue-vivo); }
+.item-card input, .item-card textarea, .item-card select, .item-form input, .item-form textarea {
+  width: 100%; background: var(--fundo); color: var(--texto); border: 1px solid var(--linha); border-radius: 6px; font: inherit; font-size: 15px; padding: 6px 8px; margin-top: 5px; }
+.item-card select { width: auto; }
+.item-form summary { margin-bottom: 4px; }
+.item-form .linha { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+.item-form .linha input[type=number] { width: 80px; margin: 0; }
+.item-form button { height: 36px; font-size: 13px; padding: 0 14px; margin-left: auto; }
+
+/* ---------- trilha sonora neste aparelho ---------- */
+#botaoCelular { height: 36px; width: 40px; padding: 0; font-size: 16px; font-family: var(--serif); }
+#botaoTrilha { height: 36px; width: 40px; padding: 0; font-size: 17px; font-family: var(--serif); position: relative; }
+#botaoTrilha.tocando { color: var(--ouro); border-color: #6b5a3a; }
+#botaoTrilha.pedindo { color: #fff; border-color: var(--sangue); animation: chama 1.6s infinite; }
+#botaoTrilha.desligada { opacity: .55; }
+.volume { display: flex; align-items: center; gap: 10px; padding: 4px 0 12px 54px; border-bottom: 1px solid var(--linha); color: var(--suave); font-size: 14px; }
+.volume input { flex: 1; accent-color: var(--sangue); }
+
+/* ---------- conversa de criação de personagem ---------- */
+#janelaCriacao .caixa { width: min(760px, 96vw); height: min(86vh, 900px); display: flex; flex-direction: column; padding-bottom: 14px; }
+#criacaoEscolha .estilo { display: block; width: 100%; height: auto; text-align: left; padding: 14px 16px; margin: 10px 0 0; background: var(--painel2);
+  border: 1px solid var(--linha); color: var(--texto); font-family: var(--serif); font-size: 16px; letter-spacing: 0; border-radius: 12px; }
+#criacaoEscolha .estilo:hover { border-color: var(--ouro); background: var(--painel2); }
+#criacaoEscolha .estilo b { display: block; font-family: var(--titulo); font-weight: 500; color: var(--ouro); letter-spacing: .06em; font-size: 15px; margin-bottom: 3px; }
+#criacaoEscolha .estilo small { color: var(--suave); font-size: 14px; }
+#criacaoChat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#criacaoLista { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 2px 8px; }
+#criacaoLista .msg { margin-bottom: 14px; font-size: 16.5px; }
+#criacaoLista .msg.jogador { max-width: 88%; padding: 8px 12px; }
+#formCriacao { display: flex; gap: 8px; align-items: flex-end; border-top: 1px solid var(--linha); padding-top: 10px; }
+#textoCriacao { flex: 1; resize: none; min-height: 48px; max-height: 160px; background: var(--fundo); color: var(--texto); border: 1px solid var(--linha);
+  border-radius: 10px; padding: 11px 12px; font: inherit; font-size: 16px; line-height: 1.4; }
+#textoCriacao:focus { outline: none; border-color: var(--sangue); }
+#formCriacao button { height: 48px; }
+.criacao-topo { display: flex; align-items: center; gap: 10px; }
+.criacao-topo h2 { flex: 1; margin: 0 !important; }
+.criacao-topo button { height: 34px; font-size: 12.5px; padding: 0 12px; }
+.ficha-ok { background: #16200f; border: 1px solid #4f6b3c; color: #cfe3c1; border-radius: 10px; padding: 10px 14px; margin: 0 0 14px; font-size: 15.5px; }
+
 /* ========== CELULAR ========== */
 @media (max-width: 760px) {
   html, body { overscroll-behavior: none; }
@@ -454,7 +537,7 @@ body.texto-1 { --fs-leitura: 15px; } body.texto-3 { --fs-leitura: 20px; } body.t
   }
   #chat { display: contents; }
   #topo { grid-area: topo; padding: calc(6px + env(safe-area-inset-top)) 6px 6px 16px; gap: 6px; min-height: 52px; }
-  #topo h1, #topo .mini, #botaoConfig, #botaoFicha, #euTopo, #narradorTopo { display: none !important; }
+  #topo h1, #topo .mini, #botaoConfig, #botaoFicha, #botaoCelular, #euTopo, #narradorTopo { display: none !important; }
   #topo .cena { font-size: 14.5px; color: var(--texto); }
   #botaoMenu { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--suave); }
   #botaoMenu:active { color: var(--ouro); }
@@ -591,6 +674,19 @@ body.texto-1 { --fs-leitura: 15px; } body.texto-3 { --fs-leitura: 20px; } body.t
   .rol-botao { position: static; display: block; width: 100%; height: 48px; margin-top: 10px; font-size: 15px; border-radius: 24px; }
   .rol-espera { position: static; justify-content: space-between; margin-top: 10px; }
   .guia { padding: 16px; } .guia button { height: 46px; width: 100%; margin: 8px 0 0; }
+
+  /* peças novas no celular */
+  #botaoTrilha { width: 40px; height: 40px; border: 0; background: transparent; flex: none; }
+  .ilustra { margin: 0 -14px 16px; border-radius: 0; border-left: 0; border-right: 0; max-height: 46vh; }
+  .msg.cochicho { max-width: 92%; }
+  #opcCochicho { margin: -2px 2px 8px; order: 1; }
+  #opcCochicho select { font-size: 16px; max-width: 60vw; }
+  .item-card .meta a { padding: 6px 8px; border-radius: 8px; }
+  .item-card input, .item-card textarea, .item-form input, .item-form textarea { font-size: 16px; }
+  #janelaCriacao .caixa { height: 94%; max-height: 94%; padding-bottom: 0; }
+  #formCriacao { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  #textoCriacao { font-size: 16px; }
+  .volume { padding-left: 54px; }
 }
 
 /* toque (celular, tablet): explicações abrem com um toque, numa caixa embaixo da tela */
@@ -619,6 +715,8 @@ body.teclado #dica.folha { bottom: 12px; }
     <button class="sec mini so-anfitriao" id="botaoCampanha" type="button">Campanha</button>
     <button class="sec mini" id="botaoPersonagem" type="button">Personagem</button>
     <button class="sec mini so-anfitriao" id="botaoEncerrar" type="button" title="O Narrador faz o resumo, dá a experiência e anota onde parou">Encerrar sessão</button>
+    <button class="sec so-anfitriao" id="botaoCelular" type="button" title="Usar no celular: abra a mesa no seu celular, como anfitrião, com o PC fazendo o trabalho">📱</button>
+    <button class="sec desligada" id="botaoTrilha" type="button" title="Trilha sonora neste aparelho">♫</button>
     <button class="sec" id="botaoConfig" type="button" title="Configurações">⚙</button>
     <button class="sec" id="botaoFicha" type="button">Ficha</button>
     <button id="botaoMenu" type="button" aria-label="Menu"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
@@ -636,7 +734,12 @@ body.teclado #dica.folha { bottom: 12px; }
       <div class="opcoes-envio so-grupo">
         <label><input type="radio" name="tipoEnvio" value="acao" checked> ⚔ Ação<span class="longo">para o Narrador</span></label>
         <label><input type="radio" name="tipoEnvio" value="mesa"> 💬 Conversa da mesa<span class="longo">(o Narrador não lê)</span></label>
+        <label title="Mensagem secreta para outro jogador: os outros não veem"><input type="radio" name="tipoEnvio" value="cochicho"> 🤫 Cochicho<span class="longo">(só para um jogador)</span></label>
         <label id="rotPrivada" title="Só você e o Narrador veem. Você pode declarar uma ação pública e uma privada na mesma rodada."><input type="checkbox" id="privada"> 🔒 Ação privada<span class="longo">(só você e o Narrador)</span></label>
+      </div>
+      <div id="opcCochicho" class="so-grupo" hidden>
+        <span>Para</span><select id="cochichoPara"></select>
+        <label title="Ligado: o Narrador lê o cochicho na próxima rodada (pode usar na história). Desligado: só vocês dois sabem."><input type="checkbox" id="cochichoNarrador" checked> 📜 o Narrador fica sabendo</label>
       </div>
       <div id="sugPrivada" class="so-grupo" hidden>🔒 O Narrador falou com você em particular, então a sua próxima ação já vem marcada como privada. Desmarque se quiser responder em público.</div>
       <div class="dica so-solo">Enter envia · Shift+Enter quebra a linha · (texto entre parênteses) é fora do jogo · dúvidas de regras: aba Dúvidas, à direita</div>
@@ -653,6 +756,20 @@ body.teclado #dica.folha { bottom: 12px; }
   </nav>
   <div class="aba" id="abaFicha"><div id="fichaSel" class="so-grupo"></div><div id="fichaCorpo"><div class="vazio">Carregando a ficha…</div></div></div>
   <div class="aba" id="abaNotas" hidden>
+    <div class="subabas"><button type="button" data-sub="Itens">🎒 ITENS<span class="cont" id="contItens" hidden></span></button>
+      <button type="button" data-sub="Anotacoes" class="ativa">📜 ANOTAÇÕES</button></div>
+    <div id="subItens" hidden>
+      <details class="item-form" id="formItemCaixa"><summary>＋ Anotar um item que você tem</summary>
+        <form id="formItem">
+          <input type="text" id="itemNome" maxlength="80" placeholder="Nome do item (ex.: Faca de caça)">
+          <textarea id="itemDesc" rows="2" maxlength="400" placeholder="Descrição (opcional)"></textarea>
+          <div class="linha"><span style="color:var(--suave);font-size:14px">Quantidade</span><input type="number" id="itemQtd" min="1" max="999" value="1"><button type="submit">Anotar</button></div>
+        </form></details>
+      <div class="nota" style="color:var(--fraco);font-size:13px;margin-top:8px">O Narrador põe e tira itens daqui conforme a história (o que você ganha, compra, perde ou tem roubado).
+        Para dar um item a alguém da história, diga na cena; <span class="so-grupo">para outro jogador, toque em <b>dar</b>.</span></div>
+      <div id="listaItens"></div>
+    </div>
+    <div id="subAnotacoes">
     <form class="nota-form" id="formNota">
       <textarea id="novaNota" rows="2" placeholder="Anote algo para não esquecer…"></textarea>
       <div class="linha"><label class="so-grupo"><input type="checkbox" id="notaPrivada"> 🔒 só eu vejo</label>
@@ -660,6 +777,7 @@ body.teclado #dica.folha { bottom: 12px; }
     </form>
     <div class="nota" style="color:var(--fraco);font-size:13px;margin-top:8px">O Narrador também anota aqui o que vale lembrar (marcado com 📜). Fica guardado com a campanha.</div>
     <div id="listaNotas"></div>
+    </div>
   </div>
   <div class="aba" id="abaDuvidas" hidden>
     <div id="duvidasLista"></div>
@@ -686,6 +804,7 @@ body.teclado #dica.folha { bottom: 12px; }
     <button type="button" class="menu-item so-solo" data-alvo="#botaoGrupo"><span class="ic">👥</span><span>Jogar em grupo<small>Abre a mesa para os amigos entrarem</small></span></button>
     <button type="button" class="menu-item so-anfitriao" data-alvo="#botaoCampanha"><span class="ic">📜</span><span>Campanha<small>Nova, guardar ou carregar</small></span></button>
     <button type="button" class="menu-item" data-alvo="#botaoConfig"><span class="ic">⚙</span><span>Configurações<small>Dados, Narrador, voz</small></span></button>
+    <button type="button" class="menu-item so-anfitriao" data-alvo="#botaoCelular"><span class="ic">📱</span><span>Abrir em outro aparelho<small>Link do anfitrião (não compartilhe)</small></span></button>
     <button type="button" class="menu-item so-anfitriao" data-alvo="#botaoEncerrar"><span class="ic">🌅</span><span>Encerrar sessão<small>Resumo, experiência e onde parou</small></span></button>
     <div class="menu-titulo">TAMANHO DO TEXTO</div>
     <div class="tamanhos" id="tamanhos">
@@ -727,9 +846,12 @@ body.teclado #dica.folha { bottom: 12px; }
 <div class="janela" id="janelaFichas" hidden>
   <div class="caixa">
     <h2>SEU PERSONAGEM</h2>
-    <button type="button" class="grande" id="fichaCriar">✦ Criar um personagem novo</button>
+    <button type="button" class="grande" id="fichaCriar">✦ Criar preenchendo a ficha</button>
     <div class="nota" style="margin-top:0">Abre o assistente passo a passo (com botões de sortear). No fim, clique em
       <b>Enviar para a mesa</b> e a ficha aparece aqui sozinha.</div>
+    <button type="button" class="grande sec" id="fichaConversar" style="margin-top:12px">💬 Criar conversando com o Narrador</button>
+    <div class="nota" style="margin-top:0">O Narrador te guia: do jeito rápido (perguntas e respostas) ou detalhado (todas as opções).
+      Você pode escolher qualquer clã ou seita, mesmo fora das sugestões.</div>
     <div id="listaFichas" style="margin-top:12px"><div class="nota">Carregando…</div></div>
     <details><summary>Já tenho a ficha em texto (colar)</summary>
       <textarea id="fichaColada" placeholder="# Ficha — Nome do personagem"></textarea>
@@ -738,6 +860,42 @@ body.teclado #dica.folha { bottom: 12px; }
     <div class="acoes"><span class="erro-msg" id="fichaErro"></span>
       <button class="sec so-grupo" type="button" id="fichaSem">Ficar sem ficha por enquanto</button>
       <button class="sec" type="button" id="fichaFechar">Fechar</button></div>
+  </div>
+</div>
+
+<div class="janela" id="janelaCriacao" hidden>
+  <div class="caixa">
+    <div class="criacao-topo"><h2>CRIAR COM O NARRADOR</h2>
+      <button type="button" class="sec" id="criacaoRecomecar" hidden>Recomeçar</button>
+      <button type="button" class="sec" id="criacaoFechar">Fechar</button></div>
+    <div id="criacaoEscolha">
+      <div class="nota">Como você quer criar o seu personagem? Nas duas formas, a escolha final é sempre sua: qualquer clã, seita
+        ou Natureza do livro vale, mesmo que o Narrador não tenha sugerido.</div>
+      <button type="button" class="estilo" data-estilo="rapido"><b>⚡ RÁPIDO · PERGUNTAS E RESPOSTAS</b>
+        <small>Como nos RPGs antigos de computador: o Narrador faz umas 10 perguntas sobre quem você era e o que faria
+          numa situação difícil, e monta a ficha a partir das respostas. Depois você ajusta o que quiser.</small></button>
+      <button type="button" class="estilo" data-estilo="detalhado"><b>📖 DETALHADO · PASSO A PASSO</b>
+        <small>O Narrador apresenta cada etapa (conceito, clã, Atributos, Habilidades, Disciplinas…), explica as
+          opções e as regras, e você decide uma coisa de cada vez.</small></button>
+      <label class="campo">Já tem uma ideia? (opcional)
+        <textarea id="criacaoIdeia" rows="2" style="font-family:var(--serif);font-size:16px;min-height:60px"
+          placeholder="Ex.: uma enfermeira que foi Abraçada por um Ventrue; quero ser Brujah; um músico anarquista…"></textarea></label>
+    </div>
+    <div id="criacaoChat" hidden>
+      <div id="criacaoLista"></div>
+      <form id="formCriacao"><textarea id="textoCriacao" rows="1" placeholder="Responda ao Narrador…"></textarea>
+        <button type="submit" id="enviarCriacao">Enviar</button></form>
+    </div>
+  </div>
+</div>
+
+<div class="janela" id="janelaCelular" hidden>
+  <div class="caixa">
+    <h2>USAR NO CELULAR</h2>
+    <div id="celularCorpo"><div class="nota">Carregando…</div></div>
+    <div class="acoes"><span class="erro-msg" id="celularStatus" style="color:var(--ok)"></span>
+      <button class="sec" type="button" id="celularFechar">Fechar</button>
+      <button type="button" id="celularCopiar" disabled>Copiar link</button></div>
   </div>
 </div>
 
@@ -773,10 +931,51 @@ body.teclado #dica.folha { bottom: 12px; }
 <div id="config" hidden>
   <form class="caixa" id="formConfig">
     <h2>CONFIGURAÇÕES</h2>
+    <div class="nota" style="margin:0 0 2px;font-family:var(--titulo);letter-spacing:.14em;font-size:12px">NESTE APARELHO</div>
+    <label class="chave"><input type="checkbox" id="cfgTrilha"><span class="trilho"></span>
+      <span class="txt">Trilha sonora
+        <small>Toca aqui a música que o Narrador escolhe para a cena (troca sozinha quando o clima muda). Cada aparelho liga, desliga e ajusta o volume do seu jeito.</small></span></label>
+    <div class="volume"><span>Volume</span><input type="range" id="cfgVolume" min="0" max="100" step="1"><span id="cfgVolumeNum"></span></div>
+    <label class="chave"><input type="checkbox" id="cfgVerIlustra"><span class="trilho"></span>
+      <span class="txt">Mostrar ilustrações<small>As imagens em preto e branco que aparecem na narração.</small></span></label>
     <label class="chave"><input type="checkbox" id="cfgRolarSozinho"><span class="trilho"></span>
       <span class="txt">Rolar meus dados sozinho
         <small>Desligado: quando o Narrador pede um teste do seu personagem, os dados esperam você tocar em <b>Rolar os dados</b>. Ligado: eles caem sozinhos. Rolagens de NPC sempre caem sozinhas.</small></span></label>
     <div class="so-anfitriao">
+    <div class="nota" style="margin:18px 0 2px;font-family:var(--titulo);letter-spacing:.14em;font-size:12px">NA MESA TODA (ANFITRIÃO)</div>
+    <label class="chave"><input type="checkbox" id="cfgIlustra"><span class="trilho"></span>
+      <span class="txt">Ilustrações geradas
+        <small>Uma ilustração em preto e branco junto com a narração, no clima dos livros de Vampiro dos anos 90. Pollinations: a descrição da cena (em inglês) vai para esse serviço; de graça, no máximo uma imagem a cada 45 segundos.</small></span></label>
+    <div class="sub-cfg" id="blocoIlustra">
+      <label class="campo">Quem desenha
+        <select id="cfgGerador">
+          <option value="pollinations">Pollinations: IA de imagem, pela internet (mais realista)</option>
+          <option value="claude">O próprio Narrador (Claude) desenha: nada sai para fora</option>
+        </select></label>
+      <div id="blocoPollinations">
+        <label class="campo">Chave do Pollinations (opcional, para imagens sem espera)
+          <input type="password" id="cfgChaveImg" autocomplete="off" placeholder="deixe em branco para usar de graça"></label>
+      </div>
+      <div id="blocoDesenho">
+        <label class="campo">Estilo do desenho
+          <select id="cfgEstiloDesenho">
+            <option value="pontilhismo">Pontilhismo (pontos de tinta)</option>
+            <option value="quadradinhos">Quadradinhos (planilha preenchida)</option>
+            <option value="caracteres">Caracteres de teclado</option>
+            <option value="traco">Traço de tinta (o desenho como saiu)</option>
+          </select></label>
+        <div class="nota">O Narrador desenha a cena em formas vetoriais e cada aparelho transforma no estilo escolhido. Gasta mais
+          limite do seu plano e deixa a resposta uns segundos mais lenta (o desenho é escrito junto com a narração).</div>
+      </div>
+      <label class="campo">Quando
+        <select id="cfgFreqImg">
+          <option value="sempre">Em toda resposta do Narrador</option>
+          <option value="cenas">Só em cenas novas e momentos marcantes</option>
+        </select></label>
+    </div>
+    <label class="chave"><input type="checkbox" id="cfgTrilhaPC"><span class="trilho"></span>
+      <span class="txt">Tocar a trilha também no PC
+        <small>Desligue quando você estiver jogando de outro lugar (pelo celular): a música toca só nos aparelhos.</small></span></label>
     <label class="chave"><input type="checkbox" id="cfgVoz"><span class="trilho"></span>
       <span class="txt">Voz do Narrador
         <small>O Narrador lê a narração em voz alta, no seu PC. Precisa do modelo de voz (abaixo, em Modelos de IA local). No grupo, compartilhe o áudio numa chamada.</small></span></label>
@@ -862,10 +1061,19 @@ if (typeof dicaDisciplina === "undefined") window.dicaDisciplina = () => "";
 const $ = s => document.querySelector(s);
 let GRUPO = false, TOKEN = "", EU = null;
 async function api(url, opts = {}) {
-  opts.headers = Object.assign({ "X-Mesa": "1" }, opts.headers || {}, TOKEN ? { "X-Token": TOKEN } : {});
+  const chave = localStorage.getItem("grupoChave") || "";
+  opts.headers = Object.assign({ "X-Mesa": "1" }, opts.headers || {}, TOKEN ? { "X-Token": TOKEN } : {}, chave ? { "X-Chave": chave } : {});
   const r = await fetch(url, opts);
   if (r.status === 401 && GRUPO) { TOKEN = ""; localStorage.removeItem("grupoToken"); reentrar(); throw new Error("Entre na mesa de novo."); }
+  if (r.status === 401 && !GRUPO) { semChave(); throw new Error("Abra a mesa pelo link do anfitrião."); }
   return r;
+}
+/* mesa solo aberta de fora do PC sem a chave do anfitrião */
+function semChave() {
+  if (document.body.classList.contains("sem-chave")) return;
+  document.body.classList.add("sem-chave");
+  lista.innerHTML = '<div class="msg narrador vazio">Esta mesa está aberta só para o anfitrião. Abra pelo link que aparece no PC, no botão <b>📱</b> (Usar no celular).</div>';
+  $("#entrada").hidden = true;
 }
 const lista = $("#lista"), caixaMsgs = $("#mensagens"), campo = $("#texto");
 let ocupado = false, versao = 0, anterior = {}, ocultarZeros = true;
@@ -900,6 +1108,7 @@ function markdown(md) {
     if (t.startsWith("|")) { fecharPar(); fecharLista(); tabela.push(t); continue; } else fecharTabela();
     if (!t) { fecharPar(); fecharLista(); continue; }
     let m;
+    if ((m = t.match(/^⟦img:([0-9a-f]{12})⟧$/))) { fecharPar(); fecharLista(); html += figuraIlustracao(m[1]); continue; }
     if (/^(-{3,}|\*{3,})$/.test(t)) { fecharPar(); fecharLista(); html += "<hr>"; }
     else if ((m = t.match(/^(#{1,3})\s+(.*)/))) { fecharPar(); fecharLista(); html += `<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`; }
     else if ((m = l.match(/^\s*[-*]\s+(.*)/))) { fecharPar(); if (lista !== "ul") { fecharLista(); html += "<ul>"; lista = "ul"; } html += `<li>${inline(m[1])}</li>`; }
@@ -910,6 +1119,100 @@ function markdown(md) {
   fecharPar(); fecharLista(); fecharTabela();
   return html;
 }
+
+/* ---------------- ilustrações: ⟦img:id⟧ na narração; a imagem fica pronta alguns segundos depois ---------------- */
+const IMGS = {};                    /* id -> "ok" | "erro" | "esperando" */
+const TIPOS = {};                   /* id -> "jpg" (Pollinations) | "svg" (desenho do Claude) */
+const FONTES = {};                  /* "id:estilo" -> imagem pronta no estilo escolhido (desenho do Claude) */
+let ESTILO_DESENHO = "pontilhismo";
+function fonteImg(id) { return TIPOS[id] === "svg" ? (FONTES[id + ":" + ESTILO_DESENHO] || `/imagens/${id}.svg`) : `/imagens/${id}.jpg`; }
+function figuraIlustracao(id) {
+  const cls = TIPOS[id] === "svg" ? ` desenho est-${ESTILO_DESENHO}` : "";
+  if (IMGS[id] === "ok") return `<figure class="ilustra${cls}" data-img="${id}"><img src="${fonteImg(id)}" alt="Ilustração da cena"></figure>`;
+  if (IMGS[id] === "erro") return "";
+  if (!IMGS[id]) { IMGS[id] = "esperando"; esperarIlustracao(id); }
+  return `<figure class="ilustra" data-img="${id}"><div class="esboco"><span>✒ esboçando a cena…</span></div></figure>`;
+}
+function mostrarIlustracao(id) {
+  document.querySelectorAll(`figure[data-img="${id}"]`).forEach(f => {
+    f.className = "ilustra" + (TIPOS[id] === "svg" ? ` desenho est-${ESTILO_DESENHO}` : "");
+    const img = new Image(); img.alt = "Ilustração da cena"; img.src = fonteImg(id); f.innerHTML = ""; f.appendChild(img);
+  });
+}
+async function esperarIlustracao(id, tentativa = 0) {
+  let e = null;
+  try { e = await (await fetch(`/imagens/${id}.estado`)).json(); } catch (x) {}
+  if (e && e.pronta) {
+    TIPOS[id] = e.tipo || "jpg";
+    if (TIPOS[id] === "svg") await prepararDesenho(id);
+    else await new Promise(ok => { const i = new Image(); i.onload = i.onerror = ok; i.src = fonteImg(id); });
+    IMGS[id] = "ok"; mostrarIlustracao(id);
+    return;
+  }
+  if ((e && e.erro) || tentativa > 80) {              /* não deu: a narração segue sem imagem */
+    IMGS[id] = "erro"; document.querySelectorAll(`figure[data-img="${id}"]`).forEach(f => f.classList.add("falhou")); return;
+  }
+  setTimeout(() => esperarIlustracao(id, tentativa + 1), tentativa < 10 ? 2500 : 5000);
+}
+/* desenho do Claude (SVG) no estilo da mesa: traço, pontilhismo, quadradinhos ou caracteres */
+async function prepararDesenho(id) {
+  const chave = id + ":" + ESTILO_DESENHO;
+  if (FONTES[chave] || ESTILO_DESENHO === "traco") return;
+  try { FONTES[chave] = await estilizarDesenho(`/imagens/${id}.svg`, ESTILO_DESENHO); } catch (e) { /* fica o traço */ }
+}
+const PAPEL = "#ece6da", TINTA = "#151112";
+function carregarImg(src) { return new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = erro; i.src = src; }); }
+async function estilizarDesenho(url, estilo) {
+  const img = await carregarImg(url), W = 900, H = 600;
+  /* o desenho reduzido a uma grade: cada pixel da grade é a média de uma "célula" */
+  const grade = (cols, rows) => {
+    const c = document.createElement("canvas"); c.width = cols; c.height = rows;
+    const g = c.getContext("2d"); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+    g.fillStyle = PAPEL; g.fillRect(0, 0, cols, rows); g.drawImage(img, 0, 0, cols, rows);
+    const px = g.getImageData(0, 0, cols, rows).data;          /* lança erro se o navegador não deixar: fica o traço */
+    return (x, y) => { const i = (y * cols + x) * 4; const l = (0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]) / 255;
+      return Math.pow(Math.max(0, Math.min(1, (1 - l - 0.04) / 0.92)), 1.7); };  /* escuridão 0..1: meio-tons mais claros, silhuetas pretas */
+  };
+  const out = document.createElement("canvas"); out.width = W; out.height = H;
+  const o = out.getContext("2d"); o.fillStyle = PAPEL; o.fillRect(0, 0, W, H); o.fillStyle = TINTA;
+  let semente = 7; const acaso = () => (semente = (semente * 16807) % 2147483647) / 2147483647;
+  if (estilo === "pontilhismo") {
+    const passo = 6, cols = W / passo, rows = H / passo, d = grade(cols, rows);
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const v = d(x, y); if (v < 0.04) continue;
+      const r = passo * 0.55 * Math.sqrt(v) * (0.85 + acaso() * 0.3);   /* área do ponto ~ escuridão */
+      o.beginPath(); o.arc(x * passo + passo / 2 + (acaso() - .5) * 2.2 + (y % 2) * passo / 2, y * passo + passo / 2 + (acaso() - .5) * 2.2, r, 0, 6.2832); o.fill();
+    }
+  } else if (estilo === "quadradinhos") {
+    const cel = 10, cols = W / cel, rows = H / cel, d = grade(cols, rows);
+    const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+    o.strokeStyle = "#cfc6b3"; o.lineWidth = 1;
+    for (let x = 0; x <= cols; x++) { o.beginPath(); o.moveTo(x * cel + .5, 0); o.lineTo(x * cel + .5, H); o.stroke(); }
+    for (let y = 0; y <= rows; y++) { o.beginPath(); o.moveTo(0, y * cel + .5); o.lineTo(W, y * cel + .5); o.stroke(); }
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++)
+      if (d(x, y) > (bayer[(y % 4) * 4 + (x % 4)] + .5) / 16) o.fillRect(x * cel + 1, y * cel + 1, cel - 1, cel - 1);
+  } else if (estilo === "caracteres") {
+    const cols = 84, cw = W / cols, ch = cw * 1.75, rows = Math.floor(H / ch), d = grade(cols, rows);
+    const rampa = " .`',:;-~+=ivxcoXYO0#%@";
+    o.font = `bold ${Math.round(ch * 0.92)}px Consolas, "Cascadia Mono", "Courier New", monospace`; o.textAlign = "center"; o.textBaseline = "middle";
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const c = rampa[Math.min(rampa.length - 1, Math.floor(d(x, y) * rampa.length))];
+      if (c !== " ") o.fillText(c, x * cw + cw / 2, y * ch + ch / 2 + (H - rows * ch) / 2);
+    }
+  } else return url;
+  return out.toDataURL("image/png");
+}
+/* o anfitrião trocou o estilo: os desenhos já na tela são refeitos */
+async function definirEstilo(estilo) {
+  if (!estilo || estilo === ESTILO_DESENHO) return;
+  ESTILO_DESENHO = estilo;
+  for (const id of Object.keys(TIPOS).filter(i => TIPOS[i] === "svg" && IMGS[i] === "ok")) { await prepararDesenho(id); mostrarIlustracao(id); }
+}
+document.addEventListener("click", e => {             /* tocar na ilustração amplia */
+  const img = e.target.closest(".ilustra img"); if (!img) return;
+  const z = document.createElement("div"); z.id = "zoomImg"; z.innerHTML = `<img src="${img.src}" alt="">`;
+  z.onclick = () => z.remove(); document.body.appendChild(z);
+});
 
 /* ---------------- chat ---------------- */
 function noFim() { return caixaMsgs.scrollHeight - caixaMsgs.scrollTop - caixaMsgs.clientHeight < 120; }
@@ -1185,6 +1488,7 @@ $("#botaoFicha").addEventListener("click", () => document.body.classList.toggle(
 /* ---------------- configurações ---------------- */
 const NOMES_ESFORCO = { low: "baixo", medium: "médio", high: "alto", xhigh: "muito alto", max: "máximo" };
 function mostrarNarrador(c) {
+  definirEstilo(c.estilo_desenho);
   $("#narradorTopo").textContent = c.provedor === "deepseek"
     ? "DeepSeek · " + (c.modelo_deepseek || "deepseek-chat")
     : "Claude · " + (c.modelo_claude || "padrão") + (c.esforco ? " · " + NOMES_ESFORCO[c.esforco] : "");
@@ -1195,10 +1499,17 @@ function trocarBlocos() {
 }
 async function abrirConfig() {
   $("#cfgRolarSozinho").checked = GRUPO ? !!(EU && EU.rolar_sozinho) : !!PREF.rolarSozinho;
+  $("#cfgTrilha").checked = !!PREF.trilha; $("#cfgVolume").value = PREF.trilhaVol; $("#cfgVolumeNum").textContent = PREF.trilhaVol + "%";
+  $("#cfgVerIlustra").checked = PREF.ilustra !== false;
   const c = await (await api("/api/config")).json();
   $("#cfgNova").checked = !!c.nova_conversa_ao_iniciar;
   $("#cfgVoz").checked = !!c.voz_narrador;
   $("#cfgMic").checked = !!c.microfone;
+  $("#cfgIlustra").checked = c.ilustracoes !== false;
+  $("#cfgGerador").value = c.gerador_imagens || "pollinations"; $("#cfgEstiloDesenho").value = c.estilo_desenho || "pontilhismo";
+  $("#cfgFreqImg").value = c.frequencia_imagens || "sempre"; trocarGerador();
+  $("#cfgChaveImg").value = ""; $("#cfgChaveImg").placeholder = c.tem_chave_imagens ? "chave já salva (deixe em branco para manter)" : "deixe em branco para usar de graça";
+  $("#cfgTrilhaPC").checked = c.trilha_no_pc !== false;
   $("#cfgProvedor").value = c.provedor;
   $("#cfgModeloClaude").value = c.modelo_claude;
   $("#cfgEsforco").value = c.esforco;
@@ -1266,6 +1577,12 @@ async function atualizarModelos() {
 }
 $("#botaoConfig").addEventListener("click", abrirConfig);
 $("#cfgProvedor").addEventListener("change", trocarBlocos);
+function trocarGerador() {
+  const claude = $("#cfgGerador").value === "claude", on = $("#cfgIlustra").checked;
+  $("#blocoIlustra").hidden = !on; $("#blocoPollinations").hidden = claude; $("#blocoDesenho").hidden = !claude;
+}
+$("#cfgGerador").addEventListener("change", trocarGerador);
+$("#cfgIlustra").addEventListener("change", trocarGerador);
 $("#cfgCancelar").addEventListener("click", () => { $("#config").hidden = true; });
 $("#config").addEventListener("click", e => { if (e.target.id === "config") $("#config").hidden = true; });
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("#config").hidden = true; });
@@ -1294,6 +1611,12 @@ $("#formConfig").addEventListener("submit", async e => {
     nova_conversa_ao_iniciar: $("#cfgNova").checked,
     voz_narrador: $("#cfgVoz").checked,
     microfone: $("#cfgMic").checked,
+    ilustracoes: $("#cfgIlustra").checked,
+    chave_imagens: $("#cfgChaveImg").value.trim(),
+    gerador_imagens: $("#cfgGerador").value,
+    estilo_desenho: $("#cfgEstiloDesenho").value,
+    frequencia_imagens: $("#cfgFreqImg").value,
+    trilha_no_pc: $("#cfgTrilhaPC").checked,
     provedor: $("#cfgProvedor").value,
     modelo_claude: $("#cfgModeloClaude").value,
     esforco: $("#cfgEsforco").value,
@@ -1473,6 +1796,8 @@ async function atualizarFicha() {
     if (j.igual) return;
     versao = String(j.versao);
     if (j.notas) renderNotas(j.notas);
+    if (j.itens) renderItens(j.itens);
+    if (j.trilha) TRILHA.aplicar(j.trilha);
     const conteudo = JSON.stringify([j.ficha, j.cena]);
     if (conteudo === ultimoConteudo) return;          // nada mudou de verdade: não redesenha
     const abertos = [...document.querySelectorAll("#ficha details[open] summary")].map(s => s.textContent);
@@ -1495,7 +1820,7 @@ function abrirAba(nome) {
   abaAtual = nome;
   document.querySelectorAll("#abas button").forEach(b => b.classList.toggle("ativa", b.dataset.aba === nome));
   ["Ficha", "Notas", "Duvidas"].forEach(a => { $("#aba" + a).hidden = a !== nome; });
-  if (nome === "Notas") { notasVistas = new Set(ultimasNotas.map(n => n.id)); $("#contNotas").hidden = true; }
+  if (nome === "Notas") { marcarVistos(); }
   if (nome === "Duvidas") { $("#contDuvidas").hidden = true; carregarDuvidas(); setTimeout(() => focar($("#textoDuvida")), 50); }
   try { localStorage.setItem("abaLateral", nome); } catch (e) {}
 }
@@ -1512,8 +1837,8 @@ function renderNotas(notas, forcar) {
   jsonNotas = js; ultimasNotas = notas;
   if (!notasVistas) notasVistas = new Set(notas.map(n => n.id));   // primeira vez: nada é "novo"
   const novas = notas.filter(n => !notasVistas.has(n.id));
-  if (abaAtual === "Notas") novas.forEach(n => notasVistas.add(n.id));
-  $("#contNotas").textContent = novas.length; $("#contNotas").hidden = !novas.length || abaAtual === "Notas";
+  if (abaAtual === "Notas" && subAtual === "Anotacoes") novas.forEach(n => notasVistas.add(n.id));
+  contarNovos();
   try { localStorage.setItem("notasVistas", JSON.stringify([...notasVistas])); } catch (e) {}
   const el = $("#listaNotas");
   if (!notas.length) { el.innerHTML = '<div class="vazio" style="margin-top:14px">Nenhuma anotação ainda.</div>'; return; }
@@ -1554,6 +1879,97 @@ $("#formNota").addEventListener("submit", async e => {
   await mexerNota({ acao: "adicionar", texto: t, privada: $("#notaPrivada").checked });
 });
 $("#novaNota").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !TOQUE.matches) { e.preventDefault(); $("#formNota").requestSubmit(); } });
+
+/* ---------------- Itens (aba Notas → Itens) ---------------- */
+let subAtual = "Anotacoes", ultimosItens = [], itensVistos = null, jsonItens = "";
+try { subAtual = localStorage.getItem("subNotas") || "Anotacoes"; } catch (e) {}
+try { itensVistos = new Set(JSON.parse(localStorage.getItem("itensVistos") || "null")); } catch (e) {}
+function abrirSub(nome) {
+  subAtual = nome;
+  document.querySelectorAll(".subabas button").forEach(b => b.classList.toggle("ativa", b.dataset.sub === nome));
+  $("#subItens").hidden = nome !== "Itens"; $("#subAnotacoes").hidden = nome !== "Anotacoes";
+  try { localStorage.setItem("subNotas", nome); } catch (e) {}
+  if (abaAtual === "Notas") marcarVistos();
+}
+document.querySelectorAll(".subabas button").forEach(b => b.addEventListener("click", () => abrirSub(b.dataset.sub)));
+/* contagem de novidades: notas e itens novos somam no "NOTAS" da lateral (e da barra do celular) */
+function contarNovos() {
+  const nn = notasVistas ? ultimasNotas.filter(n => !notasVistas.has(n.id)).length : 0;
+  const ni = itensVistos ? ultimosItens.filter(i => !itensVistos.has(i.id + ":" + i.qtd)).length : 0;
+  $("#contItens").textContent = ni; $("#contItens").hidden = !ni;
+  const tot = nn + ni;
+  $("#contNotas").textContent = tot; $("#contNotas").hidden = !tot || abaAtual === "Notas";
+}
+function marcarVistos() {
+  if (subAtual === "Anotacoes") { notasVistas = new Set(ultimasNotas.map(n => n.id)); try { localStorage.setItem("notasVistas", JSON.stringify([...notasVistas])); } catch (e) {} }
+  else { itensVistos = new Set(ultimosItens.map(i => i.id + ":" + i.qtd)); try { localStorage.setItem("itensVistos", JSON.stringify([...itensVistos])); } catch (e) {} }
+  contarNovos();
+}
+function renderItens(lista_, forcar) {
+  const js = JSON.stringify(lista_);
+  if (js === jsonItens && !forcar) return;
+  if (!forcar && document.querySelector("#listaItens input, #listaItens textarea, #listaItens select")) return;   /* editando */
+  jsonItens = js; ultimosItens = lista_;
+  if (!itensVistos) itensVistos = new Set(lista_.map(i => i.id + ":" + i.qtd));   /* primeira vez: nada é "novo" */
+  const novos = lista_.filter(i => !itensVistos.has(i.id + ":" + i.qtd));
+  if (abaAtual === "Notas" && subAtual === "Itens") novos.forEach(i => itensVistos.add(i.id + ":" + i.qtd));
+  contarNovos();
+  const el = $("#listaItens");
+  if (!lista_.length) { el.innerHTML = '<div class="vazio" style="margin-top:14px">Nenhum item ainda.</div>'; return; }
+  el.innerHTML = "";
+  for (const it of [...lista_].reverse()) {
+    const c = document.createElement("div"); c.className = "item-card" + (novos.includes(it) ? " nova" : "");
+    c.innerHTML = `<div class="nome"></div><div class="desc"></div><div class="meta"><span>${it.por === "Narrador" ? "📜 do Narrador" : ""}</span>
+      ${GRUPO ? '<a data-op="dar">dar</a>' : ""}<a data-op="editar">editar</a><a data-op="descartar">descartar</a></div>`;
+    c.querySelector(".nome").textContent = it.nome;
+    if ((it.qtd || 1) > 1) { const b = document.createElement("b"); b.textContent = "×" + it.qtd; c.querySelector(".nome").appendChild(b); }
+    c.querySelector(".desc").textContent = it.desc || ""; if (!it.desc) c.querySelector(".desc").remove();
+    const meta = c.querySelector(".meta");
+    meta.querySelector("[data-op=descartar]").onclick = e => {
+      const a = e.target;
+      if (a.dataset.conf !== "1") { a.dataset.conf = "1"; a.textContent = "descartar? sim"; a.classList.add("sim");
+        const nao = document.createElement("a"); nao.textContent = "não"; nao.onclick = () => renderItens(ultimosItens, true); a.after(nao); return; }
+      mexerItem({ acao: "descartar", id: it.id });
+    };
+    meta.querySelector("[data-op=editar]").onclick = () => {
+      c.innerHTML = ""; const n = document.createElement("input"); n.value = it.nome; n.maxLength = 80;
+      const d = document.createElement("textarea"); d.value = it.desc || ""; d.rows = 2; d.maxLength = 400; d.placeholder = "Descrição";
+      const q = document.createElement("input"); q.type = "number"; q.min = 1; q.max = 999; q.value = it.qtd || 1; q.style.width = "90px";
+      const m2 = document.createElement("div"); m2.className = "meta"; m2.innerHTML = '<span></span><a data-op="salvar">salvar</a><a data-op="cancelar">cancelar</a>';
+      c.append(n, d, q, m2); n.focus();
+      m2.querySelector("[data-op=salvar]").onclick = () => mexerItem({ acao: "editar", id: it.id, nome: n.value, desc: d.value, qtd: q.value });
+      m2.querySelector("[data-op=cancelar]").onclick = () => renderItens(ultimosItens, true);
+    };
+    const dar = meta.querySelector("[data-op=dar]");
+    if (dar) dar.onclick = () => {
+      const outros = JOGADORES_MESA.filter(p => p.online || p.personagem);
+      if (!outros.length) { dar.textContent = "ninguém para receber"; return; }
+      meta.innerHTML = "";
+      const sel = document.createElement("select");
+      sel.innerHTML = outros.map(p => `<option value="${attr(p.nome)}">${esc(p.personagem || p.nome)} (${esc(p.nome)})</option>`).join("");
+      const q = document.createElement("input"); q.type = "number"; q.min = 1; q.max = it.qtd || 1; q.value = it.qtd || 1; q.style.width = "70px";
+      const ok = document.createElement("a"); ok.textContent = "entregar"; ok.className = "sim";
+      const nao = document.createElement("a"); nao.textContent = "cancelar";
+      const rot = document.createElement("span"); rot.textContent = "Dar para";
+      meta.append(rot, sel); if ((it.qtd || 1) > 1) meta.append(q); meta.append(ok, nao);
+      ok.onclick = () => mexerItem({ acao: "dar", id: it.id, para: sel.value, qtd: q.value });
+      nao.onclick = () => renderItens(ultimosItens, true);
+    };
+    el.appendChild(c);
+  }
+}
+async function mexerItem(dados) {
+  const r = await postar("/api/itens", dados);
+  if (r.erro) { alert(r.erro); renderItens(ultimosItens, true); return; }
+  if (r.itens) { itensVistos = itensVistos || new Set(); r.itens.forEach(i => itensVistos.add(i.id + ":" + i.qtd)); renderItens(r.itens, true); }
+}
+$("#formItem").addEventListener("submit", async e => {
+  e.preventDefault();
+  const nome = $("#itemNome").value.trim(); if (!nome) { $("#itemNome").focus(); return; }
+  await mexerItem({ acao: "adicionar", nome, desc: $("#itemDesc").value.trim(), qtd: +$("#itemQtd").value || 1 });
+  $("#itemNome").value = ""; $("#itemDesc").value = ""; $("#itemQtd").value = 1; $("#formItemCaixa").open = false;
+});
+abrirSub(subAtual);
 
 /* ---------------- Dúvidas: conversa separada, fora do jogo ---------------- */
 let duvidasCarregadas = false, duvidaOcupada = false;
@@ -1655,6 +2071,28 @@ function addMsgGrupo(m) {
       if (a.oculta) addJogador("declarou uma ação privada", "", a.nome + (a.personagem ? " · " + a.personagem : ""), "oculta");
       else addJogador(a.texto, "", quem, a.privado ? "privada" : "");
     }
+  } else if (m.quem === "cochicho") {
+    const meu = EU && m.nome === EU.nome;
+    const linha = document.createElement("div"); if (meu) linha.className = "linha-jogador";
+    const d = document.createElement("div"); d.className = "msg cochicho";
+    const q = document.createElement("span"); q.className = "quem";
+    q.textContent = "🤫 " + (meu ? "Você cochichou para " + m.para + (m.para_personagem ? " · " + m.para_personagem : "")
+                               : m.nome + (m.personagem ? " · " + m.personagem : "") + " cochichou para você");
+    const meta = document.createElement("span"); meta.className = "meta-c";
+    meta.textContent = m.narrador ? "📜 o Narrador também sabe" : "só vocês dois sabem (o Narrador não)";
+    if (!meu) {
+      const a = document.createElement("a"); a.textContent = "responder";
+      a.onclick = () => { tipoEnvio("cochicho"); $("#cochichoPara").value = m.nome; $("#cochichoNarrador").checked = !!m.narrador; rotuloEnviar(); focar(campo); campo.focus(); };
+      meta.appendChild(a);
+    }
+    d.append(q, document.createTextNode(m.texto || ""), meta); linha.appendChild(d); lista.appendChild(linha);
+    if (!meu) vibrar(25);
+  } else if (m.quem === "entrega") {
+    const meu = EU && m.nome === EU.nome;
+    const d = document.createElement("div"); d.className = "msg entrega";
+    d.textContent = "📦 " + (meu ? `Você entregou ${m.item} a ${m.para}${m.para_personagem ? " (" + m.para_personagem + ")" : ""}.`
+                                 : `${m.nome}${m.personagem ? " (" + m.personagem + ")" : ""} entregou ${m.item} a você.`);
+    lista.appendChild(d);
   } else if (m.quem === "mesa") {
     const d = document.createElement("div"); d.className = "msg mesa";
     const b = document.createElement("b"); b.textContent = "💬 " + m.nome + ": ";
@@ -1724,6 +2162,7 @@ function renderRodada(r) {
       ${a.privado && !a.texto ? "🔒 ação privada" : (a.privado ? "🔒 " : "") + esc(a.texto)}
       ${EU && a.nome === EU.nome ? `<a data-acao="editar" data-priv="${a.privado ? 1 : 0}">editar</a><a data-acao="retirar" data-priv="${a.privado ? 1 : 0}">retirar</a>` : ""}</div>`).join("")}</div>` : ""}`;
   el.querySelector(".linha1").onclick = e => { if (!e.target.closest("button")) el.classList.toggle("aberta"); };
+  montarCochicho(r.jogadores);
   const f = $("#btFechar"); if (f) f.onclick = async () => { const j = await (await api("/api/fechar-rodada", { method: "POST", body: "{}" })).json(); if (j.erro) alertaRodada(j.erro); };
   const p = $("#btParar"); if (p) p.onclick = () => api("/api/parar", { method: "POST", body: "{}" });
   el.querySelectorAll("[data-acao]").forEach(a => a.onclick = () => {
@@ -1737,7 +2176,21 @@ function renderRodada(r) {
 /* "Declarar" ou "Substituir": cada um tem uma ação pública e uma privada por rodada */
 function rotuloEnviar() {
   if (!GRUPO) return;
-  $("#enviar").textContent = tipoEnvio() === "mesa" ? "Falar" : (minhas[$("#privada").checked ? "privada" : "publica"] ? "Substituir" : "Declarar");
+  const t = tipoEnvio();
+  $("#enviar").textContent = t === "mesa" ? "Falar" : t === "cochicho" ? "Cochichar"
+    : (minhas[$("#privada").checked ? "privada" : "publica"] ? "Substituir" : "Declarar");
+}
+/* cochicho: a lista de para quem (os outros jogadores na mesa) */
+let JOGADORES_MESA = [];
+function montarCochicho(jogs) {
+  JOGADORES_MESA = (jogs || []).filter(p => !EU || p.nome !== EU.nome);
+  const sel = $("#cochichoPara"), antes = sel.value;
+  const chave = JSON.stringify(JOGADORES_MESA.map(p => [p.nome, p.personagem, p.online]));
+  if (sel.dataset.k === chave) return;
+  sel.dataset.k = chave;
+  sel.innerHTML = JOGADORES_MESA.length ? JOGADORES_MESA.map(p => `<option value="${attr(p.nome)}">${esc(p.nome)}${p.personagem ? " · " + esc(p.personagem) : ""}${p.online ? "" : " (fora)"}</option>`).join("")
+    : '<option value="">ninguém mais na mesa</option>';
+  if (JOGADORES_MESA.some(p => p.nome === antes)) sel.value = antes;
 }
 function sugerirPrivada() {
   $("#privada").checked = true; tipoEnvio("acao"); $("#sugPrivada").hidden = false; rotuloEnviar();
@@ -1747,11 +2200,14 @@ function alertaRodada(t) { const s = $("#rodada .status"); if (s) { s.textConten
 function tipoEnvio(v) {
   if (v) document.querySelector(`input[name=tipoEnvio][value=${v}]`).checked = true;
   const atual = document.querySelector("input[name=tipoEnvio]:checked").value;
-  $("#rotPrivada").style.visibility = atual === "acao" ? "visible" : "hidden";
+  $("#rotPrivada").style.display = atual === "acao" ? "" : "none";
+  $("#opcCochicho").hidden = atual !== "cochicho";
   campo.placeholder = atual === "mesa" ? "Fale com o grupo (fora do jogo)…"
+    : atual === "cochicho" ? "Cochiche (só quem você escolher lê)…"
     : MOVEL.matches ? "O que você faz?" : "O que o seu personagem faz nesta rodada?";
   return atual;
 }
+$("#cochichoPara").addEventListener("change", rotuloEnviar);
 document.querySelectorAll("input[name=tipoEnvio]").forEach(r => r.addEventListener("change", rotuloEnviar));
 async function postar(url, dados) {
   const r = await api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dados) });
@@ -1760,7 +2216,10 @@ async function postar(url, dados) {
 async function enviarGrupo(t) {
   try {
     if (tipoEnvio() === "mesa") await postar("/api/mesa", { texto: t });
-    else { await postar("/api/declarar", { texto: t, privado: $("#privada").checked }); $("#privada").checked = false; $("#sugPrivada").hidden = true; }
+    else if (tipoEnvio() === "cochicho") {
+      const r = await postar("/api/cochichar", { para: $("#cochichoPara").value, texto: t, narrador: $("#cochichoNarrador").checked });
+      if (r.erro) { campo.value = t; ajustar(); alertaRodada(r.erro); }
+    } else { await postar("/api/declarar", { texto: t, privado: $("#privada").checked }); $("#privada").checked = false; $("#sugPrivada").hidden = true; }
   } catch (e) { alertaRodada("Erro: " + e.message); }
   if (TOQUE.matches) campo.blur(); else campo.focus();   // no celular, fecha o teclado para você ler a cena
 }
@@ -2276,7 +2735,8 @@ document.querySelectorAll("#janelaMenu [data-alvo]").forEach(b => b.addEventList
 }));
 
 /* preferências deste aparelho */
-const PREF = { texto: "2", tela: TOQUE.matches, vibrar: true };
+const NO_PC = ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname);   /* aberta no próprio PC da mesa */
+const PREF = { texto: "2", tela: TOQUE.matches, vibrar: true, trilha: !NO_PC, trilhaVol: 50, ilustra: true };
 try { Object.assign(PREF, JSON.parse(localStorage.getItem("prefMovel") || "{}")); } catch (e) {}
 function salvarPref() { try { localStorage.setItem("prefMovel", JSON.stringify(PREF)); } catch (e) {} }
 function aplicarTexto() {
@@ -2345,6 +2805,201 @@ if (window.visualViewport) {
   vv.addEventListener("resize", ajustarAltura); vv.addEventListener("scroll", ajustarAltura); ajustarAltura();
 }
 
+/* ---------------- trilha sonora neste aparelho: segue o clima que o Narrador escolhe ---------------- */
+const TRILHA = {
+  ctx: null, mestre: null, els: [], ganhos: [], atual: 0, estado: null, chave: "", fila: [], pos: 0, destravado: false,
+  ligada() { return !!PREF.trilha; },
+  vol() { return Math.max(0, Math.min(100, +PREF.trilhaVol || 0)) / 100; },
+  temMusica() { return !!(this.estado && this.estado.faixas && this.estado.faixas.length); },
+  /* precisa de um toque: navegadores só tocam som depois que a pessoa mexe na página */
+  preparar() {
+    if (!this.els.length) {
+      this.els = [new Audio(), new Audio()];
+      const C = window.AudioContext || window.webkitAudioContext;
+      if (C) {
+        try {
+          this.ctx = new C(); this.mestre = this.ctx.createGain(); this.mestre.gain.value = this.vol(); this.mestre.connect(this.ctx.destination);
+          this.ganhos = this.els.map(a => { const g = this.ctx.createGain(); g.gain.value = 0; this.ctx.createMediaElementSource(a).connect(g); g.connect(this.mestre); return g; });
+        } catch (e) { this.ctx = null; this.ganhos = []; }
+      }
+      this.els.forEach((a, i) => { a.preload = "auto"; a.addEventListener("ended", () => this.proxima(i)); });
+    }
+    if (this.ctx && this.ctx.state !== "running") this.ctx.resume().catch(() => {});
+    if (this.temMusica()) this.els.forEach(a => { if (!a.src) { a.src = this.estado.faixas[0]; a.play().then(() => a.pause()).catch(() => {}); } });
+    this.destravado = true;
+  },
+  aplicar(estado) { this.estado = estado; this.atualizar(); },
+  atualizar() {
+    const chave = this.temMusica() ? this.estado.usado + "|" + this.estado.faixas.length : "";
+    const b = $("#botaoTrilha");
+    b.classList.toggle("desligada", !this.ligada());
+    b.classList.toggle("pedindo", this.ligada() && !!chave && !this.destravado);
+    b.classList.toggle("tocando", this.ligada() && !!chave && this.destravado);
+    b.title = !this.ligada() ? "Trilha sonora: desligada neste aparelho (toque para ligar)"
+      : !chave ? "Trilha sonora: ligada (sem música na cena agora)"
+      : !this.destravado ? "Toque para ouvir a trilha (" + this.estado.clima + ")" : "Trilha: " + this.estado.clima + " (toque para desligar aqui)";
+    if (!this.ligada()) { this.silenciar(); this.chave = ""; return; }
+    if (chave === this.chave || !this.destravado) return;
+    this.chave = chave;
+    if (!chave) { this.silenciar(); return; }
+    this.fila = [...this.estado.faixas].sort(() => Math.random() - .5); this.pos = 0;
+    this.tocar(this.fila[0]);
+  },
+  rampa(i, alvo, seg) {
+    if (this.ganhos[i]) { const g = this.ganhos[i].gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(alvo, t + seg); }
+    else { const a = this.els[i], ini = a.volume, fim = alvo * this.vol(), passos = 20; let n = 0;
+      clearInterval(a._f); a._f = setInterval(() => { n++; try { a.volume = ini + (fim - ini) * n / passos; } catch (e) {} if (n >= passos) clearInterval(a._f); }, seg * 1000 / passos); }
+  },
+  tocar(url) {
+    const velho = this.atual, novo = 1 - velho, a = this.els[novo];
+    a.loop = this.fila.length === 1; a.src = url; try { a.currentTime = 0; } catch (e) {}
+    if (!this.ganhos.length) a.volume = 0;
+    a.play().then(() => { this.rampa(novo, 1, 3); }).catch(() => { this.destravado = false; this.chave = ""; this.atualizar(); });
+    this.rampa(velho, 0, 3);
+    const v = this.els[velho]; clearTimeout(v._p); v._p = setTimeout(() => { if (this.atual !== velho) v.pause(); }, 3300);
+    this.atual = novo;
+  },
+  proxima(i) {
+    if (i !== this.atual || !this.fila.length) return;
+    this.pos = (this.pos + 1) % this.fila.length; this.tocar(this.fila[this.pos]);
+  },
+  silenciar() {
+    if (!this.els.length) return;
+    this.els.forEach((a, i) => { this.rampa(i, 0, 2); clearTimeout(a._p); a._p = setTimeout(() => a.pause(), 2200); });
+  },
+  volume() {
+    if (this.mestre) this.mestre.gain.value = this.vol();
+    else this.els.forEach((a, i) => { if (i === this.atual && !a.paused) try { a.volume = this.vol(); } catch (e) {} });
+  },
+  ligar(sim) { PREF.trilha = sim; salvarPref(); if (sim) this.preparar(); this.chave = ""; this.atualizar(); $("#cfgTrilha").checked = sim; },
+};
+$("#botaoTrilha").addEventListener("click", () => {
+  if (!TRILHA.ligada()) TRILHA.ligar(true);
+  else if (!TRILHA.destravado && TRILHA.temMusica()) { TRILHA.preparar(); TRILHA.chave = ""; TRILHA.atualizar(); }
+  else TRILHA.ligar(false);
+});
+/* qualquer toque na página destrava o som (se a trilha estiver ligada neste aparelho) */
+document.addEventListener("pointerdown", () => {
+  if (TRILHA.ligada() && !TRILHA.destravado && TRILHA.temMusica()) { TRILHA.preparar(); TRILHA.chave = ""; TRILHA.atualizar(); }
+}, { capture: true });
+$("#cfgTrilha").addEventListener("change", e => TRILHA.ligar(e.target.checked));
+$("#cfgVolume").addEventListener("input", e => { PREF.trilhaVol = +e.target.value; $("#cfgVolumeNum").textContent = PREF.trilhaVol + "%"; TRILHA.volume(); salvarPref(); });
+function aplicarIlustra() { document.body.classList.toggle("sem-ilustra", !PREF.ilustra); }
+$("#cfgVerIlustra").addEventListener("change", e => { PREF.ilustra = e.target.checked; salvarPref(); aplicarIlustra(); });
+aplicarIlustra();
+
+/* ---------------- criar personagem conversando com o Narrador ---------------- */
+let criacaoOcupada = false;
+async function lerFluxo(r, aoEvento) {
+  const leitor = r.body.getReader(); const dec = new TextDecoder(); let buf = "";
+  while (true) {
+    const { value, done } = await leitor.read(); if (done) break;
+    buf += dec.decode(value, { stream: true }); let i;
+    while ((i = buf.indexOf("\n")) >= 0) {
+      const linha = buf.slice(0, i); buf = buf.slice(i + 1); if (!linha.trim()) continue;
+      aoEvento(JSON.parse(linha));
+    }
+  }
+}
+function addCriacao(quem, texto) {
+  const el = $("#criacaoLista");
+  if (quem === "jogador") {
+    const linha = document.createElement("div"); linha.className = "linha-jogador";
+    const d = document.createElement("div"); d.className = "msg jogador"; d.textContent = texto; linha.appendChild(d); el.appendChild(linha); return d;
+  }
+  const d = document.createElement("div"); d.className = "msg narrador"; pintar(d, (texto || "").replace(/\[ficha pronta:[^\]]*\]/gi, "")); el.appendChild(d); return d;
+}
+async function abrirCriacao() {
+  $("#janelaFichas").hidden = true; $("#janelaCriacao").hidden = false;
+  let j = { mensagens: [] };
+  try { j = await (await api("/api/criacao")).json(); } catch (e) {}
+  const tem = j.mensagens.length > 0;
+  $("#criacaoEscolha").hidden = tem; $("#criacaoChat").hidden = !tem; $("#criacaoRecomecar").hidden = !tem;
+  const el = $("#criacaoLista"); el.innerHTML = "";
+  j.mensagens.forEach(m => addCriacao(m.quem, m.texto));
+  el.scrollTop = el.scrollHeight;
+  if (tem) focar($("#textoCriacao"));
+}
+async function falarCriacao(texto, estilo) {
+  if (criacaoOcupada || !texto.trim()) return;
+  criacaoOcupada = true; $("#enviarCriacao").disabled = true;
+  $("#criacaoEscolha").hidden = true; $("#criacaoChat").hidden = false; $("#criacaoRecomecar").hidden = false;
+  const el = $("#criacaoLista");
+  addCriacao("jogador", texto);
+  const d = addCriacao("narrador", ""); let acum = "";
+  const pens = document.createElement("div"); pens.className = "digitando"; pens.innerHTML = "O Narrador pensa<span>…</span>"; el.appendChild(pens);
+  el.scrollTop = el.scrollHeight;
+  try {
+    const r = await api("/api/criacao", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto, estilo: estilo || "" }) });
+    if (!r.ok) { const x = await r.json().catch(() => ({})); throw new Error(x.erro || r.statusText); }
+    await lerFluxo(r, ev => {
+      if (ev.tipo === "texto") { acum += ev.texto; pintar(d, acum.replace(/\[ficha pronta:[^\]]*\]/gi, "")); }
+      else if (ev.tipo === "ferramenta") pens.innerHTML = esc(ev.texto) + "<span>…</span>";
+      else if (ev.tipo === "erro") { const x = document.createElement("div"); x.className = "erro"; x.textContent = ev.texto; d.appendChild(x); }
+      else if (ev.tipo === "ficha_pronta") {
+        const ok = document.createElement("div"); ok.className = "ficha-ok";
+        ok.textContent = "✓ Ficha salva e já em jogo: " + ev.arquivo + ". Pode fechar esta janela (ou continuar ajustando com o Narrador).";
+        el.appendChild(ok);
+        if (ev.eu) { EU = ev.eu; mostrarEu(); }
+        fichaVista = ""; versao = 0; ultimoConteudo = ""; anterior = {}; atualizarFicha(); if (GRUPO) montarSeletorFicha();
+      }
+      const perto = el.scrollHeight - el.scrollTop - el.clientHeight < 160; if (perto) el.scrollTop = el.scrollHeight;
+    });
+  } catch (err) {
+    const x = document.createElement("div"); x.className = "erro"; x.textContent = "Erro: " + err.message; d.appendChild(x);
+  } finally { pens.remove(); criacaoOcupada = false; $("#enviarCriacao").disabled = false; narracaoTerminou(); }
+}
+document.querySelectorAll("#criacaoEscolha .estilo").forEach(b => b.addEventListener("click", () => {
+  const ideia = $("#criacaoIdeia").value.trim();
+  const rapido = b.dataset.estilo === "rapido";
+  falarCriacao((rapido ? "Quero criar meu personagem do jeito rápido, por perguntas e respostas." : "Quero criar meu personagem passo a passo, com todas as opções.")
+    + (ideia ? " Minha ideia: " + ideia : " Ainda não tenho uma ideia definida."), b.dataset.estilo);
+}));
+$("#formCriacao").addEventListener("submit", e => { e.preventDefault(); const t = $("#textoCriacao").value; if (!t.trim()) return; $("#textoCriacao").value = ""; falarCriacao(t); });
+$("#textoCriacao").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !TOQUE.matches) { e.preventDefault(); $("#formCriacao").requestSubmit(); } });
+$("#textoCriacao").addEventListener("input", e => { const t = e.target; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 160) + "px"; });
+$("#criacaoRecomecar").addEventListener("click", async () => {
+  const b = $("#criacaoRecomecar");
+  if (b.dataset.conf !== "1") { b.dataset.conf = "1"; b.textContent = "Apagar a conversa?"; setTimeout(() => { b.dataset.conf = ""; b.textContent = "Recomeçar"; }, 4000); return; }
+  b.dataset.conf = ""; b.textContent = "Recomeçar";
+  await postar("/api/criacao-recomecar", {});
+  $("#criacaoLista").innerHTML = ""; $("#criacaoChat").hidden = true; $("#criacaoEscolha").hidden = false; b.hidden = true;
+});
+$("#criacaoFechar").addEventListener("click", () => { $("#janelaCriacao").hidden = true; });
+$("#fichaConversar").addEventListener("click", abrirCriacao);
+
+/* ---------------- anfitrião em outro aparelho (celular) ---------------- */
+let linkCelular = "";
+async function abrirCelular(ligar) {
+  $("#janelaCelular").hidden = false; $("#celularStatus").textContent = "";
+  let c; try { c = await (await api("/api/celular", ligar ? { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" } : {})).json(); }
+  catch (e) { $("#celularCorpo").innerHTML = `<div class="nota">${esc(e.message)}</div>`; return; }
+  const corpo = $("#celularCorpo");
+  linkCelular = c.link || (c.rede && c.rede[0]) || "";
+  const explica = `<div class="nota" style="margin-top:0">Abra este link no seu celular e você vira o <b>anfitrião</b> de lá, com tudo o que o PC faz
+      (começar campanhas, convidar, fechar rodadas, configurações). O PC só precisa ficar ligado com a mesa aberta: ele faz o trabalho pesado.
+      ${c.grupo ? "Entre com o mesmo nome que você usa aqui." : "Para jogar com amigos pelo celular, toque em <b>Jogar em grupo</b> no menu do celular."}</div>`;
+  let corpoLink;
+  if (linkCelular) corpoLink = `<div class="convite-link">${esc(linkCelular)}</div>
+      <div class="nota">⚠ É a chave do anfitrião: <b>não mande para os amigos</b> (para eles, use <b>Convidar</b>). Mande para você mesmo
+      (WhatsApp, e-mail) e abra no celular. O link muda quando a mesa é reaberta no PC.</div>`;
+  else if (c.instalando) corpoLink = `<div class="nota">${esc(c.tunel_erro)}</div>`;
+  else if (c.tunel) corpoLink = '<div class="nota">Criando o link… ele aparece aqui em alguns segundos.</div>';
+  else corpoLink = `<div class="nota">A mesa precisa de um link pela internet para o celular alcançar este PC de qualquer lugar
+      (programinha gratuito do Cloudflare, sem mexer no roteador).${c.tunel_erro ? " " + esc(c.tunel_erro) + "." : ""}</div>
+      <button type="button" class="grande" id="celularLigar" style="margin-top:10px">Criar o link para o celular</button>`;
+  corpo.innerHTML = explica + corpoLink + `<div class="nota" style="margin-top:12px">Dica: em <b>⚙ Configurações</b>, desligue
+      <b>Tocar a trilha também no PC</b> quando o PC estiver em casa e você jogando de outro lugar.</div>`;
+  $("#celularCopiar").disabled = !linkCelular;
+  const b = $("#celularLigar"); if (b) b.onclick = () => { b.disabled = true; b.textContent = "Criando…"; abrirCelular(true); };
+  clearTimeout(abrirCelular.t);
+  if (!linkCelular && (c.tunel || c.instalando || ligar) && !$("#janelaCelular").hidden) abrirCelular.t = setTimeout(() => abrirCelular(false), 3000);
+}
+$("#botaoCelular").addEventListener("click", () => abrirCelular(false));
+$("#celularFechar").addEventListener("click", () => { $("#janelaCelular").hidden = true; });
+$("#celularCopiar").addEventListener("click", () => navigator.clipboard.writeText(linkCelular)
+  .then(() => { $("#celularStatus").textContent = "Copiado."; }, () => { $("#celularStatus").textContent = "Selecione e copie à mão."; }));
+
 async function iniciar() {
   if (MOVEL.matches) mostrarVista("Cena");
   focar(campo);
@@ -2352,6 +3007,10 @@ async function iniciar() {
   try { const a = localStorage.getItem("abaLateral"); if (a === "Notas" || a === "Duvidas") { ultimaAba = a; if (!MOVEL.matches) abrirAba(a); } } catch (e) {}
   setInterval(atualizarFicha, 1500);
   const q = new URLSearchParams(location.search);
+  /* link do anfitrião (botão 📱): guarda a chave e o nome neste aparelho */
+  if (q.get("anfitriao")) localStorage.setItem("grupoChave", q.get("anfitriao"));
+  const nomeLink = new URLSearchParams(location.hash.slice(1)).get("nome");
+  if (nomeLink && !localStorage.getItem("grupoNome")) localStorage.setItem("grupoNome", nomeLink);
   if (!GRUPO) {
     history.replaceState(null, "", "/");
     api("/api/config").then(r => r.json()).then(mostrarNarrador).catch(() => {});
@@ -2360,7 +3019,6 @@ async function iniciar() {
   document.body.classList.add("grupo");
   $("#parar").remove();
   tipoEnvio();
-  if (q.get("anfitriao")) localStorage.setItem("grupoChave", q.get("anfitriao"));
   const senhaLink = new URLSearchParams(location.hash.slice(1)).get("entrar");
   if (senhaLink) localStorage.setItem("grupoSenha", senhaLink);
   const convidar = q.get("convidar");

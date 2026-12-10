@@ -19,6 +19,10 @@ Uso:
 Pedir o mesmo clima que já está tocando não reinicia a música.
 Com mais de uma faixa na pasta, ao fim de cada faixa entra outra da mesma pasta (com transição).
 Erros do tocador em segundo plano: campanha/trilha.log.
+
+O clima pedido fica anotado em ferramentas/trilha/estado.json: a interface toca a mesma trilha nos celulares
+dos jogadores (cada um liga, desliga e ajusta o volume no próprio aparelho). Se a configuração da mesa
+desligar "Tocar a trilha no PC", este script só anota o clima e não abre o tocador do PC.
 """
 import json
 import os
@@ -34,6 +38,8 @@ AQUI = pathlib.Path(__file__).resolve().parent
 RAIZ = AQUI.parent
 PASTA = AQUI / "trilha"
 CONFIG = PASTA / "config.json"
+ESTADO = PASTA / "estado.json"           # clima atual, lido pela interface (trilha nos aparelhos)
+CONFIG_MESA = AQUI / "config-interface.json"
 LOG = RAIZ / "campanha" / "trilha.log"
 PORTA = 47322
 TAXA = 44100
@@ -61,6 +67,24 @@ def ler_config():
 def salvar_config(cfg):
     PASTA.mkdir(parents=True, exist_ok=True)
     CONFIG.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def anotar_estado(clima):
+    """Anota o clima atual ("" = silêncio) para a interface tocar o mesmo nos aparelhos."""
+    try:
+        PASTA.mkdir(parents=True, exist_ok=True)
+        tmp = ESTADO.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"clima": clima, "hora": time.time()}, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, ESTADO)
+    except OSError:
+        pass
+
+
+def toca_no_pc():
+    try:
+        return json.loads(CONFIG_MESA.read_text(encoding="utf-8")).get("trilha_no_pc", True) is not False
+    except (OSError, ValueError):
+        return True
 
 
 def normalizar(clima):
@@ -288,9 +312,11 @@ def main():
         listar()
         return
     if args[0] == "--parar":
+        anotar_estado("")
         print(enviar({"cmd": "parar"}) or "Tocador não estava aberto.")
         return
     if args[0] == "--desligar":
+        anotar_estado("")
         print(enviar({"cmd": "desligar"}) or "Tocador não estava aberto.")
         return
     if args[0] == "--estado":
@@ -305,6 +331,13 @@ def main():
         return
 
     clima = normalizar(args[0])
+    anotar_estado(clima)
+    if not toca_no_pc():
+        enviar({"cmd": "parar"}, espera=2.0)        # se o tocador do PC estava aberto, silencia
+        usado, lista = resolver(clima, ler_config())
+        print(f"Trilha: {usado or clima} (só nos aparelhos dos jogadores; o PC está sem trilha)."
+              if lista else f"Sem faixas para '{clima}': silêncio.")
+        return
     resposta = enviar({"cmd": "clima", "clima": clima})
     if resposta is not None:
         print(resposta)

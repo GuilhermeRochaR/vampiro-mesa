@@ -31,3 +31,4 @@ __pycache__/
 # ---- Saída do compilador do instalador ----
 /instalador/build/
 /instalador/saida/
+/ferramentas/trilha/estado.json

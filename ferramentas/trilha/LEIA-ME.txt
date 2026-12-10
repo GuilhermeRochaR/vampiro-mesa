@@ -16,6 +16,12 @@ Pastas (e o que procurar):
   sagrado   - igreja, culto, hino, coral, órgão                           (busca: "church organ", "choir ambient")
   elisio    - corte vampírica, elegância, intriga política                (busca: "dark classical", "baroque strings")
 
+Trilha composta pelo Claude (já vem nas pastas, como "composta-<clima>-N.mp3"):
+  py -3.12 ferramentas/compor_trilha.py --refazer         compõe de novo, com outras melodias
+  py -3.12 ferramentas/compor_trilha.py medo --faixas 4   mais faixas de um clima
+  py -3.12 ferramentas/compor_trilha.py --apagar          apaga só as compostas (as suas ficam)
+  As suas músicas convivem com as compostas: as faixas da pasta se alternam.
+
 Se uma pasta estiver vazia, o tocador usa uma reserva (ex.: combate vazia -> medo). Veja config.json.
 
 Fontes gratuitas (confira a licença de cada faixa):

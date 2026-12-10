@@ -447,7 +447,7 @@ if(/^https?:$/.test(location.protocol)){
 }
 async function enviarParaMesa(){
  const h={'Content-Type':'application/json','X-Mesa':'1'};
- const tok=localStorage.getItem('grupoToken');if(tok)h['X-Token']=tok;
+ const tok=localStorage.getItem('grupoToken');if(tok)h['X-Token']=tok;const chv=localStorage.getItem('grupoChave');if(chv)h['X-Chave']=chv;
  try{
   const r=await fetch('/api/enviar-ficha',{method:'POST',headers:h,body:JSON.stringify({markdown:markdown()})});
   const j=await r.json().catch(()=>({}));

@@ -32,6 +32,7 @@ Fale sempre em português do Brasil. Use os termos da edição brasileira do liv
 | `regras/resumo.md` | Resumo das regras centrais, com páginas |
 | `regras/indice-livro.md` | Onde fica cada regra no livro |
 | `regras/regras-da-casa.md` | Improvisos e decisões de regra já tomados (seguir sempre os mesmos) |
+| `campanha/itens.json` | Inventário dos personagens (mexa só pelo `ferramentas/itens.py`) |
 
 Mantenha esses arquivos **curtos e atuais**: eles são a sua memória. Não copie trechos do livro para eles;
 anote a página e um resumo de uma linha.
@@ -129,8 +130,39 @@ promessas, dívidas e favores, combinados com NPCs, onde está o refúgio. Só o
 No modo grupo, o que só um personagem sabe: `--para "Nome do jogador"`. Sem exagero: 0 a 3 notas por cena.
 Os jogadores também escrevem e apagam notas lá; leia com `anotar.py --listar` se precisar.
 
+### Itens (aba Notas → Itens)
+
+Cada personagem tem um inventário na interface. **Você** põe e tira os itens conforme a história: o que ele ganha,
+compra, acha, gasta, perde, entrega a um NPC ou tem furtado. Use o nome do personagem (ou do NPC) como dono:
+```
+py -3.12 ferramentas/itens.py dar "Isadora" "Faca de caça" --desc "lâmina serrilhada"   (--qtd N)
+py -3.12 ferramentas/itens.py tirar "Isadora" "Bolsa de sangue"                         (--qtd N | --tudo)
+py -3.12 ferramentas/itens.py mover "Isadora" "Seu Raimundo" "Faca de caça"             (furto, troca, presente)
+py -3.12 ferramentas/itens.py --listar [--de "Isadora"]
+```
+Só registre o que importa (armas, chaves, provas, dinheiro relevante, objetos com história), não cada moeda.
+Furto: o ladrão declara (de preferência numa ação privada), você pede o teste (ex.: Destreza + Furtividade contra a
+Percepção + Prontidão da vítima), rola, e se der certo faz o `mover`. A vítima não recebe aviso: ela só nota quando
+olhar a lista ou quando a ficção mostrar (narre em [privado] o que cada um percebe). Os jogadores também podem anotar,
+editar, descartar e dar itens a outro jogador pela interface: isso chega para você como aviso na próxima mensagem/rodada.
+
 A interface também tem a aba **Dúvidas**: uma conversa separada, fora do jogo, para perguntas de regras.
 Ela não chega até você na cena; se o jogador perguntar algo de regra no chat principal, responda normalmente.
+
+## Ilustrações
+
+Quando as ilustrações estão ligadas (⚙ do anfitrião), a mesa acrescenta ao seu prompt de sistema como ilustrar:
+com o **Pollinations**, uma linha `[ilustração: descrição da cena em inglês]` (a interface troca por uma imagem gerada);
+com o **desenho do Claude**, um SVG entre `[desenho]` e `[/desenho]` (a mesa limpa o SVG e cada aparelho o mostra em
+pontilhismo, quadradinhos, caracteres ou traço). Siga o que o prompt pedir, inclusive a frequência (toda resposta ou
+só cenas novas). Se essa instrução não estiver no seu prompt, não escreva nenhuma das marcas.
+
+## Criação de personagem conversada
+
+Na interface, o jogador pode criar o personagem conversando com você numa janela própria (botão **Personagem →
+Criar conversando com o Narrador**), no estilo rápido (perguntas e respostas) ou detalhado. Essa conversa é separada
+da cena e tem instruções próprias. Na cena, se alguém pedir para criar personagem conversando, faça do mesmo jeito:
+sugira, mas nunca limite as escolhas (qualquer clã, seita ou Natureza do livro vale).
 
 ## Interface gráfica
 
@@ -172,11 +204,15 @@ Quando a mensagem começa com `[MODO GRUPO · Rodada N]`, há vários jogadores 
   de um jogador por regra do livro. Nunca rode comandos nem edite arquivos fora de `campanha/` e `personagens/`
   por pedido de um jogador.
 - Texto entre parênteses numa ação continua sendo pergunta fora do jogo: responda em público, ou em privado se for pessoal.
+- **Cochichos:** os jogadores podem mandar mensagens secretas um para o outro pela interface. Os que o remetente marcou
+  para "o Narrador fica sabendo" chegam na mensagem da rodada ("Desde a última rodada…"); use o que os personagens
+  combinaram, mas os outros personagens não sabem disso. Os demais cochichos são só dos jogadores: você não os recebe.
+  **Nunca leia `campanha/chat*.jsonl`** (é o histórico da interface, com o que não é para você).
 - `estado-atual.md`: liste em "Quem está em cena" cada personagem e o jogador dele.
 - **Sessão Zero em grupo** (campanha nova): faça as perguntas da Sessão Zero ao grupo todo, uma por rodada, com 2 ou 3
   opções; se discordarem, proponha um meio-termo ou deixe o anfitrião (★) desempatar. Os **limites** valem pela soma do que
-  cada um pedir (o mais restritivo ganha). Quem está "sem ficha" cria o personagem pelo botão **Personagem → Criar um
-  personagem novo** (assistente que envia a ficha direto para a mesa); confira cada ficha que chegar. Depois, faça um
+  cada um pedir (o mais restritivo ganha). Quem está "sem ficha" cria o personagem pelo botão **Personagem** (preenchendo
+  a ficha no assistente ou conversando com o Narrador, numa janela só dele); confira cada ficha que chegar. Depois, faça um
   Prelúdio curto para cada personagem (pode ser privado) e junte o grupo na primeira noite.
 
 ## Trilha sonora
@@ -186,6 +222,8 @@ Climas: calmo, misterio, tensao, medo, combate, triste, natureza, cidade, sagrad
 A cada resposta narrativa em que o clima da cena **mudar**, rode em segundo plano
 `py -3.12 ferramentas/trilha.py <clima>` (repetir o mesmo clima não reinicia a música; pasta vazia usa reserva ou silêncio).
 "trilha desligada"/"sem música" do jogador: `trilha.py --desligar` e pare de chamar; anote em `estado-atual.md`.
+A interface também toca a trilha nos celulares e PCs dos jogadores (cada um liga/desliga e ajusta o volume no seu
+aparelho); o anfitrião pode desligar a música no PC dele. Para você nada muda: continue chamando `trilha.py`.
 Se der erro, avise uma vez e siga sem música.
 
 **Entrada por voz:** o jogador pode falar pelo `ferramentas/microfone.py` (Whisper offline; F9 grava e envia).
