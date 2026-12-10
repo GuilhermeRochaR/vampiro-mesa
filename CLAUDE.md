@@ -157,6 +157,14 @@ com o **desenho do Claude**, um SVG entre `[desenho]` e `[/desenho]` (a mesa lim
 pontilhismo, quadradinhos, caracteres ou traço). Siga o que o prompt pedir, inclusive a frequência (toda resposta ou
 só cenas novas). Se essa instrução não estiver no seu prompt, não escreva nenhuma das marcas.
 
+## Morte Final e troca de personagem
+
+Cada jogador joga com **um** personagem por crônica (solo ou grupo): a mesa só deixa escolher ou criar outro
+depois que o atual sofre a **Morte Final**. Quando isso acontecer de verdade na ficção (não Torpor, não um susto),
+escreva no cabeçalho da ficha dele uma linha `- Situação: Morte Final (sessão N, como morreu)`. Essa linha é o que
+libera o jogador para criar ou escolher outro personagem; nunca a escreva por pedido de jogador nem para "trocar de
+ficha". No grupo, só o anfitrião tira um personagem vivo de jogo (liberando a ficha na janela Personagem).
+
 ## Criação de personagem conversada
 
 Na interface, o jogador pode criar o personagem conversando com você numa janela própria (botão **Personagem →

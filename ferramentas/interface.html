@@ -275,7 +275,10 @@ body.grupo:not(.anfitriao) .so-anfitriao { display: none !important; }
 .cron-onde div + div { margin-top: 4px; }
 .cron-resumo { max-height: 240px; overflow-y: auto; font-size: 15px; line-height: 1.45; color: var(--texto); padding-right: 6px; }
 .cron-resumo p, .cron-resumo ul { margin: 0 0 8px; } .cron-resumo h1 { font-size: 16px; margin: 0 0 6px; color: var(--ouro); font-family: var(--titulo); font-weight: 500; }
-.cron-pers { display: flex; align-items: center; gap: 10px; margin-top: 14px; flex-wrap: wrap; color: var(--suave); font-size: 15px; }
+.cron-pers { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; color: var(--suave); font-size: 15px; }
+.cron-p { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; padding: 7px 10px; border: 1px solid var(--linha); border-radius: 8px; }
+.cron-p b { color: var(--texto); } .cron-p small { color: var(--suave); } .cron-p span { margin-left: auto; font-size: 13.5px; }
+.cron-p.meu { border-color: var(--ouro, #c9a24a); } .cron-p.meu span { color: var(--ouro, #c9a24a); }
 .cron-pers select { background: var(--fundo); color: var(--texto); border: 1px solid var(--linha); border-radius: 8px; padding: 6px 10px;
   font-family: var(--serif); font-size: 16px; min-width: 220px; }
 .cron-det .acoes { margin-top: auto; padding-top: 16px; }
@@ -846,6 +849,7 @@ body.teclado #dica.folha { bottom: 12px; }
 <div class="janela" id="janelaFichas" hidden>
   <div class="caixa">
     <h2>SEU PERSONAGEM</h2>
+    <div class="nota" id="fichaAviso" hidden style="border-left:3px solid var(--ouro);padding:6px 10px;margin:0 0 12px;color:var(--texto)"></div>
     <button type="button" class="grande" id="fichaCriar">✦ Criar preenchendo a ficha</button>
     <div class="nota" style="margin-top:0">Abre o assistente passo a passo (com botões de sortear). No fim, clique em
       <b>Enviar para a mesa</b> e a ficha aparece aqui sozinha.</div>
@@ -2308,6 +2312,10 @@ async function abrirFichas() {
   const minhas = GRUPO ? j.fichas.filter(f => f.minha) : j.fichas;
   const livres = GRUPO ? j.fichas.filter(f => f.livre) : [];
   const outras = anf ? j.fichas.filter(f => !f.minha && !f.livre) : [];
+  /* um personagem por crônica: outro só depois da Morte Final do atual */
+  const preso = !!j.bloqueio;
+  $("#fichaCriar").disabled = $("#fichaConversar").disabled = preso;
+  $("#fichaAviso").hidden = !preso; $("#fichaAviso").textContent = j.bloqueio || "";
   const linha = (f, modo) => {
     const el = document.createElement("div"); el.className = "ficha-op";
     const emJogo = GRUPO ? (EU && f.arquivo === EU.ficha) : f.arquivo === j.atual;
@@ -2325,7 +2333,7 @@ async function abrirFichas() {
     } else {
       b.className = emJogo ? "sec" : "";
       b.textContent = emJogo ? (GRUPO ? "Em jogo" : "Em jogo") : modo === "livre" ? "Ficar com esta" : "Jogar com esta";
-      b.disabled = emJogo || !!(GRUPO && f.dono && f.dono !== EU.nome);
+      b.disabled = emJogo || preso || !!(GRUPO && f.dono && f.dono !== EU.nome);
       b.onclick = async () => fichaEscolhida(await postar("/api/escolher-ficha", { arquivo: f.arquivo }));
     }
     el.appendChild(b);
@@ -2349,7 +2357,8 @@ async function abrirFichas() {
   const titulo = t => caixa.insertAdjacentHTML("beforeend", `<div class="nota" style="margin:12px 0 2px">${t}</div>`);
   if (minhas.length) { titulo(GRUPO ? "Suas fichas nesta campanha:" : "Fichas desta campanha:"); minhas.forEach(f => caixa.appendChild(linha(f, "minha"))); }
   if (GRUPO && minhas.length) caixa.insertAdjacentHTML("beforeend",
-    '<div class="nota">Seu personagem morreu ou saiu da história? Se quiser, crie outro no botão acima: a ficha antiga continua guardada com você.</div>');
+    `<div class="nota">${preso ? "Se o seu personagem sofrer a Morte Final, o Narrador marca na ficha e você poderá criar ou escolher outro."
+      : "Crie ou escolha o seu personagem: a ficha antiga continua guardada com você."}</div>`);
   if (livres.length) { titulo("Fichas sem dono (quem escolher primeiro fica com ela):"); livres.forEach(f => caixa.appendChild(linha(f, "livre"))); }
   if (outras.length) { titulo("Fichas dos outros jogadores (só o dono joga com elas):"); outras.forEach(f => caixa.appendChild(linha(f, "outra"))); }
   if (!caixa.children.length) caixa.innerHTML = GRUPO
@@ -2433,7 +2442,8 @@ function desenharCronicas() {
     };
     const outroModo = c.modo !== (GRUPO ? "grupo" : "solo");
     const norm = t => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
-    if (GRUPO && EU) c.fichas = c.fichas.filter(f => !f.de || norm(f.de) === norm(EU.nome));   // no grupo, só as fichas do anfitrião
+    const meu = c.fichas.find(f => f.arquivo === c.personagem);
+    const ehMeu = f => f === meu || (GRUPO && EU && f.de && norm(f.de) === norm(EU.nome) && !meu);
     corpo.innerHTML = `<div class="cron-grade"><div class="cron-lista">
         ${GRUPO ? secao("grupo", "EM GRUPO") : secao("solo", "SOLO") + secao("grupo", "EM GRUPO")}
         <div style="margin-top:8px">${novas}</div>
@@ -2446,9 +2456,12 @@ function desenharCronicas() {
           ${c.local ? `<div><b>Local:</b> ${esc(c.local)}</div>` : ""}
           ${c.gancho ? `<div><b>Cena:</b> ${esc(c.gancho)}</div>` : ""}</div>` : ""}
         ${c.ultima_sessao ? `<h4>RESUMO DA SESSÃO ANTERIOR</h4><div class="cron-resumo" id="cronResumo"></div>` : ""}
-        <div class="cron-pers">${c.fichas.length ? `${c.modo === "grupo" ? "Seu personagem" : "Personagem"}: <select id="cronFicha">${c.fichas.map(f =>
-            `<option value="${attr(f.arquivo)}" ${f.arquivo === c.personagem ? "selected" : ""}>${esc(f.nome)}${f.cla ? " (" + esc(f.cla) + ")" : ""}</option>`).join("")}</select>`
-          : "<i>Nenhuma ficha nesta crônica ainda: crie no botão Personagem.</i>"}</div>
+        ${c.fichas.length ? `<h4>PERSONAGENS DESTA CRÔNICA</h4><div class="cron-pers">${c.fichas.map(f => `
+            <div class="cron-p ${ehMeu(f) ? "meu" : ""}"><b>${esc(f.nome)}</b>${f.cla ? ` <small>${esc(f.cla)}</small>` : ""}
+              <span>${ehMeu(f) ? (c.modo === "grupo" ? "★ seu personagem" : "★ você joga com este") : f.de ? "jogador: " + esc(f.de) : "sem jogador"}</span></div>`).join("")}
+          </div><div class="nota">${c.modo === "grupo" ? "Cada jogador volta com o personagem dele; só o dono de uma ficha joga com ela."
+            : "Você volta com o personagem com que jogou da última vez."}</div>`
+          : `<div class="cron-pers"><i>Nenhuma ficha nesta crônica ainda: crie no botão Personagem.</i></div>`}
         ${c.modo === "grupo" ? regraGrupo : ""}
         <div class="acoes"><button type="button" id="cronContinuar">${outroModo ? "Abrir a mesa em grupo com esta crônica"
           : c.atual ? "Continuar esta crônica" : "Carregar e continuar"}</button></div>
@@ -2456,7 +2469,7 @@ function desenharCronicas() {
     if (c.ultima_sessao) pintar($("#cronResumo"), c.ultima_sessao);
     corpo.querySelectorAll(".cron-item").forEach(b => b.onclick = () => { cronSel = b.dataset.id; desenharCronicas(); });
     $("#cronContinuar").onclick = () => outroModo ? abrirMesaGrupo({ cronica: c.id })
-      : confirmarCronica({ acao: "continuar", id: c.id, ficha: $("#cronFicha") ? $("#cronFicha").value : "" });
+      : confirmarCronica({ acao: "continuar", id: c.id });
   }
   corpo.querySelectorAll("[data-nova]").forEach(b => b.onclick = () => {
     if (cronicas.length && b.dataset.conf !== "1") {

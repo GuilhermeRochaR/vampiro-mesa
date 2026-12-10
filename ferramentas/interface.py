@@ -1435,7 +1435,47 @@ def listar_fichas(nome):
     return saida
 
 
+# ---- um personagem por jogador em cada crônica: outro só depois da Morte Final do atual
+MORTE = re.compile(r"^[\s\-*]*Situa[çc][ãa]o\s*:\s*\**\s*(morto|morta|morte final|destru[íi]d[oa])", re.I | re.M)
+
+
+def ficha_morta(arquivo):
+    """A ficha tem "- Situação: Morte Final" (o Narrador escreve quando o personagem morre de vez)."""
+    try:
+        return bool(MORTE.search((PERSONAGENS / pathlib.Path(arquivo).name).read_text(encoding="utf-8")))
+    except OSError:
+        return False
+
+
+def personagem_vivo(nome):
+    """A ficha com que `nome` (no solo: None) joga nesta crônica, se ela existir e o personagem estiver vivo."""
+    if MODO_GRUPO and nome:
+        atual = (jogadores.get(nome) or {}).get("ficha") or ficha_lembrada(nome)
+    else:
+        try:
+            atual = (CAMPANHA / MARCA_PERSONAGEM).read_text(encoding="utf-8").strip()
+        except OSError:
+            atual = ""
+    if not atual or not (PERSONAGENS / atual).exists() or ficha_morta(atual):
+        return ""
+    return atual
+
+
+def bloqueio_troca(nome, arquivo=""):
+    """Mensagem de recusa se `nome` tentar jogar com outra ficha (ou criar outra) com o personagem dele vivo."""
+    atual = personagem_vivo(nome)
+    if not atual or atual == pathlib.Path(arquivo or "").name:
+        return ""
+    pers = (ler_ficha(PERSONAGENS / atual) or {}).get("nome", atual)
+    return (f"Você joga com {pers} nesta crônica. Outro personagem só entra em jogo se {pers} sofrer a Morte Final "
+            "(o Narrador marca isso na ficha).")
+
+
 def escolher_ficha(nome, arquivo):
+    if arquivo:
+        erro = bloqueio_troca(nome, arquivo)
+        if erro:
+            return erro
     if not arquivo:
         jogadores[nome].update(ficha="", personagem="")
         return ""
@@ -1703,8 +1743,13 @@ def dados_cronica(ident, pasta_campanha, pasta_fichas, atual=False):
             continue
         d = ler_ficha(f) or {}
         cab = dict(d.get("cabecalho", []))
+        if modo_da_pasta(pasta_campanha) == "grupo":
+            jogador = nome_exibido(donos.get(f.name, ""))
+        else:
+            jogador = cab.get("Jogador", "").strip()
+            jogador = "" if jogador.startswith("(") else jogador
         fichas.append({"arquivo": f.name, "nome": d.get("nome", f.stem), "cla": cab.get("Clã", ""),
-                       "de": nome_exibido(donos.get(f.name, ""))})
+                       "de": jogador})
     return {
         "id": ident, "atual": atual, "modo": modo_da_pasta(pasta_campanha),
         "nome": mesa.campo(cron, "Nome da crônica") or "(sem nome)",
@@ -1752,7 +1797,6 @@ def escolher_cronica(nome, corpo):
     Devolve (pedido para o Narrador ou "", erro)."""
     global cronica_escolhida
     acao, ident = str(corpo.get("acao") or ""), str(corpo.get("id") or "")
-    ficha = pathlib.Path(str(corpo.get("ficha") or "")).name
     pedido = ""
     if acao == "nova":
         pedido, erro = trocar_campanha("nova")
@@ -1770,12 +1814,12 @@ def escolher_cronica(nome, corpo):
                 return "", erro
         elif not ler_chat(1):
             pedido = mesa.PEDIDO_CONTINUAR      # conversa vazia: o Narrador recapitula e abre a cena
-        if ficha and (PERSONAGENS / ficha).exists() and ficha != mesa.FICHA_MODELO:
-            if MODO_GRUPO and nome:
-                escolher_ficha(nome, ficha)
-            else:
-                marcar_personagem(ficha)
-                os.utime(PERSONAGENS / ficha)
+        # o personagem não se escolhe aqui: cada um volta com o que jogava da última vez
+        # (no grupo, a mesa lembra a ficha de cada jogador; no solo, a ficha marcada da crônica)
+        if not MODO_GRUPO and not (CAMPANHA / MARCA_PERSONAGEM).exists():
+            ultimo = dados_cronica(mesa.id_atual(), CAMPANHA, PERSONAGENS, atual=True)["personagem"]
+            if ultimo:
+                marcar_personagem(ultimo)
     elif acao != "fechar":
         return "", "Ação desconhecida."
     cronica_escolhida = True
@@ -2622,7 +2666,8 @@ class Manipulador(BaseHTTPRequestHandler):
         elif caminho == "/api/fichas":
             atual = ficha_atual()
             self.responder(200, {"fichas": [dict(f, dono="") for f in listar_fichas("")],
-                                 "atual": atual.name if atual else ""})
+                                 "atual": atual.name if atual else "", "vivo": personagem_vivo(None),
+                                 "bloqueio": bloqueio_troca(None)})
         elif caminho == "/api/campanhas":
             self.responder(200, info_campanhas())
         elif caminho == "/api/cronicas":
@@ -2668,7 +2713,8 @@ class Manipulador(BaseHTTPRequestHandler):
             r["rodada"] = estado_rodada(nome)
             self.responder(200, r)
         elif caminho == "/api/fichas":
-            self.responder(200, {"fichas": listar_fichas(nome)})
+            self.responder(200, {"fichas": listar_fichas(nome), "vivo": personagem_vivo(nome),
+                                 "bloqueio": bloqueio_troca(nome)})
         elif caminho == "/api/duvidas":
             self.responder(200, {"mensagens": ler_duvidas(nome), "ocupado": self.trava_canal("duvida", nome).locked()})
         elif caminho == "/api/criacao":
@@ -2724,6 +2770,10 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder(200, {"ok": True, "trocou_provedor": trocou, "aviso": aviso, "config": config_publica()})
             return
         if caminho == "/api/enviar-ficha":
+            erro = bloqueio_troca(None)
+            if erro:
+                self.responder(400, {"erro": erro})
+                return
             arquivo, erro = receber_ficha(str(corpo.get("markdown") or ""))
             if not erro:
                 marcar_personagem(arquivo)
@@ -2733,6 +2783,8 @@ class Manipulador(BaseHTTPRequestHandler):
             arq = PERSONAGENS / pathlib.Path(str(corpo.get("arquivo") or "nada")).name
             if arq.suffix != ".md" or arq.name == "ficha-modelo.md" or not arq.exists():
                 self.responder(400, {"erro": "Ficha não encontrada."})
+            elif bloqueio_troca(None, arq.name):
+                self.responder(400, {"erro": bloqueio_troca(None, arq.name)})
             else:
                 marcar_personagem(arq.name)     # a ficha mostrada no modo solo
                 os.utime(arq)
@@ -2821,6 +2873,10 @@ class Manipulador(BaseHTTPRequestHandler):
         if not texto:
             self.responder(400, {"erro": "mensagem vazia"})
             return
+        erro = bloqueio_troca(nome)
+        if erro:
+            self.responder(400, {"erro": erro})
+            return
         t = self.trava_canal("criacao", nome)
         if not t.acquire(blocking=False):
             self.responder(409, {"erro": "O Narrador ainda está respondendo."})
@@ -2902,7 +2958,10 @@ class Manipulador(BaseHTTPRequestHandler):
             erro = escolher_ficha(nome, str(corpo.get("arquivo") or ""))
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "eu": dados_jogador(nome)})
         elif caminho == "/api/enviar-ficha":
-            arquivo, erro = receber_ficha(str(corpo.get("markdown") or ""), fichas_de(nome))
+            erro = bloqueio_troca(nome)
+            arquivo = ""
+            if not erro:
+                arquivo, erro = receber_ficha(str(corpo.get("markdown") or ""), fichas_de(nome))
             if not erro:
                 dar_ficha(arquivo, nome)             # quem cria a ficha é o dono dela
                 erro = escolher_ficha(nome, arquivo)
@@ -2977,6 +3036,10 @@ class Manipulador(BaseHTTPRequestHandler):
                 for j in jogadores.values():          # quem estava com ela fica sem ficha até escolher de novo
                     if j.get("ficha") == arq and not j.get("anfitriao"):
                         j.update(ficha="", personagem="")
+                lembradas = ler_fichas_grupo()        # e pode escolher ou criar outra
+                if any(a == arq for a in lembradas.values()):
+                    seguro.gravar(CAMPANHA / FICHAS_GRUPO, json.dumps({k: a for k, a in lembradas.items() if a != arq},
+                                                                       ensure_ascii=False, indent=1))
                 publicar({"tipo": "rodada"})
             self.responder(200, {"ok": True})
         elif caminho == "/api/apagar-ficha":
