@@ -58,7 +58,7 @@ O número da página do PDF é o mesmo da página impressa.
 - Abaixo de Incapacitado: torpor (duração pela Humanidade, p. 216) ou Morte Final, conforme o tipo de dano.
 
 ## Combate (p. 207-215)
-1. **Iniciativa:** 1d10 + Raciocínio + Prontidão. Pode retardar a ação. Ações múltiplas e Rapidez acontecem no fim do turno.
+1. **Iniciativa:** 1d10 + Destreza + Raciocínio, menos a penalidade de ferimentos; rolada de novo a cada turno. Empate: age antes quem tem o nível de iniciativa maior (p. 207). Pode retardar a ação. Ações múltiplas e Rapidez acontecem no fim do turno.
 2. **Ataque:** Destreza + Briga (desarmado), + Armas Brancas, + Armas de Fogo; arremesso Destreza + Esportes.
 3. **Resolução:** dano = parada da arma/Força + sucessos extras do ataque; o alvo absorve.
 - Manobras e tabelas de armas: p. 209-215. Defesas (esquiva, bloqueio, aparar) e abortar ação: p. 209.

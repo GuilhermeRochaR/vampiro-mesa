@@ -8,7 +8,7 @@ Regras implementadas (páginas do livro, que batem com as páginas do PDF):
   - especialização: cada 10 é sucesso e é rolado de novo, enquanto sair 10 (p. 117)
   - Força de Vontade: +1 sucesso automático, declarado ANTES, não pode ser cancelado (p. 136-137, 193)
   - testes de dano e de absorção: dificuldade 6, não têm falha crítica; dano nunca tem menos de 1 dado (p. 208-209)
-  - iniciativa: 1d10 + Raciocínio + Prontidão (+ ajustes) (p. 207)
+  - iniciativa: 1d10 + Destreza + Raciocínio, menos a penalidade de ferimentos (p. 207)
 
 Uso:
   python ferramentas/rolar.py teste PARADA [DIF] [--esp] [--fdv] [--motivo "texto"]
@@ -132,7 +132,7 @@ def main():
         s.add_argument("parada", type=int)
         s.add_argument("--motivo", default="")
 
-    i = sub.add_parser("iniciativa", help="1d10 + Raciocínio + Prontidão", parents=[comum])
+    i = sub.add_parser("iniciativa", help="1d10 + Destreza + Raciocínio - penalidade de ferimentos", parents=[comum])
     i.add_argument("bonus", type=int)
     i.add_argument("--motivo", default="")
 

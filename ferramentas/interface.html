@@ -227,6 +227,20 @@ body.grupo:not(.anfitriao) .so-anfitriao { display: none !important; }
 .opcoes-envio { display: flex; gap: 16px; align-items: center; margin-top: 8px; font-size: 14px; color: var(--suave); flex-wrap: wrap; }
 .opcoes-envio label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
 .opcoes-envio input { accent-color: var(--sangue); }
+#opcTeste { margin-top: 6px; gap: 14px; font-size: 13.5px; }
+#opcTeste label.marcado { color: var(--ouro); }
+#rodada .acao .opc { color: var(--ouro); font-size: 12.5px; margin-left: 4px; }
+#rodada .prazo { font-family: var(--mono); color: var(--ouro); }
+.msg.aviso { color: #ffb4a8; background: #2a1212; border: 1px solid #5c2020; border-radius: 6px; padding: 8px 12px; font-size: 14.5px; margin: 4px 0 14px; }
+#combate { margin-bottom: 10px; border: 1px solid #5c2020; border-radius: 8px; padding: 6px 10px; background: #1c0f0f; }
+#combate .titulo { font-family: var(--titulo); letter-spacing: .1em; color: var(--sangue-vivo); font-size: 13px; margin-right: 8px; }
+#combate .ordem { display: inline-flex; flex-wrap: wrap; gap: 6px; vertical-align: middle; }
+#combate .lutador { white-space: nowrap; font-size: 13.5px; border: 1px solid var(--linha); border-radius: 20px; padding: 1px 10px; color: var(--suave); }
+#combate .lutador.vez { border-color: var(--ouro); color: var(--texto); box-shadow: 0 0 0 1px var(--ouro) inset; }
+#combate .lutador .ini { font-family: var(--mono); color: var(--fraco); margin-left: 4px; }
+#combate .lutador .vit { color: #ffb4a8; margin-left: 4px; }
+#combate .lutador.pj .nm { font-weight: 600; }
+#duvidaResumo { background: none; border: 1px solid var(--linha); color: var(--suave); height: 30px; font-size: 12.5px; padding: 0 10px; border-radius: 6px; cursor: pointer; margin: 8px 14px 0; align-self: flex-start; }
 .janela { position: fixed; inset: 0; background: #000c; display: flex; align-items: center; justify-content: center; z-index: 30; }
 .janela[hidden] { display: none; }
 .janela .caixa { background: var(--painel); border: 1px solid var(--linha); border-radius: 12px; width: min(520px, 94vw);
@@ -728,6 +742,7 @@ body.teclado #dica.folha { bottom: 12px; }
   <div id="mensagens"><div class="coluna" id="lista"></div><button id="novidades" type="button" hidden>↓ Novidades</button></div>
   <div id="entrada">
     <div class="coluna">
+      <div id="combate" hidden></div>
       <div id="rodada" class="so-grupo"></div>
       <form id="form">
         <textarea id="texto" rows="1" placeholder="O que você faz?"></textarea>
@@ -739,6 +754,10 @@ body.teclado #dica.folha { bottom: 12px; }
         <label><input type="radio" name="tipoEnvio" value="mesa"> 💬 Conversa da mesa<span class="longo">(o Narrador não lê)</span></label>
         <label title="Mensagem secreta para outro jogador: os outros não veem"><input type="radio" name="tipoEnvio" value="cochicho"> 🤫 Cochicho<span class="longo">(só para um jogador)</span></label>
         <label id="rotPrivada" title="Só você e o Narrador veem. Você pode declarar uma ação pública e uma privada na mesma rodada."><input type="checkbox" id="privada"> 🔒 Ação privada<span class="longo">(só você e o Narrador)</span></label>
+      </div>
+      <div id="opcTeste" class="opcoes-envio">
+        <label title="Se a ação pedir um teste, você gasta 1 ponto de Força de Vontade: +1 sucesso garantido (p. 137). Assim o Narrador não precisa perguntar."><input type="checkbox" id="usaFdv"> ⚡ Gasto Força de Vontade<span class="longo">se precisar rolar</span></label>
+        <label title="Se a ação pedir um teste e uma especialização da sua ficha servir, os 10 rolam de novo (p. 117)."><input type="checkbox" id="usaEsp"> 🎯 Minha especialização vale<span class="longo">aqui</span></label>
       </div>
       <div id="opcCochicho" class="so-grupo" hidden>
         <span>Para</span><select id="cochichoPara"></select>
@@ -783,6 +802,7 @@ body.teclado #dica.folha { bottom: 12px; }
     </div>
   </div>
   <div class="aba" id="abaDuvidas" hidden>
+    <button type="button" id="duvidaResumo" title="O Narrador resume a história até aqui, só com o que o seu personagem sabe">📜 Resumo até aqui</button>
     <div id="duvidasLista"></div>
     <form id="formDuvida">
       <textarea id="textoDuvida" rows="2" placeholder="Pergunte sobre regras, sua ficha, como algo funciona…"></textarea>
@@ -1035,6 +1055,16 @@ body.teclado #dica.folha { bottom: 12px; }
       <label class="campo">Senha da mesa (modo grupo)
         <input type="text" id="cfgSenha" autocomplete="off" minlength="4"></label>
       <div class="nota">É o que os amigos digitam para entrar. Mudar não derruba quem já entrou.</div>
+      <label class="campo">Prazo da rodada
+        <select id="cfgPrazo">
+          <option value="0">sem prazo (espera todos declararem)</option>
+          <option value="60">1 minuto depois da primeira ação</option>
+          <option value="120">2 minutos depois da primeira ação</option>
+          <option value="180">3 minutos depois da primeira ação</option>
+          <option value="300">5 minutos depois da primeira ação</option>
+          <option value="600">10 minutos depois da primeira ação</option>
+        </select></label>
+      <div class="nota">Com prazo, a rodada fecha sozinha mesmo que alguém não tenha declarado (o personagem dele fica parado na cena).</div>
     </div>
 
     <h3>MODELOS DE IA LOCAL</h3>
@@ -1439,6 +1469,32 @@ async function esperarLivre() {
   }, 2500);
 }
 
+/* ⚡ FdV / 🎯 especialização marcadas junto com a ação: o Narrador rola direto, sem perguntar */
+function textoOpcTeste() {
+  const f = $("#usaFdv").checked, e = $("#usaEsp").checked;
+  if (!f && !e) return "";
+  return "\n(Se precisar rolar: " + [f && "gasto 1 Força de Vontade", e && "minha especialização vale"].filter(Boolean).join("; ") + ".)";
+}
+function limparOpcTeste() { $("#usaFdv").checked = false; $("#usaEsp").checked = false; marcarOpcTeste(); }
+function marcarOpcTeste() { ["#usaFdv", "#usaEsp"].forEach(s => $(s).parentElement.classList.toggle("marcado", $(s).checked)); }
+["#usaFdv", "#usaEsp"].forEach(s => $(s).addEventListener("change", marcarOpcTeste));
+
+/* painel de combate (campanha/combate.json, que o Narrador mexe pelo combate.py) */
+let combateVisto = "";
+function renderCombate(c) {
+  const el = $("#combate"), k = JSON.stringify(c || null);
+  if (k === combateVisto) return;
+  combateVisto = k;
+  if (!c || !(c.ordem || []).length) { el.hidden = true; el.innerHTML = ""; return; }
+  const igual = (a, b) => (a || "").trim().toLowerCase() === (b || "").trim().toLowerCase();
+  el.innerHTML = `<span class="titulo">⚔ COMBATE · TURNO ${esc(String(c.turno || 1))}</span><span class="ordem">` +
+    c.ordem.map(x => `<span class="lutador ${igual(x.nome, c.vez) ? "vez" : ""} ${x.pj ? "pj" : ""}" title="${igual(x.nome, c.vez) ? "é a vez dele" : ""}">` +
+      `${igual(x.nome, c.vez) ? "▶ " : ""}<span class="nm">${esc(x.nome)}</span><span class="ini">${esc(String(x.ini ?? ""))}</span>` +
+      `${x.vit && x.vit !== "ileso" ? `<span class="vit">· ${esc(x.vit)}</span>` : ""}${x.nota ? `<span class="vit">· ${esc(x.nota)}</span>` : ""}</span>`).join("") +
+    "</span>";
+  el.hidden = false;
+}
+
 function setOcupado(v, semParar) {
   ocupado = v; $("#enviar").disabled = v; $("#parar").hidden = !v || !!semParar;
 }
@@ -1480,7 +1536,7 @@ async function enviar(texto, nova) {
 $("#form").addEventListener("submit", e => {
   e.preventDefault(); const t = campo.value;
   if (GRUPO) { if (t.trim()) { campo.value = ""; ajustar(); enviarGrupo(t); } return; }
-  campo.value = ""; ajustar(); enviar(t);
+  campo.value = ""; ajustar(); enviar(t.trim() ? t + textoOpcTeste() : t); limparOpcTeste();
 });
 /* no celular, Enter quebra a linha (como nos apps de conversa) e o botão envia */
 campo.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !TOQUE.matches) { e.preventDefault(); $("#form").requestSubmit(); } });
@@ -1529,6 +1585,7 @@ async function abrirConfig() {
     : 'Crie a sua em <a href="https://platform.deepseek.com/api_keys" target="_blank">platform.deepseek.com</a> (precisa de alguns dólares de crédito).';
   $("#cfgStatus").textContent = "";
   $("#cfgSenha").value = c.senha_grupo || "";
+  $("#cfgPrazo").value = String(c.prazo_rodada || 0);
   trocarBlocos();
   $("#config").hidden = false;
   if (!GRUPO || (EU && EU.anfitriao)) atualizarModelos();
@@ -1632,7 +1689,7 @@ $("#formConfig").addEventListener("submit", async e => {
     modelo_deepseek: $("#cfgModeloDeepseek").value.trim() || "deepseek-chat",
     chave_deepseek: $("#cfgChave").value.trim(),
   };
-  if (GRUPO) dados.senha_grupo = $("#cfgSenha").value.trim();
+  if (GRUPO) { dados.senha_grupo = $("#cfgSenha").value.trim(); dados.prazo_rodada = +$("#cfgPrazo").value || 0; }
   const st = $("#cfgStatus");
   if (dados.provedor === "deepseek" && !dados.chave_deepseek && !$("#notaChave").textContent.startsWith("Chave já")) {
     st.style.color = "var(--sangue-vivo)"; st.textContent = "Cole a chave da DeepSeek."; return;
@@ -1807,6 +1864,7 @@ async function atualizarFicha() {
     if (j.notas) renderNotas(j.notas);
     if (j.itens) renderItens(j.itens);
     if (j.trilha) TRILHA.aplicar(j.trilha);
+    if ("combate" in j) renderCombate(j.combate);
     const conteudo = JSON.stringify([j.ficha, j.cena]);
     if (conteudo === ultimoConteudo) return;          // nada mudou de verdade: não redesenha
     const abertos = [...document.querySelectorAll("#ficha details[open] summary")].map(s => s.textContent);
@@ -2001,12 +2059,16 @@ function addDuvida(quem, texto) {
   }
   const d = document.createElement("div"); d.className = "msg narrador"; pintar(d, texto); el.appendChild(d); return d;
 }
-$("#formDuvida").addEventListener("submit", async e => {
-  e.preventDefault();
-  const texto = $("#textoDuvida").value.trim();
+$("#formDuvida").addEventListener("submit", e => { e.preventDefault(); perguntarDuvida($("#textoDuvida").value.trim(), true); });
+$("#duvidaResumo").addEventListener("click", () => perguntarDuvida(
+  "Faça um resumo curto da história até aqui (no máximo 8 linhas), só com o que o meu personagem sabe: " +
+  "onde estamos, quem está com a gente, o que aconteceu de importante e o que está pendente (promessas, " +
+  "dívidas, perigos). Sem segredos do Narrador nem o que for privado de outro jogador.", false));
+async function perguntarDuvida(texto, doCampo) {
   if (!texto || duvidaOcupada) return;
   await carregarDuvidas();
-  $("#textoDuvida").value = ""; duvidaOcupada = true; $("#enviarDuvida").disabled = true;
+  if (doCampo) $("#textoDuvida").value = "";
+  duvidaOcupada = true; $("#enviarDuvida").disabled = true; $("#duvidaResumo").disabled = true;
   const el = $("#duvidasLista");
   addDuvida("jogador", texto);
   const d = addDuvida("narrador", ""); let acum = "";
@@ -2031,10 +2093,10 @@ $("#formDuvida").addEventListener("submit", async e => {
   } catch (err) {
     const x = document.createElement("div"); x.className = "erro"; x.textContent = "Erro: " + err.message; d.appendChild(x);
   } finally {
-    pens.remove(); duvidaOcupada = false; $("#enviarDuvida").disabled = false;
+    pens.remove(); duvidaOcupada = false; $("#enviarDuvida").disabled = false; $("#duvidaResumo").disabled = false;
     if (abaAtual !== "Duvidas") $("#contDuvidas").hidden = false;
   }
-});
+}
 $("#textoDuvida").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !TOQUE.matches) { e.preventDefault(); $("#formDuvida").requestSubmit(); } });
 
 /* ---------------- Encerrar sessão (com "Tem certeza?") ---------------- */
@@ -2076,7 +2138,8 @@ function addMsgGrupo(m) {
   if (m.quem === "rodada") {
     const d = document.createElement("div"); d.className = "divisor"; d.textContent = "— RODADA " + m.numero + " —"; lista.appendChild(d);
     for (const a of m.acoes || []) {
-      const quem = a.nome + (a.personagem ? " · " + a.personagem : "") + (a.privado ? " · 🔒 privada" : "");
+      const quem = a.nome + (a.personagem ? " · " + a.personagem : "") + (a.privado ? " · 🔒 privada" : "")
+        + (a.fdv ? " · ⚡ FdV" : "") + (a.esp ? " · 🎯 especialização" : "");
       if (a.oculta) addJogador("declarou uma ação privada", "", a.nome + (a.personagem ? " · " + a.personagem : ""), "oculta");
       else addJogador(a.texto, "", quem, a.privado ? "privada" : "");
     }
@@ -2107,7 +2170,9 @@ function addMsgGrupo(m) {
     const b = document.createElement("b"); b.textContent = "💬 " + m.nome + ": ";
     d.append(b, document.createTextNode(m.texto)); lista.appendChild(d);
   } else if (m.quem === "jogador") addJogador(m.texto, m.hora);
-  else {
+  else if (m.quem === "aviso") {
+    const d = document.createElement("div"); d.className = "msg aviso"; d.textContent = "⚠ " + (m.texto || ""); lista.appendChild(d);
+  } else {
     const n = novaNarracao();
     (m.ferramentas || []).forEach(f => addFerramenta(n, f));
     if (m.segmentos) { n.segs = m.segmentos.map(x => ({ ...x })); renderSegs(n); }
@@ -2130,6 +2195,7 @@ function aplicarEvento(ev) {
   else if (ev.tipo === "narr_inicio") { iniciarNarracao(); novidade(); }
   else if (ev.tipo === "convite") { if (!$("#janelaConvite").hidden) abrirConvite(); }
   else if (ev.tipo === "recarregar") { recarregarMesa(); return; }
+  else if (ev.tipo === "recarregar_chat") { carregarGrupo(); return; }
   else if (ev.tipo === "rolou") { rolarTodos(ev.id); return; }
   else if (ev.tipo === "encerrado") { mesaEncerrada(); return; }
   else if (["texto", "ferramenta", "dados", "erro"].includes(ev.tipo)) {
@@ -2148,6 +2214,12 @@ function aplicarEvento(ev) {
   rolar();
 }
 
+let prazoFim = 0;
+setInterval(() => {                         /* contagem do prazo da rodada (configurações do anfitrião) */
+  const s = document.querySelector("#rodada .prazo"); if (!s || !prazoFim) return;
+  const seg = Math.max(0, Math.round((prazoFim - Date.now()) / 1000));
+  s.textContent = Math.floor(seg / 60) + ":" + String(seg % 60).padStart(2, "0");
+}, 500);
 function renderRodada(r) {
   const el = $("#rodada");
   const on = r.jogadores.filter(p => p.online);
@@ -2157,10 +2229,11 @@ function renderRodada(r) {
   else if (r.auto) status = "Todos declararam: fechando a rodada…";
   else if (r.espera) status = r.espera;
   else status = `${decl} de ${on.length} declararam` + (decl < on.length ? " · aguardando os outros" : "");
+  prazoFim = (!r.narrando && !r.auto && r.prazo) ? Date.now() + r.prazo * 1000 : 0;
   minhas = {};
   r.acoes.filter(a => EU && a.nome === EU.nome).forEach(a => { minhas[a.privado ? "privada" : "publica"] = a; });
   const declarei = !!(minhas.publica || minhas.privada);
-  el.innerHTML = `<div class="linha1"><span class="titulo">RODADA ${r.numero}</span><span class="status">${esc(status)}</span>
+  el.innerHTML = `<div class="linha1"><span class="titulo">RODADA ${r.numero}</span><span class="status">${esc(status)}${prazoFim ? ' · fecha em <span class="prazo"></span>' : ""}</span>
       ${declarei ? '<span class="meu">✓ sua ação</span>' : ""}
       ${EU && EU.anfitriao && !r.narrando && r.acoes.length ? '<button type="button" id="btFechar">Fechar rodada</button>' : ""}
       ${EU && EU.anfitriao && r.narrando ? '<button type="button" class="sec" id="btParar">Parar o Narrador</button>' : ""}
@@ -2168,7 +2241,7 @@ function renderRodada(r) {
     <div class="pessoas">${r.jogadores.map(p => `<span class="pessoa ${p.declarou ? "ok" : ""} ${p.online ? "" : "fora"}"
       title="${p.online ? "" : "fora da mesa"}">${p.declarou ? "✓ " : ""}${esc(p.nome)}${p.personagem ? " · " + esc(p.personagem) : ""}${p.anfitriao ? " ★" : ""}</span>`).join("")}</div>
     ${r.acoes.length ? `<div class="acoes">${r.acoes.map(a => `<div class="acao"><b>${esc(a.nome)}${a.personagem ? " (" + esc(a.personagem) + ")" : ""}:</b>
-      ${a.privado && !a.texto ? "🔒 ação privada" : (a.privado ? "🔒 " : "") + esc(a.texto)}
+      ${a.privado && !a.texto ? "🔒 ação privada" : (a.privado ? "🔒 " : "") + esc(a.texto)}${a.fdv ? '<span class="opc" title="gasta Força de Vontade se rolar">⚡</span>' : ""}${a.esp ? '<span class="opc" title="especialização vale">🎯</span>' : ""}
       ${EU && a.nome === EU.nome ? `<a data-acao="editar" data-priv="${a.privado ? 1 : 0}">editar</a><a data-acao="retirar" data-priv="${a.privado ? 1 : 0}">retirar</a>` : ""}</div>`).join("")}</div>` : ""}`;
   el.querySelector(".linha1").onclick = e => { if (!e.target.closest("button")) el.classList.toggle("aberta"); };
   montarCochicho(r.jogadores);
@@ -2177,7 +2250,8 @@ function renderRodada(r) {
   el.querySelectorAll("[data-acao]").forEach(a => a.onclick = () => {
     const priv = a.dataset.priv === "1";
     if (a.dataset.acao === "retirar") postar("/api/declarar", { texto: "", privado: priv });
-    else { const x = minhas[priv ? "privada" : "publica"]; campo.value = x ? x.texto : ""; $("#privada").checked = priv; tipoEnvio("acao"); ajustar(); campo.focus(); rotuloEnviar();
+    else { const x = minhas[priv ? "privada" : "publica"]; campo.value = x ? x.texto : ""; $("#privada").checked = priv;
+      $("#usaFdv").checked = !!(x && x.fdv); $("#usaEsp").checked = !!(x && x.esp); marcarOpcTeste(); tipoEnvio("acao"); ajustar(); campo.focus(); rotuloEnviar();
       el.classList.remove("aberta"); }
   });
   rotuloEnviar();
@@ -2210,6 +2284,7 @@ function tipoEnvio(v) {
   if (v) document.querySelector(`input[name=tipoEnvio][value=${v}]`).checked = true;
   const atual = document.querySelector("input[name=tipoEnvio]:checked").value;
   $("#rotPrivada").style.display = atual === "acao" ? "" : "none";
+  $("#opcTeste").style.display = atual === "acao" ? "" : "none";
   $("#opcCochicho").hidden = atual !== "cochicho";
   campo.placeholder = atual === "mesa" ? "Fale com o grupo (fora do jogo)…"
     : atual === "cochicho" ? "Cochiche (só quem você escolher lê)…"
@@ -2228,7 +2303,10 @@ async function enviarGrupo(t) {
     else if (tipoEnvio() === "cochicho") {
       const r = await postar("/api/cochichar", { para: $("#cochichoPara").value, texto: t, narrador: $("#cochichoNarrador").checked });
       if (r.erro) { campo.value = t; ajustar(); alertaRodada(r.erro); }
-    } else { await postar("/api/declarar", { texto: t, privado: $("#privada").checked }); $("#privada").checked = false; $("#sugPrivada").hidden = true; }
+    } else {
+      await postar("/api/declarar", { texto: t, privado: $("#privada").checked, fdv: $("#usaFdv").checked, esp: $("#usaEsp").checked });
+      $("#privada").checked = false; $("#sugPrivada").hidden = true; limparOpcTeste();
+    }
   } catch (e) { alertaRodada("Erro: " + e.message); }
   if (TOQUE.matches) campo.blur(); else campo.focus();   // no celular, fecha o teclado para você ler a cena
 }

@@ -167,13 +167,16 @@ def main():
             sys.exit('Uso: itens.py tirar "Dono" "Item" [--qtd N | --tudo]')
         it = tirar(a.args[0], a.args[1], a.qtd or 1, a.tudo)
         print(f"Tirado de {a.args[0]}: {a.args[1]}." if it else f"{a.args[0]} não tem '{a.args[1]}' (veja --listar).")
+        return 0 if it else 1
     elif a.acao == "mover":
         if len(a.args) < 3:
             sys.exit('Uso: itens.py mover "De" "Para" "Item" [--qtd N]')
         it = mover(a.args[0], a.args[1], a.args[2], a.qtd)
         print(f"{a.args[2]} passou de {a.args[0]} para {a.args[1]}." if it
               else f"{a.args[0]} não tem '{a.args[2]}' (veja --listar).")
+        return 0 if it else 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

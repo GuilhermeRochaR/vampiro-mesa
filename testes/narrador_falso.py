@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""
+Narrador FALSO para os testes automáticos: faz o papel do comando `claude` sem gastar nada do seu plano.
+
+Escreve a mesma saída do Claude Code (`-p --output-format stream-json`): uma narração com um trecho
+[privado: Bia], uma rolagem de jogador (rolar.py --jogador "Bia") e o painel de combate (combate.py).
+O comportamento muda com arquivos na pasta de controle (variável FAKE_DIR):
+  erro.txt     o "Claude" falha: escreve o conteúdo em stderr e sai com código 1
+  lento.flag   demora 30 s antes de responder (para simular queda de energia no meio da narração)
+Cada pedido recebido vai para FAKE_DIR/pedidos.log.
+"""
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import time
+
+CONTROLE = pathlib.Path(os.environ["FAKE_DIR"])
+
+
+def sair(ev):
+    sys.stdout.write(json.dumps(ev, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
+    time.sleep(0.03)
+
+
+def ferramenta(ident, comando):
+    """Roda o comando de verdade (como o Claude faria pela ferramenta Bash) e devolve o resultado."""
+    sair({"type": "assistant", "message": {"id": "m-" + ident, "content": [
+        {"type": "tool_use", "id": ident, "name": "Bash", "input": {"command": comando}}]}})
+    r = subprocess.run(comando, shell=True, capture_output=True, text=True, encoding="utf-8",
+                       env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+    sair({"type": "user", "message": {"content": [
+        {"type": "tool_result", "tool_use_id": ident, "content": r.stdout}]}})
+
+
+def main():
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    pedido = sys.stdin.buffer.read().decode("utf-8")
+    with (CONTROLE / "pedidos.log").open("a", encoding="utf-8") as f:
+        f.write("=== PEDIDO " + " ".join(sys.argv[1:]) + "\n" + pedido + "\n")
+    erro = CONTROLE / "erro.txt"
+    if erro.exists():
+        sys.stderr.write(erro.read_text(encoding="utf-8"))
+        sys.exit(1)
+    if (CONTROLE / "lento.flag").exists():
+        time.sleep(30)
+    py = f'"{sys.executable}"'
+    sair({"type": "system", "subtype": "init", "session_id": "sessao-falsa"})
+    sair({"type": "stream_event", "event": {"type": "message_start", "message": {"id": "m1"}}})
+    sair({"type": "stream_event", "event": {"type": "content_block_start", "content_block": {"type": "text"}}})
+    # o trecho privado chega partido em pedaços, como no Claude de verdade
+    for pedaco in ["A chuva cai sobre o Recife. ", "Todos ouvem o sino.\n\n[priv",
+                   "ado: Bia]\nSEGREDO-DA-BIA: você vê olhos na sombra.\n[/pri",
+                   "vado]\nDe volta ao público: alguém bate à porta."]:
+        sair({"type": "stream_event", "event": {"type": "content_block_delta",
+                                                "delta": {"type": "text_delta", "text": pedaco}}})
+    if "[MODO GRUPO" in pedido:
+        ferramenta("toolu_dado1", f'{py} ferramentas/rolar.py teste 5 6 --jogador "Bia" --motivo "Percepção+Prontidão"')
+        if "COMBATE" in pedido:
+            ferramenta("toolu_comb1", f'{py} ferramentas/combate.py turno "Bia=14" "Capanga=11 (Machucado)" "Caio=9"')
+    sair({"type": "assistant", "message": {"id": "m3", "content": [{"type": "text", "text": "O que vocês fazem?"}]}})
+    sair({"type": "result", "subtype": "success", "is_error": False, "session_id": "sessao-falsa"})
+
+
+if __name__ == "__main__":
+    main()

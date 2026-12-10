@@ -54,7 +54,7 @@ PERSONAGENS = RAIZ / "personagens"
 PAGINA = AQUI / "interface.html"
 SESSAO = CAMPANHA / ".sessao-interface"
 CHAT = CAMPANHA / "chat.jsonl"
-PORTA = 8765
+PORTA = int(os.environ.get("VAMPIRO_PORTA") or 8765)   # outra porta só nos testes automáticos (testes/)
 CONFIG = AQUI / "config-interface.json"
 JOGADORES_GRUPO = AQUI / "jogadores-grupo.json"   # modo grupo: nome -> aparelho de quem o usa (fica fora das campanhas)
 sys.path.insert(0, str(AQUI))
@@ -64,6 +64,7 @@ import anotar          # noqa: E402  aba Notas (campanha/anotacoes.json)
 import itens           # noqa: E402  aba Notas → Itens (campanha/itens.json)
 import trilha          # noqa: E402  trilha sonora: o clima atual também toca nos aparelhos
 import seguro          # noqa: E402  gravação à prova de queda de energia
+import combate         # noqa: E402  painel de combate (campanha/combate.json)
 MARCA_NOVA = "NOVA"        # conteúdo de SESSAO que pede uma conversa nova na próxima mensagem
 DEEPSEEK_URL = "https://api.deepseek.com/anthropic"   # API da DeepSeek compatível com a da Anthropic
 
@@ -83,6 +84,7 @@ CONFIG_PADRAO = {
     "estilo_desenho": "pontilhismo",   # desenho do Claude: traco, pontilhismo, quadradinhos ou caracteres
     "frequencia_imagens": "sempre",    # "sempre" (toda resposta narrativa) ou "cenas" (só cenas novas e momentos marcantes)
     "trilha_no_pc": True,              # a trilha toca no PC (trilha.py); nos aparelhos, cada um liga a sua
+    "prazo_rodada": 0,                 # modo grupo: segundos para a rodada fechar sozinha após a 1ª ação (0 = sem prazo)
 }
 
 trava = threading.Lock()
@@ -130,6 +132,11 @@ def salvar_config(novo):
     for k in ("modelo_claude", "modelo_deepseek"):
         if k in novo:
             cfg[k] = re.sub(r"[^\w.\-\[\]]", "", str(novo[k]))[:80]
+    if "prazo_rodada" in novo:
+        try:
+            cfg["prazo_rodada"] = max(0, min(1800, int(novo["prazo_rodada"] or 0)))
+        except (TypeError, ValueError):
+            pass
     if "nova_conversa_ao_iniciar" in novo:
         cfg["nova_conversa_ao_iniciar"] = bool(novo["nova_conversa_ao_iniciar"])
     if "chave_imagens" in novo and str(novo.get("chave_imagens") or "").strip():
@@ -418,8 +425,54 @@ def ler_cena():
 
 
 def versao(ficha=None):
-    arqs = [ficha or ficha_atual(), CAMPANHA / "estado-atual.md", anotar.ARQUIVO, itens.ARQUIVO, trilha.ESTADO]
+    arqs = [ficha or ficha_atual(), CAMPANHA / "estado-atual.md", anotar.ARQUIVO, itens.ARQUIVO, trilha.ESTADO,
+            combate.ARQUIVO]
+    if combate.ARQUIVO.exists():           # em combate, o painel mostra a vitalidade de todos: qualquer ficha conta
+        arqs += [f for f in PERSONAGENS.glob("*.md") if f.name != "ficha-modelo.md"]
     return str(sum(a.stat().st_mtime_ns for a in arqs if a and a.exists()))   # texto: número grande demais p/ JS
+
+
+def nivel_vitalidade(vit):
+    """O nível de Vitalidade atual: o último marcado (/, X ou *). "" se a ficha não tem a trilha."""
+    if not vit:
+        return ""
+    marcados = [v for v in vit if (v.get("dano") or "").strip()]
+    if not marcados:
+        return "ileso"
+    v = marcados[-1]
+    pen = (v.get("pen") or "").strip()
+    return v["nivel"] + (f" {pen}" if pen and pen not in ("0", "—") else "")
+
+
+def ler_combate():
+    """O painel de combate (campanha/combate.json, mexido pelo combate.py), com a vitalidade dos personagens
+    dos jogadores tirada das fichas. None fora de combate."""
+    d = combate.ler()
+    if not d:
+        return None
+    fichas = {}
+    for f in PERSONAGENS.glob("*.md"):
+        if f.name == "ficha-modelo.md":
+            continue
+        dados = ler_ficha(f) or {}
+        nome = normalizar(dados.get("nome", ""))
+        if nome:
+            fichas.setdefault(nome, dados)
+            fichas.setdefault(nome.split(" ")[0], dados)
+    with cond:
+        for n, j in jogadores.items():          # no grupo, o Narrador pode chamar pelo nome do jogador
+            if j.get("ficha"):
+                fichas.setdefault(normalizar(n), ler_ficha(PERSONAGENS / j["ficha"]) or {})
+    ordem = []
+    for c in d.get("ordem", []):
+        nome = normalizar(c.get("nome", ""))
+        f = fichas.get(nome) or fichas.get(nome.split(" ")[0])
+        item = {"nome": c.get("nome", ""), "ini": c.get("ini"), "nota": c.get("nota", "")}
+        if f:
+            item["vit"] = nivel_vitalidade(f.get("vitalidade"))
+            item["pj"] = True
+        ordem.append(item)
+    return {"turno": d.get("turno", 1), "vez": d.get("vez", ""), "ordem": ordem}
 
 
 # ---------------------------------------------------------------- histórico
@@ -459,6 +512,8 @@ def resumo_ferramenta(nome, entrada):
         return "nota", "anotou nas Notas"
     if "itens.py" in cmd:
         return "item", "mexeu nos itens"
+    if "combate.py" in cmd:
+        return "combate", "atualizou o combate"
     if nome in ("Edit", "Write"):
         caminho = pathlib.Path(entrada.get("file_path", "")).name
         return "edicao", f"atualizou {caminho}"
@@ -781,6 +836,58 @@ class FiltroIlustracao:
                    if self.gerador == "claude" else "do Pollinations: use [ilustração: descrição em inglês]."))
 
 
+def erro_amigavel(bruto, arq_sessao=None):
+    """Traduz o erro do Claude Code (em inglês, técnico) para o que a mesa precisa saber: esperar, voltar mais tarde,
+    ver a internet ou entrar de novo na conta. O texto original vai no fim, curto, para quem quiser o detalhe."""
+    bruto = str(bruto or "").strip()
+    b = bruto.lower()
+    msg = ""
+
+    def codigo(*nums):                                   # "529" como palavra, não dentro de outro número
+        return any(re.search(rf"(?<!\d){n}(?!\d)", b) for n in nums)
+    if ("limit" in b and any(p in b for p in ("reach", "hit", "exceed", "resets"))) or "usage limit" in b:
+        quando = ""
+        m = re.search(r"\|(\d{9,11})\b", bruto)                  # formato antigo: "...limit reached|1734567890"
+        if m:
+            quando = time.strftime("%H:%M", time.localtime(int(m.group(1))))
+        else:
+            m = re.search(r"resets?\s+(?:at\s+)?([^\n·•|]{1,40}?)(?:\s*[·•|]|\s*$|\.)", bruto, re.I)
+            if m:
+                quando = m.group(1).strip()
+        msg = ("Acabou o limite de uso do seu plano do Claude por agora"
+               + (f" (volta às {quando})" if quando else "") + ". Dá para esperar ou trocar o Narrador para a "
+               "DeepSeek nas configurações (⚙).")
+    elif "credit balance" in b or ("insufficient" in b and "balance" in b) or codigo(402):
+        msg = "Acabaram os créditos da conta usada pelo Narrador (DeepSeek ou API). Recarregue para continuar."
+    elif codigo(529) or "overloaded" in b:
+        msg = "Os servidores do Claude estão sobrecarregados agora. Espere um minuto e tente de novo."
+    elif codigo(429) or "rate limit" in b or "rate_limit" in b or "too many requests" in b:
+        msg = "Pedidos demais em pouco tempo. Espere um minuto e tente de novo."
+    elif codigo(401) or any(p in b for p in ("authentication", "invalid api key", "/login", "not logged in", "oauth",
+                              "log in", "unauthorized", "invalid x-api-key")):
+        msg = ("O Claude deste PC saiu da conta. Feche a mesa, abra o \"Entrar no Claude.bat\", entre de novo "
+               "e reabra a mesa.")
+    elif any(p in b for p in ("enotfound", "econnreset", "econnrefused", "etimedout", "eai_again", "getaddrinfo",
+                              "fetch failed", "connection error", "network", "socket hang up", "unable to connect",
+                              "timed out", "timeout")):
+        msg = "Parece que a internet deste PC caiu (o Narrador não conseguiu falar com o Claude). Confira a conexão."
+    elif "no conversation found" in b or ("session" in b and "not found" in b):
+        if arq_sessao is not None:
+            seguro.gravar(arq_sessao, MARCA_NOVA)      # a próxima tentativa começa uma conversa nova, lendo os arquivos
+        msg = ("A conversa anterior do Narrador não foi encontrada neste PC. Tente de novo: ele começa uma conversa "
+               "nova e retoma a história pelos arquivos da campanha.")
+    elif "prompt is too long" in b or ("context" in b and ("length" in b or "window" in b or "too long" in b)):
+        msg = ("A conversa com o Narrador ficou longa demais. Encerre a sessão (botão Encerrar sessão) ou ligue "
+               "\"conversa nova ao abrir\" nas configurações (⚙) e reabra a mesa.")
+    elif codigo(500, 502, 503) or any(p in b for p in ("internal server error", "api_error", "bad gateway",
+                              "service unavailable")):
+        msg = "O serviço do Claude teve uma instabilidade. Espere um pouco e tente de novo."
+    if not msg:
+        return bruto or "O Narrador parou sem responder."
+    detalhe = bruto if len(bruto) <= 160 else bruto[:157] + "…"
+    return msg + (f" (detalhe: {detalhe})" if detalhe else "")
+
+
 def conversar(texto, escrever, sessao_nova=False, salvar=True, arq_sessao=None, extras=(), editar=False):
     """Envia `texto` ao Narrador e chama escrever(dict) para cada evento.
     salvar=False: quem chama guarda o histórico (modo grupo).
@@ -846,7 +953,7 @@ def conversar(texto, escrever, sessao_nova=False, salvar=True, arq_sessao=None, 
                         filtro_img(("\n\n" if resposta else "") + bloco.get("text", ""))
                     elif bloco.get("type") == "tool_use":
                         cat, desc = resumo_ferramenta(bloco.get("name", ""), bloco.get("input", {}))
-                        if cat in ("voz", "musica", "item"):
+                        if cat in ("voz", "musica", "item", "combate"):
                             continue
                         if cat == "dados":
                             cmd = bloco.get("input", {}).get("command", "")
@@ -876,11 +983,12 @@ def conversar(texto, escrever, sessao_nova=False, salvar=True, arq_sessao=None, 
                         escrever(dict(ev_dado, tipo="dados"))
             elif tipo == "result" and ev.get("is_error"):
                 msg = ev.get("result") or "; ".join(ev.get("errors", [])) or "erro desconhecido"
-                escrever({"tipo": "erro", "texto": str(msg)})
+                escrever({"tipo": "erro", "texto": erro_amigavel(msg, arq_sessao)})
         proc.wait()
         if proc.returncode not in (0, None) and not resposta:
             erro = proc.stderr.read().decode("utf-8", errors="replace").strip()
-            escrever({"tipo": "erro", "texto": erro or f"O Narrador saiu com código {proc.returncode}."})
+            escrever({"tipo": "erro", "texto": erro_amigavel(erro, arq_sessao) if erro
+                      else f"O Narrador saiu com código {proc.returncode}."})
     finally:
         if principal:
             filtro_img.fim()
@@ -907,6 +1015,7 @@ narracao_atual = None      # FiltroPrivado da narração em andamento
 falhas_login = []
 tunel = {"url": "", "proc": None}
 timer_fechar = None
+timer_prazo = None         # prazo da rodada (configurações: "prazo_rodada")
 rolagens_pendentes = {}    # id da rolagem -> {"dono", "para"}: esperando o dono tocar em "Rolar os dados"
 recados_rodada = []        # o que o Narrador fica sabendo na próxima rodada: cochichos "com o Narrador", itens trocados
 MAX_APARELHOS = 4          # o mesmo nome pode estar aberto em até 4 aparelhos (ex.: anfitrião no PC e no celular)
@@ -1087,12 +1196,32 @@ def estado_rodada(nome):
         acoes = []
         for n, a, privado in acoes_da_rodada(rodada["acoes"]):
             ver = not privado or n == nome
+            fdv, esp = opcoes_teste(a, privado)
             acoes.append({"nome": n, "personagem": a["personagem"], "privado": privado,
-                          "texto": (a["privada"] if privado else a["publica"]) if ver else ""})
+                          "texto": (a["privada"] if privado else a["publica"]) if ver else "",
+                          "fdv": fdv and ver, "esp": esp and ver})
         estado = {"numero": rodada["numero"], "narrando": rodada["narrando"], "jogadores": lista,
                   "acoes": acoes, "auto": bool(timer_fechar)}
+        if rodada.get("prazo_fim") and not rodada["narrando"]:
+            estado["prazo"] = max(0, int(rodada["prazo_fim"] - time.time()))
     estado["espera"] = "" if estado["narrando"] else falta_companhia()
+    if not estado["espera"] and not estado["narrando"] and rodada.get("falhou"):
+        estado["espera"] = ("O Narrador não conseguiu responder (veja o aviso em vermelho). As ações continuam aqui: "
+                            "o anfitrião toca em \"Fechar rodada\" para tentar de novo.")
     return estado
+
+
+def opcoes_teste(a, privado):
+    """O que o jogador marcou junto com a ação, para o caso de ela pedir um teste: (gasta FdV, usa especialização)."""
+    tipo = "privada" if privado else "publica"
+    return bool(a.get("fdv_" + tipo)), bool(a.get("esp_" + tipo))
+
+
+def texto_opcoes(a, privado):
+    fdv, esp = opcoes_teste(a, privado)
+    partes = (["gasta 1 Força de Vontade"] if fdv else ["sem Força de Vontade"]) \
+        + (["usa a especialização, se a ficha tiver uma que sirva"] if esp else [])
+    return " [se precisar rolar: " + "; ".join(partes) + "]"
 
 
 def acoes_da_rodada(acoes):
@@ -1125,7 +1254,7 @@ def guardar_rodada(interrompida=None):
 def restaurar_rodada():
     """Ao abrir a mesa em grupo (ou trocar de crônica): volta a rodada que estava aberta."""
     with cond:
-        rodada.update(numero=proxima_rodada(), acoes={}, narrando=False)
+        rodada.update(numero=proxima_rodada(), acoes={}, narrando=False, falhou=False, prazo_fim=0)
         recados_rodada.clear()
         d = ler_json(CAMPANHA / RODADA_ABERTA) or {}
         if not isinstance(d, dict):
@@ -1140,28 +1269,75 @@ def restaurar_rodada():
         rodada["acoes"] = {str(n): a for n, a in acoes.items() if isinstance(a, dict)}
         recados_rodada.extend(recados)
         guardar_rodada()
+    ajustar_prazo()
 
 
-def declarar(nome, texto, privado):
-    """Declara (ou, com texto vazio, retira) a ação pública ou a privada de `nome` nesta rodada."""
+def declarar(nome, texto, privado, fdv=False, esp=False):
+    """Declara (ou, com texto vazio, retira) a ação pública ou a privada de `nome` nesta rodada.
+    fdv/esp: se a ação pedir um teste, o jogador já disse se gasta Força de Vontade e se a especialização vale
+    (assim o Narrador rola direto, sem gastar uma rodada só para perguntar)."""
     texto = texto.strip()[:MAX_TEXTO]
+    tipo = "privada" if privado else "publica"
     with cond:
         j = jogadores[nome]
         a = rodada["acoes"].setdefault(nome, {"publica": "", "privada": ""})
         a.update(personagem=j.get("personagem", ""), ficha=j.get("ficha", ""))
-        a["privada" if privado else "publica"] = texto
+        a[tipo] = texto
+        a["fdv_" + tipo], a["esp_" + tipo] = bool(fdv and texto), bool(esp and texto)
         if not a["publica"] and not a["privada"]:
             rodada["acoes"].pop(nome, None)
         guardar_rodada()
         publicar({"tipo": "rodada"})
     verificar_fechamento()
+    ajustar_prazo()
+
+
+def prazo_segundos():
+    try:
+        return max(0, min(1800, int(ler_config().get("prazo_rodada") or 0)))
+    except (TypeError, ValueError):
+        return 0
+
+
+def ajustar_prazo():
+    """Com prazo nas configurações, a rodada fecha sozinha N segundos depois da primeira ação declarada
+    (quem não declarou fica parado na cena). Sem ações, narrando ou depois de uma falha do Narrador: sem prazo."""
+    global timer_prazo
+    seg = prazo_segundos()
+    with cond:
+        precisa = seg > 0 and rodada["acoes"] and not rodada["narrando"] and not rodada.get("falhou")
+        if not precisa:
+            if timer_prazo:
+                timer_prazo.cancel()
+                timer_prazo = None
+            if rodada.get("prazo_fim"):
+                rodada["prazo_fim"] = 0
+                publicar({"tipo": "rodada"})
+            return
+        if timer_prazo:
+            return
+        rodada["prazo_fim"] = time.time() + seg
+        timer_prazo = threading.Timer(seg, _prazo_estourou)
+        timer_prazo.daemon = True
+        timer_prazo.start()
+        publicar({"tipo": "rodada"})
+
+
+def _prazo_estourou():
+    global timer_prazo
+    with cond:
+        timer_prazo = None
+        rodada["prazo_fim"] = 0
+        pronto = bool(rodada["acoes"]) and not rodada["narrando"] and not rodada.get("falhou")
+    if pronto and fechar_rodada():
+        publicar({"tipo": "rodada"})      # não deu (ex.: falta gente): o aviso aparece na faixa da rodada
 
 
 def verificar_fechamento():
     """Todos os que estão na mesa declararam: fecha a rodada em 3 segundos (dá tempo de corrigir)."""
     global timer_fechar
     with cond:
-        if rodada["narrando"] or timer_fechar or not todos_declararam():
+        if rodada["narrando"] or timer_fechar or rodada.get("falhou") or not todos_declararam():
             return
     if falta_companhia():
         return
@@ -1195,7 +1371,7 @@ def montar_pedido(num, acoes, recados=()):
     for n, a, privado in acoes_da_rodada(acoes):
         quem = f"{n} ({a['personagem']})" if a["personagem"] else n
         priv = " [PRIVADA: só o Narrador e este jogador sabem]" if privado else ""
-        linhas.append(f"- {quem}{priv}: {a['privada'] if privado else a['publica']}")
+        linhas.append(f"- {quem}{priv}: {a['privada'] if privado else a['publica']}{texto_opcoes(a, privado)}")
     faltou = [n for n, j in jogadores.items() if online(j) and n not in acoes]
     if faltou:
         linhas.append("Não declararam nada nesta rodada: " + ", ".join(faltou) + ".")
@@ -1209,7 +1385,7 @@ def montar_pedido(num, acoes, recados=()):
 
 
 def fechar_rodada():
-    global timer_fechar
+    global timer_fechar, timer_prazo
     falta = falta_companhia()
     if falta:
         with cond:
@@ -1226,32 +1402,42 @@ def fechar_rodada():
         if timer_fechar:
             timer_fechar.cancel()
             timer_fechar = None
+        if timer_prazo:
+            timer_prazo.cancel()
+            timer_prazo = None
+        rodada["prazo_fim"] = 0
         num, acoes = rodada["numero"], dict(rodada["acoes"])
         pedido_recados = list(recados_rodada)
         pedido = montar_pedido(num, acoes, pedido_recados)
         recados_rodada.clear()
         reg = {"quem": "rodada", "numero": num, "hora": time.strftime("%Y-%m-%d %H:%M"),
                "acoes": [{"nome": n, "personagem": a["personagem"], "privado": privado,
-                          "texto": a["privada"] if privado else a["publica"], **({"para": n} if privado else {})}
+                          "texto": a["privada"] if privado else a["publica"], **({"para": n} if privado else {}),
+                          **{k: True for k, v in zip(("fdv", "esp"), opcoes_teste(a, privado)) if v}}
                          for n, a, privado in acoes_da_rodada(acoes)]}
         salvar_chat("rodada", "", {k: v for k, v in reg.items() if k not in ("quem", "hora")})
         rodada["acoes"] = {}
         rodada["narrando"] = True
+        rodada["falhou"] = False
         guardar_rodada(interrompida={"numero": num, "acoes": acoes, "recados": pedido_recados})
         publicar({"tipo": "chat", "msg": reg})
         publicar({"tipo": "rodada"})
-    threading.Thread(target=narrar, args=(pedido,), daemon=True).start()
+    threading.Thread(target=narrar, args=(pedido, acoes, pedido_recados), daemon=True).start()
     return ""
 
 
-def narrar(pedido):
+def narrar(pedido, acoes=None, recados=()):
     global narracao_atual
     with trava:
         filtro = FiltroPrivado(publicar)
         narracao_atual = filtro
         publicar({"tipo": "narr_inicio"})
 
+        erros = []
+
         def saida(ev):
+            if ev.get("tipo") == "erro":
+                erros.append(str(ev.get("texto") or ""))
             if ev.get("tipo") == "dados" and ev.get("dono"):
                 ev["espera"] = esperar_rolagem(ev)
             if ev.get("tipo") != "fim":     # o "fim" sai depois de esvaziar o filtro
@@ -1265,13 +1451,47 @@ def narrar(pedido):
             publico = "".join(s["texto"] for s in filtro.segmentos if not s["para"]).strip()
             salvar_chat("narrador", publico, {"segmentos": filtro.segmentos, "ferramentas": filtro.ferramentas})
         narracao_atual = None
+        # sem nenhum texto: o Narrador não respondeu (internet caiu, Claude fora do ar, limite de uso, "Parar")
+        falhou = bool(acoes) and not any(s["texto"].strip() for s in filtro.segmentos)
     with cond:
         rodada["narrando"] = False
-        rodada["numero"] += 1
+        if falhou:
+            # a rodada volta aberta, com o mesmo número e as mesmas ações (quem já declarou de novo fica com a nova);
+            # não tenta de novo sozinha, para não repetir o erro em laço: o anfitrião fecha a rodada quando quiser
+            rodada["acoes"] = {**acoes, **rodada["acoes"]}
+            recados_rodada[:0] = list(recados)
+            rodada["falhou"] = True
+            tirar_rodada_do_chat(rodada["numero"])     # senão ela aparece duas vezes quando for narrada
+            motivo = erros[-1] if erros else "o Narrador parou sem responder."
+            salvar_chat("aviso", f"O Narrador não conseguiu narrar a rodada {rodada['numero']}: {motivo} "
+                                 "As ações voltaram para a rodada: o anfitrião toca em \"Fechar rodada\" "
+                                 "para tentar de novo.")
+        else:
+            rodada["numero"] += 1
         guardar_rodada()                 # narração gravada: a rodada narrada sai do arquivo
         publicar({"tipo": "fim"})
+        if falhou:
+            publicar({"tipo": "recarregar_chat"})
         publicar({"tipo": "rodada"})
     verificar_fechamento()   # quem declarou durante a narração já conta para a próxima rodada
+    ajustar_prazo()
+
+
+def tirar_rodada_do_chat(num):
+    """Apaga do histórico o registro da rodada `num` (o último com esse número)."""
+    try:
+        linhas = CHAT.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    for i in range(len(linhas) - 1, -1, -1):
+        try:
+            m = json.loads(linhas[i])
+        except ValueError:
+            continue
+        if m.get("quem") == "rodada" and m.get("numero") == num:
+            del linhas[i]
+            seguro.gravar(CHAT, "".join(l + "\n" for l in linhas))
+            return
 
 
 def esperar_rolagem(ev):
@@ -2050,7 +2270,7 @@ def desativar_grupo():
             CHAT = CAMPANHA / "chat.jsonl"
             tokens.clear()
             jogadores.clear()
-            rodada.update(acoes={}, narrando=False)
+            rodada.update(acoes={}, narrando=False, falhou=False)
         cronica_escolhida = False        # a crônica em grupo não segue no solo: escolha outra ao voltar
     finally:
         trava.release()
@@ -2667,7 +2887,7 @@ class Manipulador(BaseHTTPRequestHandler):
             else:
                 self.responder(200, {"versao": v, "ficha": ler_ficha(), "cena": ler_cena(),
                                      "notas": notas_visiveis(None), "itens": itens_visiveis(None),
-                                     "trilha": estado_trilha()})
+                                     "trilha": estado_trilha(), "combate": ler_combate()})
         elif caminho == "/api/criacao":
             self.responder(200, {"mensagens": ler_jsonl(arquivos_criacao(None)[1]),
                                  "ocupado": self.trava_canal("criacao", None).locked()})
@@ -2710,7 +2930,7 @@ class Manipulador(BaseHTTPRequestHandler):
             else:
                 self.responder(200, {"versao": v, "ficha": ler_ficha(arq) if arq else None, "cena": ler_cena(),
                                      "notas": notas_visiveis(nome), "itens": itens_visiveis(nome),
-                                     "trilha": estado_trilha()})
+                                     "trilha": estado_trilha(), "combate": ler_combate()})
         elif caminho == "/api/historico":
             self.responder(200, historico_grupo(nome))
         elif caminho == "/api/eventos":
@@ -2957,7 +3177,8 @@ class Manipulador(BaseHTTPRequestHandler):
             return
         anfitriao = jogadores[nome].get("anfitriao")
         if caminho == "/api/declarar":
-            declarar(nome, str(corpo.get("texto") or ""), bool(corpo.get("privado")))
+            declarar(nome, str(corpo.get("texto") or ""), bool(corpo.get("privado")),
+                     bool(corpo.get("fdv")), bool(corpo.get("esp")))
             self.responder(200, {"ok": True})
         elif caminho == "/api/mesa":
             texto = str(corpo.get("texto") or "").strip()

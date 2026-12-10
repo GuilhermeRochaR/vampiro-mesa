@@ -93,6 +93,14 @@ Um de vocês é o **anfitrião**: o Claude roda no PC dele, e o uso sai da conta
    (o anfitrião também pode fechar antes). O Narrador responde a todos de uma vez. Dá para mudar ou retirar a ação até a rodada fechar.
    - **🔒 Ação privada:** só você e o Narrador veem. Ele responde em privado o que só o seu personagem percebe.
    - **Conversa da mesa:** papo entre os jogadores, fora do jogo. O Narrador não lê.
+   - **⚡ Gasto Força de Vontade / 🎯 Minha especialização vale:** marque junto com a ação. Se ela pedir um teste,
+     o Narrador já rola com isso, sem gastar uma rodada só para perguntar (também funciona no modo solo).
+   - **Prazo da rodada** (⚙ do anfitrião): a rodada fecha sozinha 1 a 10 minutos depois da primeira ação, mesmo que
+     alguém não tenha declarado (o personagem dele fica parado). A faixa da rodada mostra a contagem.
+   - **Se o Narrador falhar** (internet caiu, Claude sobrecarregado, limite de uso): aparece o motivo em português e
+     as ações continuam na rodada. O anfitrião toca em **Fechar rodada** para tentar de novo.
+   - **Combate:** uma faixa acima da rodada mostra a ordem de iniciativa, de quem é a vez e como cada um está.
+   - **📜 Resumo até aqui** (aba Dúvidas): o Narrador resume a história só com o que o seu personagem sabe.
 7. Voz do Narrador e trilha tocam no PC do anfitrião. Para todos ouvirem, compartilhe o áudio numa chamada (Discord etc.).
 8. Para voltar a jogar sozinho: **Convidar → Encerrar o grupo** (o link deixa de funcionar).
 
@@ -141,6 +149,8 @@ Instalação (uma vez): `py -3.12 -m pip install faster-whisper sounddevice keyb
 | `ferramentas/falar.py`, `voz_servidor.py`, `vozes.json` | Voz local com Chatterbox ou Kokoro (o servidor fica aberto com o modelo carregado; abre sozinho na primeira fala; `falar.py --desligar` fecha) |
 | `ferramentas/microfone.py`, `Microfone.bat` | Aperte para falar (Whisper offline) |
 | `Iniciar.bat` | Atalho principal: procura atualização e abre a mesa |
+| `Testar.bat`, `testes/` | Testa a mesa inteira em ~30 s numa cópia descartável (Narrador falso: não gasta o plano nem mexe na campanha) |
+| `ferramentas/combate.py` | Painel de combate da interface (o Narrador usa) |
 | `ferramentas/mesa.py` | Guardar / carregar / zerar campanha |
 | `campanhas-salvas/`, `modelos/` | Campanhas guardadas e os arquivos em branco de uma campanha nova |
 | `ferramentas/criar-ficha.html` | Assistente de criação de ficha de Vampiro (abre no navegador) |
