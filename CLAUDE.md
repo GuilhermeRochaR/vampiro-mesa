@@ -221,6 +221,8 @@ Música de fundo em loop: `ferramentas/trilha.py` (faixas do jogador em `ferrame
 Climas: calmo, misterio, tensao, medo, combate, triste, natureza, cidade, sagrado, elisio.
 A cada resposta narrativa em que o clima da cena **mudar**, rode em segundo plano
 `py -3.12 ferramentas/trilha.py <clima>` (repetir o mesmo clima não reinicia a música; pasta vazia usa reserva ou silêncio).
+Ao abrir, continuar ou começar uma crônica, a mesa já põe para tocar o último clima dela (ou mistério, numa
+campanha nova): no início da sessão, só rode `trilha.py` se a cena de abertura pedir outro clima.
 "trilha desligada"/"sem música" do jogador: `trilha.py --desligar` e pare de chamar; anote em `estado-atual.md`.
 A interface também toca a trilha nos celulares e PCs dos jogadores (cada um liga/desliga e ajusta o volume no seu
 aparelho); o anfitrião pode desligar a música no PC dele. Para você nada muda: continue chamando `trilha.py`.

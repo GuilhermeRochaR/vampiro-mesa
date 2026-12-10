@@ -10,6 +10,7 @@ import datetime
 import json
 import pathlib
 import re
+import seguro  # gravação à prova de queda de energia
 import shutil
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
@@ -68,7 +69,7 @@ def id_atual():
         return ID.read_text(encoding="utf-8").strip()
     cron = (CAMPANHA / "cronica.md").read_text(encoding="utf-8")
     novo = nome_pasta(campo(cron, "Nome da crônica") or "campanha") + "-" + datetime.date.today().isoformat()
-    ID.write_text(novo, encoding="utf-8")
+    seguro.gravar(ID, novo)
     return novo
 
 
@@ -126,4 +127,4 @@ def carregar(pasta):
         shutil.copy2(f, PERSONAGENS / f.name)
     if (pasta / "vozes.json").exists():
         shutil.copy2(pasta / "vozes.json", VOZES)
-    (CAMPANHA / ".id").write_text(pasta.name, encoding="utf-8")
+    seguro.gravar(CAMPANHA / ".id", pasta.name)

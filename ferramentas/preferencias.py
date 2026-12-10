@@ -14,6 +14,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import seguro  # gravação à prova de queda de energia
 
 AQUI = pathlib.Path(__file__).resolve().parent
 RAIZ = AQUI.parent
@@ -33,7 +34,7 @@ def ler():
 def gravar(**valores):
     cfg = ler()
     cfg.update(valores)
-    CONFIG.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+    seguro.gravar(CONFIG, json.dumps(cfg, ensure_ascii=False, indent=2))
 
 
 def voz_ligada():
@@ -54,7 +55,7 @@ def anotar_voz_no_estado(ligada):
              else "- Voz: DESLIGADA (liga na engrenagem ⚙ ou dizendo \"com voz\")")
     novo, n = re.subn(r"^- Voz:.*$", linha, txt, count=1, flags=re.M)
     if n and novo != txt:
-        ESTADO.write_text(novo, encoding="utf-8")
+        seguro.gravar(ESTADO, novo)
 
 
 def _python_sem_janela():

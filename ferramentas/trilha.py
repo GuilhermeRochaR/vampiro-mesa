@@ -40,10 +40,13 @@ PASTA = AQUI / "trilha"
 CONFIG = PASTA / "config.json"
 ESTADO = PASTA / "estado.json"           # clima atual, lido pela interface (trilha nos aparelhos)
 CONFIG_MESA = AQUI / "config-interface.json"
+ULTIMO = RAIZ / "campanha" / ".trilha-clima"   # último clima desta campanha (a mesa retoma ao reabrir)
+CLIMA_INICIAL = "misterio"                     # campanha sem clima anotado ainda
 LOG = RAIZ / "campanha" / "trilha.log"
 PORTA = 47322
 TAXA = 44100
 EXT = {".mp3", ".ogg", ".wav", ".flac"}
+CLIMAS = ("calmo", "misterio", "tensao", "medo", "combate", "triste", "natureza", "cidade", "sagrado", "elisio")
 
 CONFIG_PADRAO = {
     "volume": 0.18,
@@ -78,6 +81,28 @@ def anotar_estado(clima):
         os.replace(tmp, ESTADO)
     except OSError:
         pass
+
+
+def lembrar(clima):
+    """Anota na campanha o último clima ("desligada" = o jogador pediu sem música)."""
+    try:
+        ULTIMO.parent.mkdir(parents=True, exist_ok=True)
+        tmp = ULTIMO.with_suffix(".tmp")
+        tmp.write_text(clima, encoding="utf-8")
+        os.replace(tmp, ULTIMO)
+    except OSError:
+        pass
+
+
+def clima_para_retomar():
+    """O clima com que a campanha volta a tocar ("" = trilha desligada pelo jogador)."""
+    try:
+        c = ULTIMO.read_text(encoding="utf-8").strip()
+    except OSError:
+        c = ""
+    if c == "desligada":
+        return ""
+    return c if c in CLIMAS else CLIMA_INICIAL
 
 
 def toca_no_pc():
@@ -317,6 +342,7 @@ def main():
         return
     if args[0] == "--desligar":
         anotar_estado("")
+        lembrar("desligada")
         print(enviar({"cmd": "desligar"}) or "Tocador não estava aberto.")
         return
     if args[0] == "--estado":
@@ -332,6 +358,8 @@ def main():
 
     clima = normalizar(args[0])
     anotar_estado(clima)
+    if clima in CLIMAS:
+        lembrar(clima)
     if not toca_no_pc():
         enviar({"cmd": "parar"}, espera=2.0)        # se o tocador do PC estava aberto, silencia
         usado, lista = resolver(clima, ler_config())

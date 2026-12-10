@@ -63,6 +63,7 @@ import preferencias    # noqa: E402  voz do Narrador e microfone
 import anotar          # noqa: E402  aba Notas (campanha/anotacoes.json)
 import itens           # noqa: E402  aba Notas → Itens (campanha/itens.json)
 import trilha          # noqa: E402  trilha sonora: o clima atual também toca nos aparelhos
+import seguro          # noqa: E402  gravação à prova de queda de energia
 MARCA_NOVA = "NOVA"        # conteúdo de SESSAO que pede uma conversa nova na próxima mensagem
 DEEPSEEK_URL = "https://api.deepseek.com/anthropic"   # API da DeepSeek compatível com a da Anthropic
 
@@ -117,6 +118,7 @@ def salvar_config(novo):
     antes = cfg["provedor"]
     voz_antes, mic_antes = bool(cfg.get("voz_narrador")), bool(cfg.get("microfone"))
     pc_antes = cfg.get("trilha_no_pc") is not False
+    img_antes = (bool(cfg.get("ilustracoes")), cfg.get("gerador_imagens") or "pollinations", cfg.get("frequencia_imagens"))
     for k in ("voz_narrador", "microfone", "ilustracoes", "trilha_no_pc"):
         if k in novo:
             cfg[k] = bool(novo[k])
@@ -142,10 +144,10 @@ def salvar_config(novo):
     senha = str(novo.get("senha_grupo") or "").strip()
     if len(senha) >= 4:
         cfg["senha_grupo"] = senha[:60]
-    CONFIG.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+    seguro.gravar(CONFIG, json.dumps(cfg, ensure_ascii=False, indent=2))
     if cfg["provedor"] != antes:
         # a conversa de um provedor não pode ser retomada pelo outro: a próxima mensagem começa do zero
-        SESSAO.write_text(MARCA_NOVA, encoding="utf-8")
+        seguro.gravar(SESSAO, MARCA_NOVA)
     aviso = ""
     if cfg["voz_narrador"] != voz_antes:
         preferencias.ligar_voz(cfg["voz_narrador"])
@@ -153,6 +155,16 @@ def salvar_config(novo):
             "a voz do Narrador foi LIGADA nas configurações: siga a seção \"Voz\" do CLAUDE.md a cada resposta."
             if cfg["voz_narrador"] else
             "a voz do Narrador foi DESLIGADA nas configurações: não escreva fala.txt nem rode falar.py.")
+    img_agora = (bool(cfg.get("ilustracoes")), cfg.get("gerador_imagens") or "pollinations", cfg.get("frequencia_imagens"))
+    if img_agora != img_antes:
+        if not img_agora[0]:
+            avisos_narrador.append("as ilustrações foram DESLIGADAS: não escreva mais [ilustração: ...] nem [desenho].")
+        elif img_agora[1] == "claude":
+            avisos_narrador.append("as ilustrações agora são DESENHADAS POR VOCÊ em SVG, entre [desenho] e [/desenho] "
+                                   "(veja o prompt de sistema). Não use mais [ilustração: ...]: essa marca foi desligada.")
+        else:
+            avisos_narrador.append("as ilustrações agora são feitas pelo Pollinations: use só [ilustração: descrição "
+                                   "em inglês]. Não desenhe mais SVG nem use [desenho].")
     if cfg["microfone"] != mic_antes:
         aviso = preferencias.ligar_microfone(cfg["microfone"])
     if cfg["trilha_no_pc"] != pc_antes:
@@ -172,7 +184,7 @@ def chave_anfitriao():
     cfg = ler_config()
     if not cfg.get("chave_anfitriao"):
         cfg["chave_anfitriao"] = secrets.token_urlsafe(18)
-        CONFIG.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+        seguro.gravar(CONFIG, json.dumps(cfg, ensure_ascii=False, indent=2))
     return cfg["chave_anfitriao"]
 
 
@@ -406,8 +418,7 @@ def salvar_chat(quem, texto, extra=None):
     reg = {"quem": quem, "texto": texto, "hora": time.strftime("%Y-%m-%d %H:%M")}
     if extra:
         reg.update(extra)
-    with CHAT.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(reg, ensure_ascii=False) + "\n")
+    seguro.anexar_linha(CHAT, json.dumps(reg, ensure_ascii=False))
 
 
 def ler_chat(limite=400):
@@ -556,11 +567,13 @@ def prompt_ilustracao(cfg):
             "radialGradient) e hachuras (linhas finas paralelas ou <pattern>). Nunca escureça a imagem toda. Só path, rect, circle, ellipse, line, polyline, polygon, g, defs, pattern, gradientes, clipPath. "
             "Sem texto, sem <image>, sem script, sem links. Seja econômico: até uns 80 elementos e 4000 caracteres. "
             "A mesa transforma o desenho no estilo escolhido pelo anfitrião (pontilhismo, quadradinhos, caracteres). "
-            + comum)
+            "IMPORTANTE: a marca [ilustração: ...] está DESLIGADA nesta mesa, mesmo que você a tenha usado antes nesta "
+            "conversa; escrita agora, ela simplesmente some. Ilustre só com [desenho]. " + comum)
     return (
         f"Ilustrações LIGADAS nesta mesa: {quando}, escreva UMA marca, numa linha sozinha, no começo ou no fim da "
         "narração (onde ficar melhor): [ilustração: descrição da cena em inglês, 15 a 40 palavras: lugar, quem "
-        "aparece, luz, enquadramento]. A mesa troca a marca por uma ilustração em preto e branco. " + comum)
+        "aparece, luz, enquadramento]. A mesa troca a marca por uma ilustração em preto e branco. Não desenhe SVG "
+        "nem use [desenho], mesmo que tenha usado antes nesta conversa. " + comum)
 
 
 # ---- desenho do Claude (SVG): só o que é desenho passa; o resto é jogado fora
@@ -616,9 +629,9 @@ def salvar_desenho(ident, bruto):
         pasta.mkdir(exist_ok=True)
         svg = limpar_svg(bruto)
         if svg:
-            (pasta / f"{ident}.svg").write_bytes(svg)
+            seguro.gravar((pasta / f"{ident}.svg"), svg)
         else:
-            (pasta / f"{ident}.erro").write_text("desenho inválido", encoding="utf-8")
+            seguro.gravar(pasta / f"{ident}.erro", "desenho inválido")
     except OSError:
         pass
 
@@ -675,7 +688,7 @@ def gerar_imagem(ident, descricao):
                 ultima_imagem[0] = 0.0
                 time.sleep(min(espera, 90))
         try:
-            (pasta / f"{ident}.erro").write_text("falhou", encoding="utf-8")
+            seguro.gravar(pasta / f"{ident}.erro", "falhou")
         except OSError:
             pass
     threading.Thread(target=rodar, daemon=True).start()
@@ -689,8 +702,9 @@ class FiltroIlustracao:
     ALVO = "[ilustracao:"
     MAX_DESENHO = 60000
 
-    def __init__(self, saida, gerar=True):
-        self.saida, self.buf, self.gerar = saida, "", gerar
+    def __init__(self, saida, gerar=True, gerador="pollinations"):
+        self.saida, self.buf, self.gerar, self.gerador = saida, "", gerar, gerador
+        self.errou = False              # o Narrador usou a marca do outro gerador
 
     def __call__(self, t):
         self.buf += t
@@ -711,10 +725,12 @@ class FiltroIlustracao:
             d = self.DESENHO.search(self.buf)
             if d:
                 antes, self.buf = self.buf[:d.start()], self.buf[d.end():]
-                if self.gerar:
+                if self.gerar and self.gerador == "claude":
                     ident = secrets.token_hex(6)
                     salvar_desenho(ident, d.group(1))
                     antes = antes.rstrip(" ") + f"\n\n⟦img:{ident}⟧\n\n"
+                elif self.gerar:
+                    self.errou = True
                 self._emitir(antes)
                 continue
             aberto = self.buf.lower().find("[desenho]")
@@ -728,7 +744,9 @@ class FiltroIlustracao:
             m = self.TAG.search(self.buf)
             if m:
                 antes, self.buf = self.buf[:m.start()], self.buf[m.end():]
-                if self.gerar:
+                if self.gerar and self.gerador == "claude":
+                    self.errou = True
+                elif self.gerar:
                     ident = secrets.token_hex(6)
                     gerar_imagem(ident, m.group(1))
                     antes = antes.rstrip(" ") + f"\n\n⟦img:{ident}⟧\n\n"
@@ -745,6 +763,12 @@ class FiltroIlustracao:
 
     def fim(self):
         self._processar(final=True)
+        if self.errou:                  # lembra o Narrador na próxima mensagem
+            self.errou = False
+            avisos_narrador.append(
+                "a sua última ilustração usou a marca errada e não apareceu. Nesta mesa as ilustrações são "
+                + ("desenhos seus em SVG entre [desenho] e [/desenho]; não use [ilustração: ...]."
+                   if self.gerador == "claude" else "do Pollinations: use [ilustração: descrição em inglês]."))
 
 
 def conversar(texto, escrever, sessao_nova=False, salvar=True, arq_sessao=None, extras=(), editar=False):
@@ -780,7 +804,9 @@ def conversar(texto, escrever, sessao_nova=False, salvar=True, arq_sessao=None, 
         resposta.append(t)
         escrever({"tipo": "texto", "texto": t})
     # na cena, a marca [ilustração: ...] vira ⟦img:id⟧ (com as ilustrações desligadas, só some)
-    filtro_img = FiltroIlustracao(soltar, gerar=bool(ler_config().get("ilustracoes"))) if principal else soltar
+    cfg_img = ler_config()
+    filtro_img = (FiltroIlustracao(soltar, gerar=bool(cfg_img.get("ilustracoes")),
+                                   gerador=cfg_img.get("gerador_imagens") or "pollinations") if principal else soltar)
     com_delta = set()
     msg_atual = None
     dados_pendentes = {}
@@ -792,7 +818,7 @@ def conversar(texto, escrever, sessao_nova=False, salvar=True, arq_sessao=None, 
                 continue
             tipo = ev.get("type")
             if ev.get("session_id") and tipo in ("system", "result"):
-                arq_sessao.write_text(ev["session_id"], encoding="utf-8")
+                seguro.gravar(arq_sessao, ev["session_id"])
             if tipo == "stream_event":
                 e = ev.get("event", {})
                 if e.get("type") == "message_start":
@@ -851,6 +877,8 @@ def conversar(texto, escrever, sessao_nova=False, salvar=True, arq_sessao=None, 
             processo_atual = None
         if salvar and (resposta or ferramentas):
             salvar_chat("narrador", "".join(resposta).strip(), {"ferramentas": ferramentas})
+        if principal:
+            threading.Thread(target=seguro.copia_de_seguranca, daemon=True).start()
         escrever({"tipo": "fim"})
 
 
@@ -1020,6 +1048,7 @@ def cochichar(nome, para, texto, narrador):
         if narrador:
             guardar["texto"] = texto
             recados_rodada.append(f"Cochicho de {rotulo(nome)} para {rotulo(alvo)} (os outros jogadores não leram): {texto}")
+            guardar_rodada()
         else:
             guardar["cifrado"] = cifrar(texto)
         salvar_chat("cochicho", "", guardar)
@@ -1065,6 +1094,44 @@ def acoes_da_rodada(acoes):
             yield n, a, True
 
 
+RODADA_ABERTA = ".rodada-aberta.json"   # campanha/: ações declaradas e recados que ainda não foram narrados
+
+
+def guardar_rodada(interrompida=None):
+    """Grava a rodada aberta (chame com `cond` na mão). interrompida: a rodada que está sendo narrada agora;
+    se a luz cair antes de a narração terminar, ela volta como rodada aberta ao reabrir a mesa."""
+    d = {"numero": rodada["numero"], "acoes": rodada["acoes"], "recados": list(recados_rodada)}
+    antiga = ler_json(CAMPANHA / RODADA_ABERTA) or {}
+    if interrompida is not None:
+        d["interrompida"] = interrompida
+    elif rodada.get("narrando") and antiga.get("interrompida"):
+        d["interrompida"] = antiga["interrompida"]
+    if not d["acoes"] and not d["recados"] and not d.get("interrompida"):
+        (CAMPANHA / RODADA_ABERTA).unlink(missing_ok=True)
+        return
+    gravar_json(CAMPANHA / RODADA_ABERTA, d)
+
+
+def restaurar_rodada():
+    """Ao abrir a mesa em grupo (ou trocar de crônica): volta a rodada que estava aberta."""
+    with cond:
+        rodada.update(numero=proxima_rodada(), acoes={}, narrando=False)
+        recados_rodada.clear()
+        d = ler_json(CAMPANHA / RODADA_ABERTA) or {}
+        if not isinstance(d, dict):
+            return
+        acoes = d.get("acoes") if isinstance(d.get("acoes"), dict) else {}
+        recados = [str(r) for r in d.get("recados") or []]
+        inter = d.get("interrompida")
+        if isinstance(inter, dict):         # a narração foi cortada: a rodada volta inteira, com o mesmo número
+            acoes = {**(inter.get("acoes") or {}), **acoes}
+            recados = [str(r) for r in inter.get("recados") or []] + recados
+            rodada["numero"] = int(inter.get("numero") or rodada["numero"])
+        rodada["acoes"] = {str(n): a for n, a in acoes.items() if isinstance(a, dict)}
+        recados_rodada.extend(recados)
+        guardar_rodada()
+
+
 def declarar(nome, texto, privado):
     """Declara (ou, com texto vazio, retira) a ação pública ou a privada de `nome` nesta rodada."""
     texto = texto.strip()[:MAX_TEXTO]
@@ -1075,6 +1142,7 @@ def declarar(nome, texto, privado):
         a["privada" if privado else "publica"] = texto
         if not a["publica"] and not a["privada"]:
             rodada["acoes"].pop(nome, None)
+        guardar_rodada()
         publicar({"tipo": "rodada"})
     verificar_fechamento()
 
@@ -1149,7 +1217,8 @@ def fechar_rodada():
             timer_fechar.cancel()
             timer_fechar = None
         num, acoes = rodada["numero"], dict(rodada["acoes"])
-        pedido = montar_pedido(num, acoes, list(recados_rodada))
+        pedido_recados = list(recados_rodada)
+        pedido = montar_pedido(num, acoes, pedido_recados)
         recados_rodada.clear()
         reg = {"quem": "rodada", "numero": num, "hora": time.strftime("%Y-%m-%d %H:%M"),
                "acoes": [{"nome": n, "personagem": a["personagem"], "privado": privado,
@@ -1158,6 +1227,7 @@ def fechar_rodada():
         salvar_chat("rodada", "", {k: v for k, v in reg.items() if k not in ("quem", "hora")})
         rodada["acoes"] = {}
         rodada["narrando"] = True
+        guardar_rodada(interrompida={"numero": num, "acoes": acoes, "recados": pedido_recados})
         publicar({"tipo": "chat", "msg": reg})
         publicar({"tipo": "rodada"})
     threading.Thread(target=narrar, args=(pedido,), daemon=True).start()
@@ -1188,6 +1258,7 @@ def narrar(pedido):
     with cond:
         rodada["narrando"] = False
         rodada["numero"] += 1
+        guardar_rodada()                 # narração gravada: a rodada narrada sai do arquivo
         publicar({"tipo": "fim"})
         publicar({"tipo": "rodada"})
     verificar_fechamento()   # quem declarou durante a narração já conta para a próxima rodada
@@ -1298,7 +1369,7 @@ def ler_json(caminho):
 
 def gravar_json(caminho, d):
     try:
-        caminho.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+        seguro.gravar(caminho, json.dumps(d, ensure_ascii=False, indent=1))
     except OSError:
         pass
 
@@ -1401,7 +1472,7 @@ def receber_ficha(md, pode_substituir=()):
     arq = PERSONAGENS / f"{base}.md"
     if base == "ficha-modelo" or (arq.exists() and arq.name not in pode_substituir):
         return "", "Já existe uma ficha com esse nome. Escolha-a na lista ou mude o nome do personagem."
-    arq.write_text(md + "\n", encoding="utf-8")
+    seguro.gravar(arq, md + "\n")
     return arq.name, ""
 
 
@@ -1535,7 +1606,7 @@ def modo_atual():
 
 def marcar_modo(modo):
     try:
-        (CAMPANHA / MARCA_MODO).write_text(modo, encoding="utf-8")
+        seguro.gravar(CAMPANHA / MARCA_MODO, modo)
     except OSError:
         pass
 
@@ -1583,7 +1654,7 @@ def personagem_da_pasta(pasta_campanha, pasta_fichas, texto_cena=""):
 
 def marcar_personagem(arquivo):
     try:
-        (CAMPANHA / MARCA_PERSONAGEM).write_text(arquivo, encoding="utf-8")
+        seguro.gravar(CAMPANHA / MARCA_PERSONAGEM, arquivo)
     except OSError:
         pass
 
@@ -1600,7 +1671,7 @@ def lembrar_ficha_grupo(nome, arquivo):
     d = ler_fichas_grupo()
     d[normalizar(nome)] = arquivo
     try:
-        (CAMPANHA / FICHAS_GRUPO).write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+        seguro.gravar(CAMPANHA / FICHAS_GRUPO, json.dumps(d, ensure_ascii=False, indent=1))
     except OSError:
         pass
 
@@ -1663,6 +1734,19 @@ def listar_cronicas():
     return {"pedir": not cronica_escolhida, "cronicas": lista, "modo_mesa": modo_mesa()}
 
 
+def retomar_trilha():
+    """Ao abrir, continuar ou começar uma crônica, a música já começa: o último clima dela (ou mistério)."""
+    clima = trilha.clima_para_retomar()
+    if not clima:
+        return                                      # o jogador pediu "sem música" nesta campanha
+    try:
+        subprocess.Popen([sys.executable, str(AQUI / "trilha.py"), clima], cwd=str(RAIZ),
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         creationflags=0x08000000 if os.name == "nt" else 0)
+    except OSError:
+        pass
+
+
 def escolher_cronica(nome, corpo):
     """Tela de abertura: continuar a crônica em jogo, carregar uma guardada ou começar uma nova.
     Devolve (pedido para o Narrador ou "", erro)."""
@@ -1695,6 +1779,8 @@ def escolher_cronica(nome, corpo):
     elif acao != "fechar":
         return "", "Ação desconhecida."
     cronica_escolhida = True
+    if acao != "fechar":
+        retomar_trilha()
     return pedido, ""
 
 
@@ -1729,11 +1815,11 @@ def trocar_campanha(acao, ident="", apagar_atual=False):
             mesa.carregar(pasta)
         else:
             mesa.zerar()
-            SESSAO.write_text(MARCA_NOVA, encoding="utf-8")
+            seguro.gravar(SESSAO, MARCA_NOVA)
             marcar_modo(modo_mesa())
         for nome_arq, dados in soltas.items():
             if not (PERSONAGENS / nome_arq).exists():
-                (PERSONAGENS / nome_arq).write_bytes(dados)
+                seguro.gravar((PERSONAGENS / nome_arq), dados)
         preferencias.anotar_voz_no_estado(preferencias.voz_ligada())
         avisos_narrador.clear()
         if MODO_GRUPO:
@@ -1745,9 +1831,11 @@ def trocar_campanha(acao, ident="", apagar_atual=False):
                     lembrada = ficha_lembrada(n)
                     j.update(ficha=lembrada, personagem=(ler_ficha(PERSONAGENS / lembrada) or {}).get("nome", "")
                              if lembrada else "")
-                rodada.update(numero=proxima_rodada(), acoes={}, narrando=False)
                 rolagens_pendentes.clear()
+            restaurar_rodada()
+            with cond:
                 publicar({"tipo": "recarregar"})
+        retomar_trilha()
         return (mesa.PEDIDO_NOVA if acao == "nova" else mesa.PEDIDO_CONTINUAR), ""
     finally:
         trava.release()
@@ -1876,7 +1964,7 @@ def ativar_grupo(cronica="", nova=False):
         return "", "Espere o Narrador terminar de responder."
     try:
         cfg = preparar_grupo([])
-        rodada["numero"] = proxima_rodada()
+        restaurar_rodada()
     finally:
         trava.release()
     if tunel.get("proc") and tunel["proc"].poll() is None:
@@ -2083,6 +2171,7 @@ def avisar_narrador(nome, texto):
     if MODO_GRUPO:
         with cond:
             recados_rodada.append(f"{rotulo(nome)} {texto}")
+            guardar_rodada()
     else:
         avisos_narrador.append(f"o jogador {texto} (aba Itens).")
 
@@ -2192,9 +2281,8 @@ def perguntar_duvida(nome, texto, escrever):
             escrever(ev)
         elif ev.get("tipo") == "ferramenta" and ev.get("cat") == "leitura":
             escrever(ev)
-    with hist.open("a", encoding="utf-8") as f:
-        f.write(json.dumps({"quem": "jogador", "texto": texto, "hora": time.strftime("%Y-%m-%d %H:%M")},
-                           ensure_ascii=False) + "\n")
+    seguro.anexar_linha(hist, json.dumps({"quem": "jogador", "texto": texto, "hora": time.strftime("%Y-%m-%d %H:%M")},
+                           ensure_ascii=False))
     try:
         conversar(texto, saida, salvar=False, arq_sessao=arq_sessao,
                   extras=["--append-system-prompt", prompt_duvidas(nome),
@@ -2202,9 +2290,8 @@ def perguntar_duvida(nome, texto, escrever):
                           "--disallowedTools", "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Task,Agent"])
     finally:
         if resposta:
-            with hist.open("a", encoding="utf-8") as f:
-                f.write(json.dumps({"quem": "narrador", "texto": "".join(resposta).strip(),
-                                    "hora": time.strftime("%Y-%m-%d %H:%M")}, ensure_ascii=False) + "\n")
+            seguro.anexar_linha(hist, json.dumps({"quem": "narrador", "texto": "".join(resposta).strip(),
+                                    "hora": time.strftime("%Y-%m-%d %H:%M")}, ensure_ascii=False))
 
 
 # ------------------------------------------------ trilha sonora nos aparelhos
@@ -2288,7 +2375,7 @@ def conversar_criacao(nome, texto, estilo, escrever):
     [ficha pronta: x.md], a ficha fica com o jogador e entra em jogo."""
     arq_sessao, hist, arq_estilo = arquivos_criacao(nome)
     if estilo in ESTILOS_CRIACAO:
-        arq_estilo.write_text(estilo, encoding="utf-8")
+        seguro.gravar(arq_estilo, estilo)
     try:
         estilo = arq_estilo.read_text(encoding="utf-8").strip()
     except OSError:
@@ -2303,9 +2390,8 @@ def conversar_criacao(nome, texto, estilo, escrever):
             escrever(ev)
         elif ev.get("tipo") == "ferramenta" and ev.get("cat") in ("leitura", "edicao"):
             escrever(ev)
-    with hist.open("a", encoding="utf-8") as f:
-        f.write(json.dumps({"quem": "jogador", "texto": texto, "hora": time.strftime("%Y-%m-%d %H:%M")},
-                           ensure_ascii=False) + "\n")
+    seguro.anexar_linha(hist, json.dumps({"quem": "jogador", "texto": texto, "hora": time.strftime("%Y-%m-%d %H:%M")},
+                           ensure_ascii=False))
     try:
         conversar(texto, saida, salvar=False, arq_sessao=arq_sessao, editar=True,
                   extras=["--append-system-prompt", prompt_criacao(nome, estilo),
@@ -2314,9 +2400,8 @@ def conversar_criacao(nome, texto, estilo, escrever):
     finally:
         txt = "".join(resposta).strip()
         if txt:
-            with hist.open("a", encoding="utf-8") as f:
-                f.write(json.dumps({"quem": "narrador", "texto": txt, "hora": time.strftime("%Y-%m-%d %H:%M")},
-                                   ensure_ascii=False) + "\n")
+            seguro.anexar_linha(hist, json.dumps({"quem": "narrador", "texto": txt, "hora": time.strftime("%Y-%m-%d %H:%M")},
+                                   ensure_ascii=False))
         m = re.search(r"\[ficha pronta:\s*([^\]\n]+?)\s*\]", txt, re.I)
         if m:
             arq = PERSONAGENS / pathlib.Path(m.group(1).strip()).name
@@ -2952,9 +3037,9 @@ def preparar_grupo(args):
         cfg["chave_anfitriao"] = secrets.token_urlsafe(18)
         mudou = True
     if mudou:
-        CONFIG.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+        seguro.gravar(CONFIG, json.dumps(cfg, ensure_ascii=False, indent=2))
     if not SESSAO.exists() and not CHAT.exists():
-        SESSAO.write_text(MARCA_NOVA, encoding="utf-8")   # o grupo não herda a conversa do modo solo
+        seguro.gravar(SESSAO, MARCA_NOVA)   # o grupo não herda a conversa do modo solo
     return cfg
 
 
@@ -2963,7 +3048,12 @@ def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     args = sys.argv[1:]
+    reparados = seguro.reparar()          # luz caiu no meio de uma gravação? volta a última versão boa
+    if reparados:
+        print("Arquivos recuperados da cópia de segurança:", ", ".join(reparados))
     cfg_grupo = preparar_grupo(args) if "--grupo" in args else None
+    if cfg_grupo:
+        restaurar_rodada()
     if "--nova" in args:
         i = args.index("--nova")
         SESSAO.unlink(missing_ok=True)
@@ -2982,7 +3072,7 @@ def main():
         return
     if "--nova" not in args and ler_config().get("nova_conversa_ao_iniciar"):
         # conversa nova: o histórico antigo é arquivado e o Narrador recomeça lendo os arquivos da campanha
-        SESSAO.write_text(MARCA_NOVA, encoding="utf-8")
+        seguro.gravar(SESSAO, MARCA_NOVA)
         arquivar_chat()
     if cfg_grupo:
         print("Mesa em GRUPO aberta (feche esta janela para encerrar).")
@@ -2999,6 +3089,9 @@ def main():
         preferencias.abrir_ao_iniciar()
     except Exception:
         pass
+    if cronica_escolhida:
+        retomar_trilha()
+    threading.Thread(target=seguro.copia_de_seguranca, daemon=True).start()
     if "--sem-navegador" not in args:
         threading.Timer(0.8, abrir_janela, [url]).start()
     servidor.serve_forever()
