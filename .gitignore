@@ -29,6 +29,7 @@ __pycache__/
 !/ferramentas/vozes-ref/*.wav
 *.log
 /ferramentas/.modelos-estado.json
+/ferramentas/.vozes-elevenlabs.json
 
 # ---- Saída do compilador do instalador ----
 /instalador/build/

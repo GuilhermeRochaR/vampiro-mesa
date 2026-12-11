@@ -93,6 +93,10 @@ body {
   border: 1px solid var(--linha); border-radius: 10px; padding: 13px 14px; font: inherit; font-size: 17px; line-height: 1.4;
 }
 #texto:focus { outline: none; border-color: var(--sangue); }
+button.mic { background: transparent; border-color: var(--linha); color: var(--suave); padding: 0 12px; font-size: 20px; flex: none; }
+button.mic:hover { background: var(--fundo); color: var(--texto); }
+button.mic.ouvindo { background: var(--sangue); border-color: var(--sangue-vivo); color: #fff; animation: pisca 1.2s infinite; }
+#blocoVozNuvem .campo, #blocoVozNuvem .nota { margin-left: 2px; }
 button {
   font-family: var(--titulo); letter-spacing: .06em; font-size: 14px; border-radius: 10px; cursor: pointer;
   border: 1px solid var(--sangue); background: var(--sangue); color: #fff; padding: 0 18px; height: 52px;
@@ -748,6 +752,7 @@ body.teclado #dica.folha { bottom: 12px; }
       <div id="rodada" class="so-grupo"></div>
       <form id="form">
         <textarea id="texto" rows="1" placeholder="O que você faz?"></textarea>
+        <button class="mic" type="button" data-mic="#texto" hidden title="Falar em vez de digitar (toque de novo para parar)" aria-label="Falar">🎤</button>
         <button id="enviar" type="submit">Enviar</button>
         <button id="parar" class="sec" type="button" hidden>Parar</button>
       </form>
@@ -909,7 +914,7 @@ body.teclado #dica.folha { bottom: 12px; }
     </div>
     <div id="criacaoChat" hidden>
       <div id="criacaoLista"></div>
-      <form id="formCriacao"><textarea id="textoCriacao" rows="1" placeholder="Responda ao Narrador…"></textarea>
+      <form id="formCriacao"><textarea id="textoCriacao" rows="1" placeholder="Responda ao Narrador…"></textarea><button class="mic" type="button" data-mic="#textoCriacao" hidden title="Falar em vez de digitar" aria-label="Falar">🎤</button>
         <button type="submit" id="enviarCriacao">Enviar</button></form>
     </div>
   </div>
@@ -962,6 +967,9 @@ body.teclado #dica.folha { bottom: 12px; }
       <span class="txt">Trilha sonora
         <small>Toca aqui a música que o Narrador escolhe para a cena (troca sozinha quando o clima muda). Cada aparelho liga, desliga e ajusta o volume do seu jeito.</small></span></label>
     <div class="volume"><span>Volume</span><input type="range" id="cfgVolume" min="0" max="100" step="1"><span id="cfgVolumeNum"></span></div>
+    <label class="chave"><input type="checkbox" id="cfgOuvirVoz"><span class="trilho"></span>
+      <span class="txt">Ouvir a voz do Narrador
+        <small>Quando o anfitrião liga a voz pela internet, ela toca aqui. Desligue para jogar em silêncio neste aparelho.</small></span></label>
     <label class="chave"><input type="checkbox" id="cfgVerIlustra"><span class="trilho"></span>
       <span class="txt">Mostrar ilustrações<small>As imagens em preto e branco que aparecem na narração.</small></span></label>
     <label class="chave"><input type="checkbox" id="cfgRolarSozinho"><span class="trilho"></span>
@@ -1004,10 +1012,44 @@ body.teclado #dica.folha { bottom: 12px; }
         <small>Desligue quando você estiver jogando de outro lugar (pelo celular): a música toca só nos aparelhos.</small></span></label>
     <label class="chave"><input type="checkbox" id="cfgVoz"><span class="trilho"></span>
       <span class="txt">Voz do Narrador
-        <small>O Narrador lê a narração em voz alta, no seu PC. Precisa do modelo de voz (abaixo, em Modelos de IA local). No grupo, compartilhe o áudio numa chamada.</small></span></label>
+        <small>O Narrador lê a narração e as falas dos personagens em voz alta.</small></span></label>
+    <div id="blocoVoz">
+      <label class="campo">De onde vem a voz
+        <select id="cfgVozProvedor">
+          <option value="openai">Internet: OpenAI (recomendado: ótima e barata)</option>
+          <option value="elevenlabs">Internet: ElevenLabs (a mais natural, mais cara)</option>
+          <option value="local">Deste PC: IA local (sem internet, mais robótica)</option>
+        </select></label>
+      <div id="blocoVozNuvem">
+        <div class="nota">Pela internet, a voz toca no navegador de cada jogador (no celular também), sem chamada no Discord.
+          Cada jogador liga ou desliga em "Ouvir a voz do Narrador". O serviço cobra por texto falado, na conta da chave.</div>
+        <div id="blocoVozOpenai">
+          <label class="campo">Chave da OpenAI
+            <input type="password" id="cfgChaveOpenai" autocomplete="off" placeholder="sk-..."></label>
+          <div class="nota" id="notaChaveOpenai"></div>
+        </div>
+        <div id="blocoVozEleven" hidden>
+          <label class="campo">Chave da ElevenLabs
+            <input type="password" id="cfgChaveEleven" autocomplete="off" placeholder="sk_..."></label>
+          <div class="nota" id="notaChaveEleven"></div>
+          <label class="campo">Modelo
+            <select id="cfgModeloEleven">
+              <option value="eleven_multilingual_v2">Multilingual v2 (estável, recomendado)</option>
+              <option value="eleven_v3">v3 (mais expressivo: sussurros, risadas, suspiros)</option>
+              <option value="eleven_flash_v2_5">Flash v2.5 (mais rápido e barato)</option>
+            </select></label>
+        </div>
+        <label class="campo">Voz do Narrador
+          <select id="cfgVozNarrador"></select></label>
+        <div class="nota" id="notaVozNarrador">Os NPCs ganham vozes diferentes sozinhos (masculinas ou femininas), sempre a mesma para cada um.</div>
+      </div>
+      <div class="nota" id="blocoVozLocal" hidden>Roda no seu PC e toca só nele (no grupo, compartilhe o áudio numa chamada).
+        Precisa do modelo de voz (abaixo, em Modelos de IA local).</div>
+    </div>
     <label class="chave"><input type="checkbox" id="cfgMic"><span class="trilho"></span>
-      <span class="txt">Microfone (falar em vez de digitar)
-        <small>Abre uma janelinha: aperte F9 para falar e F9 de novo para enviar. Precisa do Whisper (abaixo).</small></span></label>
+      <span class="txt">Microfone no PC com Whisper (F9)
+        <small>Abre uma janelinha: aperte F9 para falar e F9 de novo para enviar. Precisa do Whisper (abaixo).
+          Mais simples: o botão 🎤 ao lado da caixa de texto, que funciona no Chrome e no Edge (no celular também).</small></span></label>
     <div style="height:14px"></div>
     <label class="marcar"><input type="checkbox" id="cfgNova">
       <span>Iniciar nova conversa a cada inicialização
@@ -1530,6 +1572,8 @@ async function abrirConfig() {
   }
   $("#cfgNova").checked = !!c.nova_conversa_ao_iniciar;
   $("#cfgVoz").checked = !!c.voz_narrador;
+  $("#cfgOuvirVoz").checked = PREF.voz !== false;
+  VOZCFG.abrir(c);
   $("#cfgMic").checked = !!c.microfone;
   $("#cfgIlustra").checked = c.ilustracoes !== false;
   $("#cfgGerador").value = c.gerador_imagens || "pollinations"; $("#cfgEstiloDesenho").value = c.estilo_desenho || "pontilhismo";
@@ -1637,6 +1681,7 @@ $("#formConfig").addEventListener("submit", async e => {
   const dados = {
     nova_conversa_ao_iniciar: $("#cfgNova").checked,
     voz_narrador: $("#cfgVoz").checked,
+    ...VOZCFG.dados(),
     microfone: $("#cfgMic").checked,
     ilustracoes: $("#cfgIlustra").checked,
     chave_imagens: $("#cfgChaveImg").value.trim(),
@@ -1652,6 +1697,8 @@ $("#formConfig").addEventListener("submit", async e => {
   };
   if (GRUPO) { dados.senha_grupo = $("#cfgSenha").value.trim(); dados.prazo_rodada = +$("#cfgPrazo").value || 0; }
   const st = $("#cfgStatus");
+  const faltaVoz = VOZCFG.faltaChave(dados);
+  if (faltaVoz) { st.style.color = "var(--sangue-vivo)"; st.textContent = faltaVoz; return; }
   if (dados.provedor === "deepseek" && !dados.chave_deepseek && !$("#notaChave").textContent.startsWith("Chave já")) {
     st.style.color = "var(--sangue-vivo)"; st.textContent = "Cole a chave da DeepSeek."; return;
   }
@@ -1770,6 +1817,7 @@ async function atualizarFicha() {
     if (j.notas) renderNotas(j.notas);
     if (j.itens) renderItens(j.itens);
     if (j.trilha) TRILHA.aplicar(j.trilha);
+    if ("fala" in j) VOZ.aplicar(j.fala);
     if ("combate" in j) renderCombate(j.combate);
     const conteudo = JSON.stringify([j.ficha, j.cena]);
     if (conteudo === ultimoConteudo) return;          // nada mudou de verdade: não redesenha
@@ -2801,6 +2849,153 @@ if (window.visualViewport) {
 }
 
 /* ---------------- trilha sonora neste aparelho: segue o clima que o Narrador escolhe ---------------- */
+/* ---------------- voz do Narrador pela internet: cada aparelho toca as partes da fala atual, em ordem ---------------- */
+const VOZ = {
+  el: null, id: null, partes: [], idx: 0, tocando: false, primeira: true, erroVisto: "", aviso: null,
+  ligada() { return PREF.voz !== false; },
+  preparar() {               /* o primeiro toque na página destrava o som (Safari e Chrome exigem) */
+    if (this.el) return;
+    this.el = new Audio(); this.el.preload = "auto";
+    const seguir = () => { if (!this.tocando) return; this.tocando = false; this.idx++; this.tocar(); };
+    this.el.addEventListener("ended", seguir);
+    this.el.addEventListener("error", seguir);
+    this.el.play().catch(() => {});      /* destrava o elemento dentro do toque (o Safari do iPhone exige) */
+  },
+  aplicar(f) {
+    if (!f) return;
+    if (f.erro && f.erro !== this.erroVisto && f.idade < 120) { this.erroVisto = f.erro; this.mostrarAviso("Voz do Narrador: " + f.erro); }
+    if (f.id !== this.id) {
+      this.velha = this.primeira && f.idade > 20;     /* ao abrir a página, não repete a última fala de minutos atrás */
+      this.parar(); this.id = f.id; this.idx = 0;
+    }
+    this.primeira = false;
+    this.partes = f.partes || [];
+    if (this.velha) this.idx = this.partes.length;
+    this.tocar();
+  },
+  tocar() {
+    if (this.tocando || !this.ligada() || !this.el || this.idx >= this.partes.length) return;
+    this.tocando = true;
+    this.el.src = this.partes[this.idx];
+    this.el.play().catch(() => { this.tocando = false; this.mostrarAviso("Toque na página para ouvir a voz do Narrador."); });
+  },
+  parar() { if (this.el) { try { this.el.pause(); } catch (e) {} } this.tocando = false; },
+  ligar(sim) { PREF.voz = sim; salvarPref(); if (sim) { this.preparar(); this.tocar(); } else { this.parar(); this.idx = this.partes.length; } },
+  mostrarAviso(txt) {
+    if (!this.aviso) {
+      this.aviso = document.createElement("div"); this.aviso.className = "erro";
+      this.aviso.style.cssText = "position:fixed;left:50%;bottom:120px;transform:translateX(-50%);z-index:60;max-width:92vw;cursor:pointer";
+      this.aviso.addEventListener("click", () => { this.aviso.hidden = true; this.preparar(); this.tocar(); });
+      document.body.appendChild(this.aviso);
+    }
+    this.aviso.textContent = txt; this.aviso.hidden = false;
+    clearTimeout(this._t); this._t = setTimeout(() => { this.aviso.hidden = true; }, 8000);
+  },
+};
+["pointerdown", "keydown"].forEach(ev => document.addEventListener(ev, () => { VOZ.preparar(); VOZ.tocar(); }, { once: true }));
+$("#cfgOuvirVoz").addEventListener("change", e => VOZ.ligar(e.target.checked));
+
+/* configurações da voz (anfitrião) */
+const VOZCFG = {
+  c: {}, cache: {},
+  abrir(c) {
+    this.c = c;
+    $("#cfgVozProvedor").value = c.voz_provedor || "openai";
+    $("#cfgModeloEleven").value = c.modelo_eleven || "eleven_multilingual_v2";
+    $("#cfgChaveOpenai").value = ""; $("#cfgChaveEleven").value = "";
+    $("#notaChaveOpenai").innerHTML = c.tem_chave_openai ? "Chave já salva. Deixe em branco para manter a atual."
+      : 'Crie a sua em <a href="https://platform.openai.com/api-keys" target="_blank">platform.openai.com</a> (precisa de alguns dólares de crédito).';
+    $("#notaChaveEleven").innerHTML = c.tem_chave_elevenlabs ? "Chave já salva. Deixe em branco para manter a atual."
+      : 'Crie a sua em <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank">elevenlabs.io</a> (o plano grátis dá para testar).';
+    this.trocar();
+  },
+  prov() { return $("#cfgVozProvedor").value; },
+  async trocar() {
+    const p = this.prov();
+    $("#blocoVozNuvem").hidden = p === "local"; $("#blocoVozLocal").hidden = p !== "local";
+    $("#blocoVozOpenai").hidden = p !== "openai"; $("#blocoVozEleven").hidden = p !== "elevenlabs";
+    const sel = $("#cfgVozNarrador"), atual = p === "openai" ? (this.c.voz_openai_narrador || "onyx") : (this.c.voz_eleven_narrador || "");
+    if (p === "local") return;
+    const temChave = p === "openai" ? this.c.tem_chave_openai : this.c.tem_chave_elevenlabs;
+    if (p === "elevenlabs" && !temChave) { sel.innerHTML = '<option value="">salve a chave para ver as vozes da sua conta</option>'; return; }
+    sel.innerHTML = '<option value="">carregando…</option>';
+    let j = this.cache[p];
+    if (!j) { try { j = await (await api("/api/vozes-nuvem?provedor=" + p)).json(); if (!j.erro) this.cache[p] = j; } catch (e) { j = { vozes: [], erro: "não consegui buscar as vozes" }; } }
+    if (this.prov() !== p) return;
+    sel.innerHTML = (p === "elevenlabs" ? '<option value="">a primeira voz masculina da conta</option>' : "")
+      + (j.vozes || []).map(v => `<option value="${attr(v.id)}">${esc(v.nome)}</option>`).join("");
+    sel.value = atual; if (sel.value !== atual) sel.selectedIndex = 0;
+    $("#notaVozNarrador").textContent = j.erro ? j.erro : "Os NPCs ganham vozes diferentes sozinhos (masculinas ou femininas), sempre a mesma para cada um.";
+  },
+  dados() {
+    const p = this.prov(), d = { voz_provedor: p, modelo_eleven: $("#cfgModeloEleven").value,
+      chave_openai: $("#cfgChaveOpenai").value.trim(), chave_elevenlabs: $("#cfgChaveEleven").value.trim() };
+    const v = $("#cfgVozNarrador").value;
+    if (p === "openai" && v) d.voz_openai_narrador = v;
+    if (p === "elevenlabs" && !$("#cfgVozNarrador").disabled && this.cache.elevenlabs) d.voz_eleven_narrador = v;
+    return d;
+  },
+  faltaChave(d) {
+    if (!d.voz_narrador || d.voz_provedor === "local") return "";
+    if (d.voz_provedor === "openai" && !d.chave_openai && !this.c.tem_chave_openai) return "Cole a chave da OpenAI (ou escolha a voz deste PC).";
+    if (d.voz_provedor === "elevenlabs" && !d.chave_elevenlabs && !this.c.tem_chave_elevenlabs) return "Cole a chave da ElevenLabs (ou escolha a voz deste PC).";
+    return "";
+  },
+};
+$("#cfgVozProvedor").addEventListener("change", () => VOZCFG.trocar());
+
+/* ---------------- microfone pelo navegador (Chrome, Edge, Safari): o botão 🎤 ao lado da caixa de texto ---------------- */
+const MIC = {
+  Rec: window.SpeechRecognition || window.webkitSpeechRecognition, rec: null, alvo: null, botao: null,
+  termos: null,
+  /* nomes do jogo que o reconhecedor costuma escrever sem acento ou com outra caixa: volta à grafia do glossário */
+  corrigir(txt) {
+    if (!this.termos) {
+      const sem = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      const lista = [];
+      try { Object.keys(GLOSSARIO).forEach(k => { if (k.length >= 4 && /^[\p{L} -]+$/u.test(k)) lista.push(k); }); } catch (e) {}
+      this.termos = lista.map(k => [new RegExp("(^|[^\\p{L}])(" + sem(k).replace(/[-\s]+/g, "[-\\s]?") + ")(?=$|[^\\p{L}])", "giu"), k]);
+      this.sem = sem;
+    }
+    let s = this.sem(txt), saida = txt;
+    for (const [re, certo] of this.termos) {
+      re.lastIndex = 0; let m; const trocas = [];
+      while ((m = re.exec(s))) trocas.push([m.index + m[1].length, m[2].length]);
+      for (const [i, n] of trocas.reverse()) saida = saida.slice(0, i) + certo + saida.slice(i + n);
+      s = this.sem(saida);
+    }
+    return saida;
+  },
+  iniciar(botao) {
+    if (this.rec) { this.parar(); return; }
+    const alvo = $(botao.dataset.mic);
+    const rec = new this.Rec(); rec.lang = "pt-BR"; rec.continuous = true; rec.interimResults = true;
+    const base = alvo.value ? alvo.value.replace(/\s*$/, " ") : "";
+    let final = "";
+    rec.onresult = e => {
+      let parcial = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) final += e.results[i][0].transcript + " "; else parcial += e.results[i][0].transcript;
+      }
+      alvo.value = base + this.corrigir(final) + parcial;
+      alvo.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    rec.onerror = e => {
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") VOZ.mostrarAviso("O navegador não deixou usar o microfone. Permita o microfone para esta página.");
+      else if (e.error === "network") VOZ.mostrarAviso("O microfone do navegador precisa de internet.");
+    };
+    rec.onend = () => { alvo.value = alvo.value.replace(/\s+$/, ""); this.rec = null; botao.classList.remove("ouvindo"); };
+    try { rec.start(); } catch (e) { return; }
+    this.rec = rec; this.botao = botao; botao.classList.add("ouvindo"); vibrar(20);
+  },
+  parar() { if (this.rec) { try { this.rec.stop(); } catch (e) {} } },
+};
+document.querySelectorAll("button.mic").forEach(b => {
+  b.hidden = !MIC.Rec;
+  b.addEventListener("click", () => MIC.iniciar(b));
+});
+["#form", "#formCriacao"].forEach(f => $(f).addEventListener("submit", () => MIC.parar(), true));
+
 const TRILHA = {
   ctx: null, mestre: null, els: [], ganhos: [], atual: 0, estado: null, chave: "", fila: [], pos: 0, destravado: false,
   /* aberta no próprio PC da mesa: quem toca é o tocador do PC (trilha.py), não o navegador. O botão, a chave e o

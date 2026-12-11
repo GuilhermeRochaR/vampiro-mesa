@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-Lê a narração em voz alta (TTS local e offline, português do Brasil): Chatterbox, ou Kokoro como reserva.
-O motor fica em vozes.json, campo "_motor" ("chatterbox" ou "kokoro").
+Lê a narração em voz alta, em português do Brasil. Dois caminhos, escolhidos em ⚙ → Voz do Narrador:
+- pela internet (OpenAI ou ElevenLabs): o áudio toca no NAVEGADOR de cada jogador (voz_nuvem.py);
+- local (no PC, offline): Chatterbox, ou Kokoro como reserva; o motor fica em vozes.json, campo "_motor".
 
 O mestre escreve a fala num arquivo (padrão: campanha/fala.txt), uma marcação por trecho:
 
@@ -63,6 +64,24 @@ MARCA = re.compile(r"^\s*\[([^\]|]+)(?:\|([^\]]+))?\]\s*(.*)$")
 def carregar_vozes():
     with VOZES.open(encoding="utf-8") as f:
         return json.load(f)
+
+
+PADRAO_VOZES = {
+    "narrador": {"voz": "pm_alex", "velocidade": 0.95, "ref": "vozes-ref/pm_alex.wav"},
+    "padrao_npc": {"voz": "pm_santa", "velocidade": 1.0, "ref": "vozes-ref/pm_santa.wav"},
+    "padrao_npc_feminina": {"voz": "pf_dora", "velocidade": 1.0, "ref": "vozes-ref/pf_dora.wav"},
+}
+
+
+def carregar_vozes_ou_vazio():
+    """vozes.json com as vozes-base garantidas (numa mesa nova ele pode nem existir)."""
+    try:
+        vozes = carregar_vozes()
+    except (OSError, ValueError):
+        vozes = {}
+    for k, v in PADRAO_VOZES.items():
+        vozes.setdefault(k, v)
+    return vozes
 
 
 def limpar(texto):
@@ -261,6 +280,20 @@ def main():
     if args[:1] == ["--tocar"]:
         tocar_agora(args[1])
         return
+    if args[:1] == ["--nuvem"]:
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+        import voz_nuvem
+        fila = pathlib.Path(args[1])
+        try:
+            d = json.loads(fila.read_text(encoding="utf-8"))
+            voz_nuvem.falar(d["trechos"], carregar_vozes_ou_vazio(), d["id"])
+        except Exception:
+            import traceback
+            with LOG.open("a", encoding="utf-8") as f:
+                f.write(traceback.format_exc() + "\n")
+        finally:
+            fila.unlink(missing_ok=True)
+        return
     if args[:1] == ["--fluxo"]:
         try:
             falar_em_fluxo(json.loads(pathlib.Path(args[1]).read_text(encoding="utf-8")))
@@ -273,7 +306,11 @@ def main():
         return
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
     import preferencias
+    import voz_nuvem
+    nuvem = voz_nuvem.na_nuvem()
     if args[:1] == ["--desligar-tudo"]:
+        if nuvem:
+            voz_nuvem.parar()
         enviar_ao_servidor({"cmd": "parar"})
         parar_anterior()
         enviar_ao_servidor({"cmd": "desligar"})
@@ -281,6 +318,9 @@ def main():
     if args[:1] == ["--abrir"]:
         if not preferencias.voz_ligada():
             print("Voz do Narrador desligada nas configurações: o servidor de voz não foi aberto.")
+            return
+        if nuvem:
+            print("A voz vem da internet (" + voz_nuvem.provedor() + "): não há servidor de voz local para abrir.")
             return
         if enviar_ao_servidor({"cmd": "motor"}):
             print("Servidor de voz já está aberto.")
@@ -292,6 +332,8 @@ def main():
         print("Servidor de voz fechado." if enviar_ao_servidor({"cmd": "desligar"}) else "Servidor de voz não estava aberto.")
         return
     if args[:1] == ["--parar"]:
+        if nuvem:
+            voz_nuvem.parar()
         enviar_ao_servidor({"cmd": "parar"})
         parar_anterior()
         print("Fala interrompida.")
@@ -312,10 +354,29 @@ def main():
             sys.exit(f"Arquivo de fala não encontrado: {arquivo}")
         texto = arquivo.read_text(encoding="utf-8")
 
-    trechos = entender(texto, carregar_vozes())
+    trechos = entender(texto, carregar_vozes_ou_vazio())
     if seco:
         for t in trechos:
             print(f"{t['quem']:<18} {t['emocao']:<10} voz={t['voz']:<9} vel={t['velocidade']:<5} | {t['frase'][:70]}")
+        return
+
+    if nuvem:
+        if not trechos:
+            return
+        prov = voz_nuvem.provedor()
+        if not voz_nuvem.chave(prov):
+            sys.exit(f"Voz pela internet ({prov}) sem chave: o jogador precisa colar a chave em ⚙ → Voz do Narrador. "
+                     "O jogo continua só com texto.")
+        ident = voz_nuvem.nova_fala()
+        fila = RAIZ / "campanha" / f".fala_nuvem_{ident}.json"
+        fila.write_text(json.dumps({"id": ident, "trechos": trechos}, ensure_ascii=False), encoding="utf-8")
+        kwargs = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "stdin": subprocess.DEVNULL}
+        if os.name == "nt":
+            kwargs["creationflags"] = 0x00000008 | 0x00000200  # DETACHED_PROCESS | NEW_PROCESS_GROUP
+        else:
+            kwargs["start_new_session"] = True
+        subprocess.Popen([sys.executable, __file__, "--nuvem", str(fila)], **kwargs)
+        print(f"Falando pela internet ({prov}, {len(trechos)} trechos): toca no navegador de cada jogador.")
         return
 
     import importlib.util

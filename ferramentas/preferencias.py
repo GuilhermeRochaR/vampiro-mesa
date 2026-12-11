@@ -72,11 +72,18 @@ def _segundo_plano(*args):
     subprocess.Popen([_python_sem_janela(), *args], **kwargs)
 
 
+def voz_local():
+    """A voz roda no PC (Chatterbox/Kokoro)? Senão, vem da internet e toca nos navegadores."""
+    return (ler().get("voz_provedor") or "openai") == "local"
+
+
 def ligar_voz(ligada):
-    """Grava a preferência, anota no estado da cena e abre/fecha o servidor de voz."""
+    """Grava a preferência, anota no estado da cena e abre/fecha o servidor de voz (só a voz local tem servidor)."""
     gravar(voz_narrador=bool(ligada))
     anotar_voz_no_estado(ligada)
     falar = str(AQUI / "falar.py")
+    if ligada and not voz_local():
+        return
     if ligada:
         _segundo_plano(falar, "--abrir")          # carrega o modelo antes da primeira fala
     else:
@@ -121,7 +128,7 @@ def ligar_microfone(ligado):
 
 def abrir_ao_iniciar():
     """Chamado ao abrir a mesa: abre só o que estiver ligado nas preferências."""
-    if voz_ligada():
+    if voz_ligada() and voz_local():
         _segundo_plano(str(AQUI / "falar.py"), "--abrir")
     if microfone_ligado():
         abrir_microfone()

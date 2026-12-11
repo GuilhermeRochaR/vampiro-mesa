@@ -635,6 +635,159 @@ def testes_solo(pasta, env):
         srv.derrubar()
 
 
+# ---------------------------------------------------------------- voz do Narrador pela internet
+
+class ApiVozFalsa:
+    """Imita a OpenAI (/audio/speech) e a ElevenLabs (/voices, /text-to-speech): devolve um "MP3" com a voz no nome."""
+    VOZES = [{"voice_id": "eleM1", "name": "Rafael", "labels": {"gender": "male"}},
+             {"voice_id": "eleF1", "name": "Luiza", "labels": {"gender": "female"}},
+             {"voice_id": "eleM2", "name": "Otávio", "labels": {"gender": "male"}}]
+
+    def __init__(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        api = self
+        self.pedidos = []
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def responder(self, codigo, corpo, tipo="application/json"):
+                self.send_response(codigo)
+                self.send_header("Content-Type", tipo)
+                self.send_header("Content-Length", str(len(corpo)))
+                self.end_headers()
+                self.wfile.write(corpo)
+
+            def do_GET(self):
+                if self.path.endswith("/voices") and self.headers.get("xi-api-key") == "xi-teste":
+                    self.responder(200, json.dumps({"voices": api.VOZES}).encode())
+                else:
+                    self.responder(401, b'{"detail":"invalid api key"}')
+
+            def do_POST(self):
+                corpo = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+                chave = self.headers.get("Authorization", "").replace("Bearer ", "") or self.headers.get("xi-api-key", "")
+                api.pedidos.append({"caminho": self.path, "corpo": corpo, "chave": chave})
+                if chave not in ("sk-teste", "xi-teste"):
+                    self.responder(401, b'{"error":{"message":"Incorrect API key"}}')
+                    return
+                voz = corpo.get("voice") or self.path.split("/text-to-speech/")[-1].split("?")[0]
+                self.responder(200, b"ID3FALSO-" + voz.encode(), "audio/mpeg")
+
+        self.srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.url = f"http://127.0.0.1:{self.srv.server_address[1]}/v1"
+
+
+def testes_voz(pasta, env):
+    api = ApiVozFalsa()
+    env = dict(env, MESA_OPENAI_URL=api.url, MESA_ELEVENLABS_URL=api.url)
+    (pasta / "ferramentas" / "vozes.json").write_text(json.dumps({
+        "_motor": "kokoro", "narrador": {"voz": "pm_alex"}, "padrao_npc": {"voz": "pm_santa"},
+        "padrao_npc_feminina": {"voz": "pf_dora"}, "Irmã Celeste": {"voz": "pf_dora"}}), encoding="utf-8")
+    (pasta / "campanha" / "fala.txt").write_text(
+        "[narrador|tenso] A porta range. (pausa) Lá dentro, só o cheiro de cobre.\n"
+        "[Irmã Celeste|sussurro] \"Não acenda a luz.\"\n[Vargas|frio] \"Você chegou tarde.\"\n", encoding="utf-8")
+    srv = Servidor(pasta, env, grupo=True).abrir()
+    aparelhos = {}
+
+    def falar(*args):
+        return subprocess.run([sys.executable, str(pasta / "ferramentas" / "falar.py"), *args], cwd=str(pasta),
+                              env=env, capture_output=True, text=True, encoding="utf-8", timeout=60)
+
+    def fala(quem="Bia"):
+        return (srv.req("GET", "/api/estado", token=T[quem])[1] or {}).get("fala")
+
+    try:
+        T = {"Ana": entrar(srv, "Ana", aparelhos, anfitriao=True), "Bia": entrar(srv, "Bia", aparelhos)}
+        secao("Voz do Narrador pela internet (OpenAI e ElevenLabs falsas)")
+        st, r = srv.req("POST", "/api/config", {"voz_narrador": True, "voz_provedor": "openai",
+                                                "chave_openai": "sk-teste", "voz_openai_narrador": "onyx"}, token=T["Ana"])
+        check(st == 200, "a anfitriã liga a voz pela OpenAI e cola a chave", r)
+        st, cfg = srv.req("GET", "/api/config", token=T["Ana"])
+        check("sk-teste" not in txt(cfg) and cfg.get("tem_chave_openai") is True and cfg.get("voz_provedor") == "openai",
+              "a chave nunca vai para a página (só o aviso de que existe)", cfg)
+        check("sk-teste" not in txt(srv.req("GET", "/api/config", token=T["Bia"])[1]), "convidado também não vê a chave")
+        check(srv.req("POST", "/api/config", {"voz_provedor": "local"}, token=T["Bia"])[0] == 403,
+              "convidado não troca o motor da voz")
+        st, v = srv.req("GET", "/api/vozes-nuvem?provedor=openai", token=T["Ana"])
+        check(st == 200 and any(x["id"] == "onyx" for x in v.get("vozes", [])), "a anfitriã vê as vozes da OpenAI", v)
+        check(srv.req("GET", "/api/vozes-nuvem?provedor=openai", token=T["Bia"])[0] == 403,
+              "convidado não lista as vozes")
+
+        r = falar()
+        check(r.returncode == 0 and "internet" in r.stdout, "falar.py manda a fala para a internet, sem esperar", r.stdout + r.stderr)
+        check(esperar(lambda: (fala() or {}).get("completa"), 30), "a fala fica pronta", fala())
+        f = fala()
+        check(len(f.get("partes", [])) == 3 and not f.get("erro"), "cada trecho vira uma parte que os aparelhos tocam em ordem", f)
+        fa = fala("Ana")
+        check(fa and fa["id"] == f["id"], "a anfitriã e a convidada recebem a mesma fala")
+        pedidos = [p for p in api.pedidos if p["caminho"].endswith("/audio/speech")]
+        por_texto = {p["corpo"]["input"]: p["corpo"] for p in pedidos}
+        narr = next((c for i, c in por_texto.items() if i.startswith("A porta")), {})
+        cel = next((c for i, c in por_texto.items() if "acenda" in i), {})
+        var = next((c for i, c in por_texto.items() if "tarde" in i), {})
+        check(narr.get("voice") == "onyx" and "(pausa)" not in narr.get("input", "") and "…" in narr.get("input", ""),
+              "o Narrador fala com a voz escolhida; (pausa) vira reticências e não é lida", narr)
+        check("português do Brasil" in narr.get("instructions", "") and "tenso" in narr.get("instructions", ""),
+              "a emoção do trecho vai como instrução de interpretação", narr.get("instructions"))
+        check(cel.get("voice") in ("coral", "nova", "shimmer", "sage", "alloy") and "sussurr" in cel.get("instructions", ""),
+              "NPC feminina ganha voz feminina, sussurrando", cel)
+        check(var.get("voice") in ("ash", "echo", "verse", "ballad", "fable"), "NPC sem voz definida ganha uma masculina, diferente da do Narrador", var)
+        st, audio = 0, b""
+        try:
+            with urllib.request.urlopen(srv.base + f["partes"][0], timeout=10) as resp:
+                st, audio = resp.status, resp.read()
+        except OSError as e:
+            audio = str(e).encode()
+        check(st == 200 and audio.startswith(b"ID3FALSO"), "o áudio é servido aos aparelhos", audio[:60])
+        check(srv.req("GET", "/fala/..%2f..%2fferramentas%2fconfig-interface.json")[0] in (401, 404)
+              and srv.req("GET", "/fala/" + "0" * 24 + ".mp3")[0] == 404, "só os áudios da fala são servidos")
+
+        r = falar()
+        esperar(lambda: (fala() or {}).get("completa"), 30)
+        g = fala()
+        check(g["id"] != f["id"], "uma fala nova substitui a anterior em todos os aparelhos")
+        falar("--parar")
+        h = fala()
+        check(h and h["id"] != g["id"] and not h["partes"], "falar.py --parar cala a voz nos aparelhos", h)
+
+        secao("Voz pela ElevenLabs")
+        srv.req("POST", "/api/config", {"voz_provedor": "elevenlabs", "chave_elevenlabs": "xi-teste",
+                                        "modelo_eleven": "eleven_v3"}, token=T["Ana"])
+        st, v = srv.req("GET", "/api/vozes-nuvem?provedor=elevenlabs", token=T["Ana"])
+        check([x["id"] for x in v.get("vozes", [])] == ["eleM1", "eleF1", "eleM2"], "a anfitriã vê as vozes da conta dela", v)
+        antes = len(api.pedidos)
+        r = falar()
+        check(esperar(lambda: (fala() or {}).get("completa") and len(fala()["partes"]) == 3, 30), "a fala fica pronta",
+              [fala(), r.stdout, r.stderr, api.pedidos[antes:]])
+        el = {p["corpo"]["text"]: p for p in api.pedidos[antes:] if "/text-to-speech/" in p["caminho"]}
+        cel = next((p for i, p in el.items() if "acenda" in i), {})
+        narr = next((p for i, p in el.items() if "porta" in i), {})
+        check(narr and "/text-to-speech/eleM1" in narr["caminho"] and narr["chave"] == "xi-teste"
+              and narr["corpo"]["model_id"] == "eleven_v3",
+              "sem voz escolhida, o Narrador usa a primeira masculina da conta, no modelo escolhido", narr)
+        check(cel and "/text-to-speech/eleF1" in cel["caminho"] and cel["corpo"]["text"].startswith("[whispers]"),
+              "NPC feminina usa a voz feminina; no v3, o sussurro vira marca de emoção", cel)
+
+        secao("Erros da voz")
+        srv.req("POST", "/api/config", {"voz_provedor": "openai", "chave_openai": "chave-ruim"}, token=T["Ana"])
+        falar()
+        check(esperar(lambda: "chave" in ((fala() or {}).get("erro") or ""), 30),
+              "chave recusada: os aparelhos recebem o aviso em português", fala())
+        srv.req("POST", "/api/config", {"voz_narrador": False}, token=T["Ana"])
+        check(fala() is None, "voz desligada: nada toca nos aparelhos")
+        r = falar()
+        check("DESLIGADA" in r.stdout, "e falar.py avisa o Narrador para não escrever mais fala.txt", r.stdout)
+    finally:
+        srv.derrubar()
+        api.srv.shutdown()
+        # os próximos testes do grupo começam com a mesa como nova: ninguém entrou, voz desligada
+        for f in (pasta / "ferramentas" / "jogadores-grupo.json", pasta / "campanha" / "fala-nuvem.json"):
+            f.unlink(missing_ok=True)
+
+
 # ---------------------------------------------------------------- página
 
 def testes_pagina():
@@ -825,7 +978,8 @@ def main():
     try:
         env, _ = preparar_narrador_falso(pasta)
         for etapa in (lambda: testes_de_unidade(pasta, env), testes_pagina, testes_ficha,
-                      lambda: testes_grupo(pasta, env), lambda: testes_solo(montar_solo(pasta), env)):
+                      lambda: testes_voz(pasta, env), lambda: testes_grupo(pasta, env),
+                      lambda: testes_solo(montar_solo(pasta), env)):
             try:
                 etapa()
             except Exception:

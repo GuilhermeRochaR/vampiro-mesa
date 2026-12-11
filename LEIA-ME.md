@@ -164,6 +164,17 @@ Instalação (uma vez): `py -3.12 -m pip install faster-whisper sounddevice keyb
 
 ## A voz do Narrador
 
+**Pela internet (recomendado):** em ⚙ → Voz do Narrador, escolha **OpenAI** (ótima e barata) ou **ElevenLabs**
+(a mais natural) e cole a chave da sua conta. A voz toca no navegador de cada jogador, no celular também, sem
+chamada no Discord; cada um liga ou desliga em "Ouvir a voz do Narrador". O Narrador usa a voz escolhida ali, e cada
+personagem ganha uma voz própria sozinho (feminina ou masculina). Para fixar a voz de um personagem, ponha no
+`ferramentas/vozes.json` o campo `"openai": "nome-da-voz"` ou `"elevenlabs": "id-da-voz"`. O serviço cobra pelo texto
+falado; erros aparecem na tela e em `campanha/fala.log`.
+
+**Falar em vez de digitar:** o botão 🎤 ao lado da caixa de texto usa o reconhecimento de voz do navegador
+(Chrome, Edge e Safari; no Firefox o botão não aparece). Toque, fale e toque de novo; revise e envie.
+
+**No PC, sem internet (IA local, mais robótica):**
 - Motor principal: **Chatterbox** (mais natural, com emoção), instalado à parte em `ferramentas/.venv-chatterbox`
   (PyTorch com CUDA 12.8 + `chatterbox-tts`). Reserva automática: **Kokoro** (mais rápido e robótico).
   Para trocar, mude `"_motor"` em `ferramentas/vozes.json` para `"kokoro"` ou `"chatterbox"` e rode

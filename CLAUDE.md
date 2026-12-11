@@ -124,6 +124,9 @@ Com voz ligada, a cada resposta narrativa:
    `ferramentas/vozes-ref/`, usada pelo Chatterbox) e `voz`/`velocidade` (reserva Kokoro: pf_dora feminina;
    pm_alex e pm_santa masculinas). O narrador usa pm_alex; evite essa voz para NPCs quando houver alternativa.
    Como há poucas vozes-base, diferencie NPCs que compartilham a mesma voz variando a `velocidade` entre 0.85 e 1.1.
+   Com a voz pela internet (OpenAI ou ElevenLabs, escolhida pelo anfitrião em ⚙), cada personagem ganha uma voz própria
+   sozinho, feminina ou masculina conforme a `voz` (pf_... = feminina): por isso, dê sempre `"voz": "pf_dora"` às
+   personagens femininas. O áudio toca no navegador de cada jogador; o `fala.txt` e o `falar.py` são os mesmos.
 4. Se `falar.py` der erro, avise uma vez em uma linha e continue só com texto.
 
 ## Combate na interface
@@ -258,8 +261,9 @@ A interface também toca a trilha nos celulares e PCs dos jogadores (cada um lig
 aparelho); o anfitrião pode desligar a música no PC dele. Para você nada muda: continue chamando `trilha.py`.
 Se der erro, avise uma vez e siga sem música.
 
-**Entrada por voz:** o jogador pode falar pelo `ferramentas/microfone.py` (Whisper offline; F9 grava e envia).
-Começa desligado; liga na engrenagem ⚙ da interface (ou `preferencias.py microfone on`).
+**Entrada por voz:** o jogador pode falar pelo botão 🎤 ao lado da caixa de texto (reconhecimento de voz do navegador)
+ou pelo `ferramentas/microfone.py` (Whisper offline; F9 grava e envia; começa desligado e liga na engrenagem ⚙
+da interface ou com `preferencias.py microfone on`).
 O texto chega transcrito e pode ter erros de reconhecimento (nomes, palavras trocadas, sem pontuação):
 interprete pelo sentido; só pergunte se a dúvida mudar o que o personagem faz.
 

@@ -60,6 +60,7 @@ JOGADORES_GRUPO = AQUI / "jogadores-grupo.json"   # modo grupo: nome -> aparelho
 sys.path.insert(0, str(AQUI))
 import mesa            # noqa: E402  guardar / carregar / zerar campanha
 import preferencias    # noqa: E402  voz do Narrador e microfone
+import voz_nuvem       # noqa: E402  voz do Narrador pela internet (OpenAI/ElevenLabs), tocada nos navegadores
 import anotar          # noqa: E402  aba Notas (campanha/anotacoes.json)
 import itens           # noqa: E402  aba Notas → Itens (campanha/itens.json)
 import trilha          # noqa: E402  trilha sonora: o clima atual também toca nos aparelhos
@@ -80,6 +81,12 @@ CONFIG_PADRAO = {
     "senha_grupo": "",                 # modo grupo: senha que os amigos digitam para entrar
     "chave_anfitriao": "",             # modo grupo: chave secreta do link do anfitrião (gerada sozinha)
     "voz_narrador": False,             # voz do Narrador (TTS): começa desligada
+    "voz_provedor": "openai",          # "openai" ou "elevenlabs" (internet, toca nos navegadores) ou "local" (PC)
+    "voz_openai_narrador": "onyx",     # voz do Narrador na OpenAI
+    "voz_eleven_narrador": "",         # voz do Narrador na ElevenLabs ("" = a primeira masculina da conta)
+    "modelo_eleven": "eleven_multilingual_v2",
+    "chave_openai": "",
+    "chave_elevenlabs": "",
     "microfone": False,                # microfone com Whisper (F9): começa desligado
     "ilustracoes": True,               # ilustrações na narração
     "gerador_imagens": "pollinations", # "pollinations" (IA de imagem pela internet) ou "claude" (o Narrador desenha)
@@ -113,6 +120,8 @@ def config_publica():
     cfg.pop("chave_anfitriao", None)
     cfg["tem_chave_imagens"] = bool(cfg.pop("chave_imagens", ""))
     cfg["tem_chave_deepseek"] = bool(chave)
+    cfg["tem_chave_openai"] = bool(cfg.pop("chave_openai", "") or os.environ.get("OPENAI_API_KEY", ""))
+    cfg["tem_chave_elevenlabs"] = bool(cfg.pop("chave_elevenlabs", "") or os.environ.get("ELEVENLABS_API_KEY", ""))
     cfg["trilha_volume"] = float(trilha.ler_config().get("volume", 0.18))   # volume do tocador do PC
     return cfg
 
@@ -160,6 +169,17 @@ def salvar_config(novo):
         cfg["frequencia_imagens"] = novo["frequencia_imagens"]
     if (novo.get("chave_deepseek") or "").strip():
         cfg["chave_deepseek"] = novo["chave_deepseek"].strip()
+    prov_voz_antes = cfg.get("voz_provedor") or "openai"
+    if novo.get("voz_provedor") in voz_nuvem.PROVEDORES:
+        cfg["voz_provedor"] = novo["voz_provedor"]
+    for k in ("chave_openai", "chave_elevenlabs"):
+        if str(novo.get(k) or "").strip():
+            cfg[k] = re.sub(r"[^\w.\-]", "", str(novo[k]))[:300]
+    for k in ("voz_openai_narrador", "voz_eleven_narrador"):
+        if k in novo:
+            cfg[k] = re.sub(r"[^\w\-]", "", str(novo[k] or ""))[:60]
+    if novo.get("modelo_eleven") in voz_nuvem.MODELOS_ELEVEN:
+        cfg["modelo_eleven"] = novo["modelo_eleven"]
     senha = str(novo.get("senha_grupo") or "").strip()
     if len(senha) >= 4:
         cfg["senha_grupo"] = senha[:60]
@@ -168,6 +188,9 @@ def salvar_config(novo):
         # a conversa de um provedor não pode ser retomada pelo outro: a próxima mensagem começa do zero
         seguro.gravar(SESSAO, MARCA_NOVA)
     aviso = ""
+    if cfg["voz_narrador"] and voz_antes and (cfg.get("voz_provedor") or "openai") != prov_voz_antes:
+        preferencias.ligar_voz(False)       # trocou o motor com a voz ligada: fecha o antigo e abre o novo
+        preferencias.ligar_voz(True)
     if cfg["voz_narrador"] != voz_antes:
         preferencias.ligar_voz(cfg["voz_narrador"])
         avisos_narrador.append(
@@ -280,7 +303,7 @@ def ler_cena():
 
 def versao(ficha=None):
     arqs = [ficha or ficha_atual(), CAMPANHA / "estado-atual.md", anotar.ARQUIVO, itens.ARQUIVO, trilha.ESTADO,
-            combate.ARQUIVO]
+            combate.ARQUIVO, voz_nuvem.ESTADO]
     if combate.ARQUIVO.exists():           # em combate, o painel mostra a vitalidade de todos: qualquer ficha conta
         arqs += [f for f in PERSONAGENS.glob("*.md") if f.name != "ficha-modelo.md"]
     return str(sum(a.stat().st_mtime_ns for a in arqs if a and a.exists()))   # texto: número grande demais p/ JS
@@ -2413,6 +2436,16 @@ def perguntar_duvida(nome, texto, escrever):
 
 # ------------------------------------------------ trilha sonora nos aparelhos
 
+def vozes_nuvem(prov):
+    """Vozes do serviço de voz pela internet, para o seletor da voz do Narrador. (código, corpo)"""
+    if prov not in ("openai", "elevenlabs"):
+        return 400, {"erro": "serviço de voz desconhecido"}
+    try:
+        return 200, {"vozes": voz_nuvem.lista_vozes(prov, ler_config())}
+    except voz_nuvem.ErroVoz as e:
+        return 200, {"vozes": [], "erro": str(e)}
+
+
 def estado_trilha():
     """O clima que o Narrador pediu (trilha.py anota) e as faixas dele, para cada aparelho tocar a sua."""
     try:
@@ -2650,6 +2683,14 @@ class Manipulador(BaseHTTPRequestHandler):
             else:
                 self.responder(404, {"erro": "ainda não"})
             return True
+        m = re.fullmatch(r"/fala/([0-9a-f]{24})\.mp3", caminho)
+        if m:
+            arq = voz_nuvem.arquivo(m.group(1))
+            if arq:
+                self.servir_audio(arq)
+            else:
+                self.responder(404, {"erro": "fala não encontrada"})
+            return True
         if caminho.startswith("/trilha/"):
             arq = faixa_pedida(caminho)
             if arq:
@@ -2728,7 +2769,8 @@ class Manipulador(BaseHTTPRequestHandler):
             else:
                 self.responder(200, {"versao": v, "ficha": ler_ficha(), "cena": ler_cena(),
                                      "notas": notas_visiveis(None), "itens": itens_visiveis(None),
-                                     "trilha": estado_trilha(), "combate": ler_combate()})
+                                     "trilha": estado_trilha(), "combate": ler_combate(),
+                                     "fala": voz_nuvem.estado_publico() if ler_config().get("voz_narrador") else None})
         elif caminho == "/api/criacao":
             self.responder(200, {"mensagens": ler_jsonl(arquivos_criacao(None)[1]),
                                  "ocupado": self.trava_canal("criacao", None).locked()})
@@ -2750,6 +2792,8 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder(200, config_publica())
         elif caminho == "/api/modelos":
             self.responder(200, modelos_status())
+        elif caminho == "/api/vozes-nuvem":
+            self.responder(*vozes_nuvem(q.get("provedor", "")))
         elif caminho == "/api/duvidas":
             self.responder(200, {"mensagens": ler_duvidas(None), "ocupado": self.trava_canal("duvida", None).locked()})
         else:
@@ -2771,7 +2815,8 @@ class Manipulador(BaseHTTPRequestHandler):
             else:
                 self.responder(200, {"versao": v, "ficha": ler_ficha(arq) if arq else None, "cena": ler_cena(),
                                      "notas": notas_visiveis(nome), "itens": itens_visiveis(nome),
-                                     "trilha": estado_trilha(), "combate": ler_combate()})
+                                     "trilha": estado_trilha(), "combate": ler_combate(),
+                                     "fala": voz_nuvem.estado_publico() if ler_config().get("voz_narrador") else None})
         elif caminho == "/api/historico":
             self.responder(200, historico_grupo(nome))
         elif caminho == "/api/eventos":
@@ -2810,6 +2855,8 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder(200, r)
         elif caminho == "/api/modelos" and anfitriao:
             self.responder(200, modelos_status())
+        elif caminho == "/api/vozes-nuvem" and anfitriao:
+            self.responder(*vozes_nuvem(q.get("provedor", "")))
         elif caminho == "/api/jogadores" and anfitriao:
             self.responder(200, {"jogadores": listar_jogadores()})
         else:
