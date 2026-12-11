@@ -423,6 +423,26 @@ def dono_da_rolagem(cmd):
         return achados[0] if len(achados) == 1 else ""
 
 
+def ferramentas_permitidas():
+    """As permissões do .claude/settings.json da mesa, passadas também pela linha de comando.
+    O Claude Code ignora o settings.json de uma pasta em que ninguém confirmou "confiar nesta pasta" (aí até a
+    rolagem de dados pediria aprovação, e ninguém aprova no modo -p); a linha de comando vale sempre.
+    Cada regra de Bash ganha a irmã de PowerShell: no Windows, o Narrador pode rodar os comandos por qualquer um."""
+    try:
+        regras = json.loads((RAIZ / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]["allow"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+    saida = []
+    for r in regras:
+        if not isinstance(r, str) or "," in r:
+            continue
+        saida.append(r)
+        m = re.fullmatch(r"Bash\((.+?)(?::\*)?\)", r)
+        if m:
+            saida.append(f"PowerShell({m.group(1)} *)" if r.endswith(":*)") else f"PowerShell({m.group(1)})")
+    return list(dict.fromkeys(saida))
+
+
 def comando_claude(sessao_nova, arq_sessao=None):
     exe = shutil.which("claude")
     if not exe and (pathlib.Path.home() / ".local/bin/claude.exe").exists():
@@ -431,6 +451,9 @@ def comando_claude(sessao_nova, arq_sessao=None):
         raise RuntimeError("Não achei o comando 'claude' (Claude Code). Rode o instalador da mesa de novo.")
     args = [exe, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
             "--permission-mode", "acceptEdits"]
+    permitidos = ferramentas_permitidas()
+    if permitidos:
+        args += ["--allowedTools", ",".join(permitidos)]
     cfg = ler_config()
     env = dict(os.environ)
     if cfg["provedor"] == "deepseek":

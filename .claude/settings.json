@@ -6,6 +6,8 @@
       "Bash(py -3.12 ferramentas/trilha.py:*)",
       "Bash(py -3.12 ferramentas/anotar.py:*)",
       "Bash(py -3.12 ferramentas/preferencias.py:*)",
+      "Bash(py -3.12 ferramentas/combate.py:*)",
+      "Bash(py -3.12 ferramentas/itens.py:*)",
       "Bash(python ferramentas/rolar.py:*)",
       "Bash(python ferramentas/anotar.py:*)",
       "Bash(python ferramentas/falar.py:*)",

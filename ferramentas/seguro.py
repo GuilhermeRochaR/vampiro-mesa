@@ -14,6 +14,7 @@ Gravação à prova de queda de energia.
 import os
 import pathlib
 import shutil
+import time
 
 AQUI = pathlib.Path(__file__).resolve().parent
 RAIZ = AQUI.parent
@@ -35,7 +36,15 @@ def gravar(caminho, conteudo):
             os.fsync(f.fileno())
         except OSError:
             pass
-    os.replace(tmp, caminho)
+    for tentativa in range(40):
+        try:
+            os.replace(tmp, caminho)
+            return
+        except PermissionError:
+            # Windows: outro programa (a interface, o antivírus) está lendo o arquivo neste instante
+            if tentativa == 39:
+                raise
+            time.sleep(0.05)
 
 
 def anexar_linha(caminho, linha):

@@ -62,6 +62,8 @@ def montar_mesa():
             shutil.copy2(f, pasta / "ferramentas" / f.name)
     shutil.copytree(RAIZ / "modelos", pasta / "modelos")
     shutil.copy2(RAIZ / "CLAUDE.md", pasta / "CLAUDE.md")
+    (pasta / ".claude").mkdir()
+    shutil.copy2(RAIZ / ".claude" / "settings.json", pasta / ".claude" / "settings.json")
     (pasta / "personagens").mkdir()
     shutil.copy2(RAIZ / "personagens" / "ficha-modelo.md", pasta / "personagens" / "ficha-modelo.md")
     camp = pasta / "campanha"
@@ -602,6 +604,8 @@ def testes_solo(pasta, env):
         evs = enviar("Ataco com a faca.\n(Se precisar rolar: opção-marcada.)")
         pedido = (controle / "pedidos.log").read_text(encoding="utf-8").split("=== PEDIDO")[-1]
         check("(Se precisar rolar: opção-marcada.)" in pedido, "no solo, as caixinhas vão junto da mensagem")
+        check("PowerShell(py -3.12 ferramentas/rolar.py *)" in pedido and "Bash(py -3.12 ferramentas/rolar.py:*)" in pedido,
+              "o Narrador recebe as permissões pela linha de comando (vale mesmo em pasta não confirmada; Bash e PowerShell)")
         (controle / "erro.txt").write_text("Error: getaddrinfo ENOTFOUND api.anthropic.com", encoding="utf-8")
         evs = enviar("Corro.")
         (controle / "erro.txt").unlink()
@@ -761,7 +765,7 @@ def testes_voz(pasta, env):
         antes = len(api.pedidos)
         r = falar()
         check(esperar(lambda: (fala() or {}).get("completa") and len(fala()["partes"]) == 3, 30), "a fala fica pronta",
-              [fala(), r.stdout, r.stderr, api.pedidos[antes:]])
+              [fala(), r.stdout, r.stderr[-1500:], api.pedidos[antes:]])
         el = {p["corpo"]["text"]: p for p in api.pedidos[antes:] if "/text-to-speech/" in p["caminho"]}
         cel = next((p for i, p in el.items() if "acenda" in i), {})
         narr = next((p for i, p in el.items() if "porta" in i), {})

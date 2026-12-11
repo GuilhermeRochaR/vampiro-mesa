@@ -189,6 +189,8 @@ const gastoAttr=g=>AT[g].reduce((s,k)=>s+(S.a[k]||0),0);
 const gastoHab=g=>HB[g].reduce((s,k)=>s+(S.h[k]||0),0);
 const geracao=()=>13-Math.min(5,totAn('Geração'));
 const humanidade=()=>totV('Consciência')+totV('Autocontrole')+S.b.hum;
+/* subir esta Virtude levaria a Humanidade (Consciência, Autocontrole) ou a Força de Vontade (Coragem) além de 10? */
+const virtudePassa10=k=>k==='Coragem'?fdv()>=10:(k==='Consciência'||k==='Autocontrole')&&humanidade()>=10;
 const fdv=()=>totV('Coragem')+S.b.fdv;
 const bonusTotal=()=>15+Math.min(7,+S.defP||0)-(+S.qualP||0);
 const bonusGasto=()=>sum(S.b.a)*5+sum(S.b.h)*2+sum(S.b.d)*7+sum(S.b.an)*1+sum(S.b.v)*2+S.b.hum+S.b.fdv;
@@ -266,6 +268,7 @@ function bonus(tipo,k,delta){
   if(tot>5)return aviso('O máximo é 5.');
   if(tipo==='a'&&k==='Aparência'&&nosf())return aviso('Nosferatu têm Aparência 0 para sempre.');
   if(tipo==='d'&&!discsDisp().includes(k))return;
+  if(tipo==='v'&&delta>0&&virtudePassa10(k))return aviso('Humanidade e Força de Vontade não passam de 10.');
   S.b[tipo][k]=atual;
  }
  aviso('');render();
@@ -506,7 +509,7 @@ function aleat(i){
    for(const k of Object.values(HB).flat())if(r>=2&&totH(k)<5&&(totH(k)>0||!rnd(4)))o.push(['h',k]);
    for(const k of discsDisp())if(r>=7&&totD(k)<5)o.push(['d',k]);
    for(const [k] of ANT)if(r>=1&&totAn(k)<5)o.push(['an',k]);
-   for(const k of VIRT)if(r>=2&&totV(k)<5)o.push(['v',k]);
+   for(const k of VIRT)if(r>=2&&totV(k)<5&&!virtudePassa10(k))o.push(['v',k]);
    if(r>=1&&fdv()<10)o.push(['fdv','']);if(r>=1&&humanidade()<10)o.push(['hum','']);
    return o};
   let guarda=100,o;
