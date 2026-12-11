@@ -175,6 +175,24 @@ def esperar(cond, segundos=20, passo=0.2):
         time.sleep(passo)
     return bool(cond())
 
+def criar_conversando(srv, texto, token=None, headers=None, estilo=""):
+    """Uma mensagem na criação de personagem conversando com o Narrador. Devolve (status, eventos do fluxo)."""
+    h = {"Content-Type": "application/json", **(headers or {})}
+    if token:
+        h["X-Token"] = token
+    r = urllib.request.Request(srv.base + "/api/criacao", data=json.dumps({"texto": texto, "estilo": estilo}).encode(),
+                               method="POST", headers=h)
+    try:
+        with urllib.request.urlopen(r, timeout=60) as resp:
+            return resp.status, [json.loads(l) for l in resp.read().decode("utf-8").splitlines() if l.strip()]
+    except urllib.error.HTTPError as e:
+        return e.code, [json.loads(e.read().decode("utf-8") or "{}")]
+
+
+def ultimo_pedido(controle):
+    return (controle / "pedidos.log").read_text(encoding="utf-8").split("=== PEDIDO")[-1]
+
+
 
 # ---------------------------------------------------------------- testes sem servidor
 
@@ -507,6 +525,49 @@ def testes_grupo(pasta, env):
         st, e = srv.req("GET", "/api/estado", token=T["Bia"])
         check((e.get("ficha") or {}).get("nome") == "Teste Bia", "cada um continua com a sua ficha")
 
+        secao(f"Fim do personagem ({sistema.FIM_PERSONAGEM}) e troca de ficha")
+        arq = pasta / "personagens" / "teste-bia.md"
+        md = arq.read_text(encoding="utf-8")
+        st, r = srv.req("POST", "/api/enviar-ficha", {"markdown": ficha("Nova Bia", "Bia")}, token=T["Bia"])
+        check(st == 400, "com o personagem vivo, a Bia não cria outro", r)
+        arq.write_text(md.replace("\n\n", f"\n\n- Situação: {sistema_teste.SITUACOES_FIM[0]}\n", 1), encoding="utf-8")
+        st, r = srv.req("POST", "/api/enviar-ficha", {"markdown": ficha("Nova Bia", "Bia")}, token=T["Bia"])
+        check(st == 200, "depois que o Narrador escreve a Situação na ficha, a Bia cria outro personagem", r)
+        st, e = srv.req("GET", "/api/estado", token=T["Bia"])
+        check((e.get("ficha") or {}).get("nome") == "Nova Bia", "e passa a jogar com a ficha nova", e.get("ficha"))
+
+        secao("Criar personagem conversando com o Narrador (grupo)")
+        st, evs = criar_conversando(srv, "Quero outro personagem", token=T["Caio"])
+        check(st == 400, "com o personagem vivo, o Caio não abre a criação de outro", evs)
+        dani = entrar(srv, "Dani", aparelhos)
+        st, evs = criar_conversando(srv, "Quero um caçador DANI-SEGREDO-CRIACAO", token=dani, estilo="rapido")
+        check(st == 200 and "DANI-SEGREDO-CRIACAO" in txt(evs) and evs[-1].get("tipo") == "fim",
+              "a Dani, sem ficha, conversa com o Narrador e a resposta chega em fluxo", evs)
+        pedido = ultimo_pedido(controle)
+        check("CRIAÇÃO DE PERSONAGEM" in pedido and "o jogador Dani" in pedido and "Jogador: Dani" in pedido,
+              "o Narrador recebe as instruções da criação, com o nome da jogadora")
+        check("--disallowedTools Bash" in pedido and "Write" in pedido,
+              "na criação, o Narrador escreve a ficha mas não roda comandos nem rola dados")
+        st, h = srv.req("GET", "/api/criacao", token=dani)
+        check(len(h.get("mensagens", [])) == 2, "a conversa da criação fica guardada (para continuar depois)", h)
+        for quem in ("Ana", "Caio"):
+            st, h = srv.req("GET", "/api/criacao", token=T[quem])
+            check(st == 200 and "mensagens" in h and "DANI-SEGREDO-CRIACAO" not in txt(h), f"{'nem a anfitriã' if quem == 'Ana' else 'o Caio não'} lê a "
+                  "criação da Dani")
+        st, h = srv.req("GET", "/api/historico", token=T["Ana"])
+        check(st == 200 and "DANI-SEGREDO-CRIACAO" not in txt(h), "a criação não aparece na cena")
+        st, evs = criar_conversando(srv, "APROVO nome=Criada Dani; jogador=Dani; arquivo=criada-dani.md", token=dani)
+        pronta = next((e for e in evs if e.get("tipo") == "ficha_pronta"), {})
+        check(pronta.get("arquivo") == "criada-dani.md", "quando o Narrador salva a ficha, a mesa avisa que está pronta",
+              evs)
+        st, e = srv.req("GET", "/api/estado", token=dani)
+        check((e.get("ficha") or {}).get("nome") == "Criada Dani", "e a Dani já joga com ela", e.get("ficha"))
+        st, _ = srv.req("POST", "/api/escolher-ficha", {"arquivo": "criada-dani.md"}, token=T["Caio"])
+        check(st == 400, "a ficha criada é da Dani: o Caio não pega")
+        st, r = srv.req("POST", "/api/criacao-recomecar", {}, token=dani)
+        check(st == 200 and not srv.req("GET", "/api/criacao", token=dani)[1].get("mensagens"),
+              "recomeçar apaga a conversa da criação")
+
         secao("Proteção contra chute de senha (por último: bloqueia a entrada por 1 minuto)")
         for i in range(11):
             srv.req("POST", "/api/entrar", {"nome": f"Intruso{i}", "senha": "chute"})
@@ -546,6 +607,30 @@ def testes_solo(pasta, env):
         (controle / "erro.txt").unlink()
         erro = next((e["texto"] for e in evs if e.get("tipo") == "erro"), "")
         check("internet" in erro, "sem internet: aviso em português", erro)
+
+        secao("Criar personagem conversando com o Narrador (solo)")
+        st, evs = criar_conversando(srv, "Quero outro", headers=M)
+        check(st == 400, "com o personagem vivo, a criação de outro é recusada", evs)
+        arq = pasta / "personagens" / "teste-solo.md"
+        arq.write_text(arq.read_text(encoding="utf-8").replace(
+            "\n\n", f"\n\n- Situação: {sistema_teste.SITUACOES_FIM[0]}\n", 1), encoding="utf-8")
+        st, evs = criar_conversando(srv, "Quero uma investigadora SOLO-CRIACAO", headers=M, estilo="detalhado")
+        check(st == 200 and "SOLO-CRIACAO" in txt(evs) and evs[-1].get("tipo") == "fim",
+              "depois da morte do personagem, o jogador conversa com o Narrador para criar outro", evs)
+        check("CRIAÇÃO DE PERSONAGEM" in ultimo_pedido(controle), "o Narrador recebe as instruções da criação")
+        check(srv.req("POST", "/api/criacao", {"texto": "x"})[0] == 403,
+              "outro site aberto no navegador não conversa pela mesa")
+        st, h = srv.req("GET", "/api/criacao")
+        check(len(h.get("mensagens", [])) == 2, "a conversa da criação fica guardada", h)
+        st, evs = criar_conversando(srv, "APROVO nome=Criada Solo; arquivo=criada-solo.md", headers=M)
+        check(any(e.get("tipo") == "ficha_pronta" and e.get("arquivo") == "criada-solo.md" for e in evs),
+              "quando o Narrador salva a ficha, a mesa avisa que está pronta", evs)
+        marca = (pasta / "campanha" / ".personagem").read_text(encoding="utf-8").strip()
+        st, e = srv.req("GET", "/api/estado")
+        check(marca == "criada-solo.md" and (e.get("ficha") or {}).get("nome") == "Criada Solo",
+              "e o painel passa a mostrar o personagem novo", (marca, e.get("ficha")))
+        check(srv.req("POST", "/api/criacao-recomecar", {}, headers=M)[0] == 200
+              and not srv.req("GET", "/api/criacao")[1].get("mensagens"), "recomeçar apaga a conversa da criação")
     finally:
         srv.derrubar()
 
@@ -649,6 +734,82 @@ console.log(JSON.stringify(out));""",
           "os dados e o resultado de cada rolagem aparecem certos", out["rolagens"])
 
 
+CRIAR_FICHA_JS = r"""
+// carrega o criar-ficha.html num DOM de mentira, sorteia N personagens inteiros e devolve o markdown de cada um
+const fs=require('fs'),vm=require('vm');
+const [,,arq,n]=process.argv;
+function oco(){const f=function(){return oco()};return new Proxy(f,{get(t,k){
+  if(k===Symbol.toPrimitive)return()=>'';if(k===Symbol.iterator)return function*(){};if(k==='length')return 0;
+  if(k==='value'||k==='textContent'||k==='innerHTML'||k==='className')return '';if(k==='checked')return false;
+  if(k==='then')return undefined;return oco()},set(){return true},apply(){return oco()},construct(){return oco()}})}
+const guardado={},pagina={document:oco(),window:globalThis,navigator:{clipboard:oco(),userAgent:''},
+  location:{search:'',hash:'',href:'http://x/',origin:'http://x'},fetch:()=>new Promise(()=>{}),
+  localStorage:{getItem:k=>guardado[k]??null,setItem:(k,v)=>{guardado[k]=String(v)},removeItem:k=>{delete guardado[k]}},
+  alert(){},confirm:()=>true,addEventListener(){},matchMedia:()=>({matches:false,addEventListener(){}}),
+  requestAnimationFrame:()=>0,scrollTo(){},getComputedStyle:()=>oco()};
+for(const k in pagina)Object.defineProperty(globalThis,k,{value:pagina[k],writable:true,configurable:true});
+const html=fs.readFileSync(arq,'utf8'),re=/<script([^>]*)>([\s\S]*?)<\/script>/g;let m;
+while((m=re.exec(html)))if(!/src=/.test(m[1]))vm.runInThisContext(m[2],{filename:arq});
+const saida=[];
+for(let i=0;i<+n;i++){vm.runInThisContext('aleatTudo()');saida.push(vm.runInThisContext('markdown()'));}
+console.log(JSON.stringify(saida));
+"""
+
+
+def testes_ficha():
+    secao("Leitura da ficha (sistema.py)")
+    sistema_teste.testes_ficha(sistema, check)
+    modelo = (RAIZ / "personagens" / "ficha-modelo.md").read_text(encoding="utf-8")
+    f = sistema.ler_ficha(modelo, "ficha-modelo.md")
+    check(f and f.get("nome"), "a ficha-modelo (a que o Narrador copia) é lida", f)
+    try:
+        sistema.estado_ferimento(f)
+        check(True, "a ficha-modelo em branco não quebra o painel de combate")
+    except Exception as e:
+        check(False, "a ficha-modelo em branco não quebra o painel de combate", e)
+    viva = ficha("Teste Viva", "Bia")
+    check(not sistema.MORTE.search(viva), "uma ficha sem Situação é de personagem vivo")
+    for s in sistema_teste.SITUACOES_FIM:
+        check(sistema.MORTE.search(viva.replace("\n\n", f"\n\n- Situação: {s}\n", 1)),
+              f"'Situação: {s}' encerra o personagem")
+    for s in sistema_teste.SITUACOES_VIVO:
+        check(not sistema.MORTE.search(viva.replace("\n\n", f"\n\n- Situação: {s}\n", 1)),
+              f"'Situação: {s}' não encerra o personagem")
+
+    secao("Assistente de criação (criar-ficha.html): personagens sorteados entram na mesa")
+    node = shutil.which("node")
+    if not node:
+        print("  (pulado: Node.js não instalado)")
+        return
+    n = 30
+    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as js:
+        js.write(CRIAR_FICHA_JS)
+    r = subprocess.run([node, js.name, str(RAIZ / "ferramentas" / "criar-ficha.html"), str(n)],
+                       capture_output=True, text=True, encoding="utf-8")
+    os.unlink(js.name)
+    if not check(r.returncode == 0, f"o assistente sorteia {n} personagens inteiros sem erro", r.stderr[-600:]):
+        return
+    fichas = json.loads(r.stdout)
+    ruins = [md for md in fichas if "undefined" in md or "NaN" in md or "[object" in md]
+    check(not ruins, "nenhuma ficha sai com 'undefined', 'NaN' ou '[object'", [
+        ln for md in ruins[:1] for ln in md.splitlines() if "undefined" in ln or "NaN" in ln or "[object" in ln])
+    lidas = [sistema.ler_ficha(md, "sorteada.md") for md in fichas]
+    check(all(f and f.get("nome") for f in lidas), "a mesa lê todas as fichas do assistente, com o nome")
+    problemas = []
+    for md, f in zip(fichas, lidas):
+        if not f:
+            continue
+        try:
+            sistema.estado_ferimento(f)
+            p = sistema_teste.conferir_ficha_criada(f)
+        except Exception as e:
+            p = [f"erro: {e!r}"]
+        if p:
+            problemas.append((f.get("nome"), p))
+    check(not problemas, "os valores de cada ficha sorteada seguem as regras de criação", problemas[:3])
+    check(not any(sistema.MORTE.search(md) for md in fichas), "personagem recém-criado nunca nasce morto")
+
+
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -663,7 +824,7 @@ def main():
     pasta = montar_mesa()
     try:
         env, _ = preparar_narrador_falso(pasta)
-        for etapa in (lambda: testes_de_unidade(pasta, env), testes_pagina,
+        for etapa in (lambda: testes_de_unidade(pasta, env), testes_pagina, testes_ficha,
                       lambda: testes_grupo(pasta, env), lambda: testes_solo(montar_solo(pasta), env)):
             try:
                 etapa()

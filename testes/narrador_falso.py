@@ -7,6 +7,8 @@ Escreve a mesma saída do Claude Code (`-p --output-format stream-json`): uma na
 O comportamento muda com arquivos na pasta de controle (variável FAKE_DIR):
   erro.txt     o "Claude" falha: escreve o conteúdo em stderr e sai com código 1
   lento.flag   demora 30 s antes de responder (para simular queda de energia no meio da narração)
+Na criação de personagem conversando (prompt "CRIAÇÃO DE PERSONAGEM"), repete a mensagem do jogador e, com
+"APROVO nome=...; jogador=...; arquivo=...", escreve a ficha em personagens/ e responde [ficha pronta: arquivo].
 Cada pedido recebido vai para FAKE_DIR/pedidos.log.
 """
 import json
@@ -37,6 +39,19 @@ def ferramenta(ident, comando):
         {"type": "tool_result", "tool_use_id": ident, "content": r.stdout}]}})
 
 
+def criacao(pedido):
+    """Criação de personagem conversando (janela própria da interface). Responde repetindo a mensagem;
+    com "APROVO nome=...; jogador=...; arquivo=..." escreve a ficha em personagens/ e avisa [ficha pronta: ...]."""
+    texto = f"Vamos criar o seu personagem. Você disse: {pedido.strip()}\nQual é o conceito?"
+    if pedido.startswith("APROVO"):
+        campos = dict(c.strip().split("=", 1) for c in pedido[len("APROVO"):].split(";") if "=" in c)
+        arq = pathlib.Path("personagens") / campos["arquivo"]
+        arq.write_text(sistema_teste.ficha(campos["nome"], campos.get("jogador", "")), encoding="utf-8")
+        texto = f"Ficha conferida e salva.\n[ficha pronta: {arq.name}]"
+    sair({"type": "assistant", "message": {"id": "c1", "content": [{"type": "text", "text": texto}]}})
+    sair({"type": "result", "subtype": "success", "is_error": False, "session_id": "sessao-criacao-falsa"})
+
+
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -51,6 +66,9 @@ def main():
         time.sleep(30)
     py = f'"{sys.executable}"'
     sair({"type": "system", "subtype": "init", "session_id": "sessao-falsa"})
+    if "CRIAÇÃO DE PERSONAGEM" in " ".join(sys.argv[1:]):
+        criacao(pedido)
+        return
     sair({"type": "stream_event", "event": {"type": "message_start", "message": {"id": "m1"}}})
     sair({"type": "stream_event", "event": {"type": "content_block_start", "content_block": {"type": "text"}}})
     # o trecho privado chega partido em pedaços, como no Claude de verdade
