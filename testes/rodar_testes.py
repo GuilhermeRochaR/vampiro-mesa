@@ -867,7 +867,7 @@ for (const f of FICHAS) { out.fichas.push(fichaHtml(f, CENA)); out.huds.push(hud
 for (const t of SAIDAS) for (const r of lerRolagens(t)) {
   const pecas = pecasRolagem(r);
   out.rolagens.push({ tipo: r.tipo, nome: NOMES_ROL[r.tipo] || r.tipo, info: infoRolagem(r).filter(Boolean),
-    faces: pecas.filter(p => p.sep == null).map(p => [String(rotuloFace(r, p.v, p.extra)), classeDado(r, p.v, p.extra), String(faceAleatoria(r, p.v, p.extra))]),
+    faces: pecas.filter(p => p.sep == null && !p.quebra).map(p => [String(rotuloFace(r, p.v, p.extra)), classeDado(r, p.v, p.extra), String(faceAleatoria(r, p.v, p.extra))]),
     res: resultadoRolagem(r) });
 }
 console.log(JSON.stringify(out));""",

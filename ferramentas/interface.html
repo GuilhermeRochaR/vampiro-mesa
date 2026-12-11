@@ -342,6 +342,8 @@ body.grupo:not(.anfitriao) .so-anfitriao { display: none !important; }
 .d10.neutro { background: linear-gradient(160deg, #c9b8b4, #7c6a67); color: #1b1213; }
 .d10.extra { width: 32px; height: 37px; font-size: 13px; }
 .rol-sep { font-family: var(--mono); font-size: 12px; color: var(--suave); margin: 0 2px; }
+.rol-quebra { flex-basis: 100%; height: 0; }            /* {quebra: true} em pecasRolagem: o que vem depois começa outra linha */
+.rol-sep.rol-rot { min-width: 3.4em; }                    /* {rotulo: true}: rótulo de linha, alinhado em coluna */
 .rol-res { font-family: var(--titulo); font-size: 18px; letter-spacing: .08em; margin-top: 8px; }
 .rol-res small { font-family: var(--serif); font-size: 15px; letter-spacing: 0; color: var(--suave); margin-left: 6px; }
 .rol-res.sucesso { color: #ff6b6b; } .rol-res.falha { color: var(--suave); } .rol-res.neutro { color: var(--texto); }
@@ -1352,7 +1354,8 @@ function cartaoRolagem(r, ev, vivo, ordem) {
     w.appendChild(d); mesa.appendChild(w); faces.push({ w, d, v, extra });
   };
   for (const p of pecasRolagem(r)) {
-    if (p.sep != null) { const s = document.createElement("span"); s.className = "rol-sep"; s.textContent = p.sep; mesa.appendChild(s); }
+    if (p.quebra) { const q = document.createElement("span"); q.className = "rol-quebra"; mesa.appendChild(q); }
+    else if (p.sep != null) { const s = document.createElement("span"); s.className = "rol-sep" + (p.rotulo ? " rol-rot" : ""); s.textContent = p.sep; mesa.appendChild(s); }
     else addDado(p.v, p.extra);
   }
   const mostrar = f => { const cl = classeDado(r, f.v, f.extra); f.d.textContent = rotuloFace(r, f.v, f.extra); f.d.className = "d10" + (f.extra ? " extra " : " ") + cl;
