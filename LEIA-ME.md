@@ -38,7 +38,8 @@ Esta pasta é o repositório. A atualização automática **não roda aqui** (s�
 ## Instalação manual (Windows, uma vez só)
 
 0. **O livro** — copie o seu PDF do Vampiro 3ª edição para `regras/` com o nome `livro.pdf`.
-   (O `regras/livro.txt` já vem pronto, com o texto e o número de cada página para busca.)
+   O livro não vem com a mesa (tem direitos autorais). Se não tiver o `regras/livro.txt`, a mesa gera um a partir do PDF
+   na primeira abertura, com o texto e o número de cada página para busca.
 
 1. **Python 3.12** — baixe em python.org (versão 3.12, não a 3.13: o Kokoro ainda não instala nela).
    Na instalação, marque "Add python.exe to PATH". Teste no terminal: `py -3.12 --version`
