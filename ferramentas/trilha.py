@@ -3,9 +3,9 @@
 Trilha sonora de fundo da mesa: toca músicas em loop, em volume baixo, e troca com transição suave
 quando o clima da cena muda.
 
-As músicas ficam em ferramentas/trilha/<clima>/ (mp3, ogg, wav ou flac). Cada pasta é um clima:
-    calmo, misterio, tensao, medo, combate, triste, natureza, cidade, sagrado, elisio
-Pode criar outras pastas à vontade: o nome da pasta é o nome do clima.
+As músicas ficam em ferramentas/trilha/<clima>/ (mp3, ogg, wav ou flac). Cada pasta é um clima
+(a lista de cada jogo está em CLIMAS, no sistema.py; no Vampiro: calmo, misterio, tensao, medo, combate,
+triste, natureza, cidade, sagrado, elisio). Pode criar outras pastas à vontade: o nome da pasta é o nome do clima.
 Se a pasta de um clima estiver vazia, usa a "reserva" definida em ferramentas/trilha/config.json.
 
 Uso:
@@ -41,20 +41,19 @@ CONFIG = PASTA / "config.json"
 ESTADO = PASTA / "estado.json"           # clima atual, lido pela interface (trilha nos aparelhos)
 CONFIG_MESA = AQUI / "config-interface.json"
 ULTIMO = RAIZ / "campanha" / ".trilha-clima"   # último clima desta campanha (a mesa retoma ao reabrir)
-CLIMA_INICIAL = "misterio"                     # campanha sem clima anotado ainda
+sys.path.insert(0, str(AQUI))
+import sistema  # noqa: E402  climas do jogo (Vampiro, Lobisomem, Cthulhu)
+CLIMA_INICIAL = sistema.CLIMA_INICIAL          # campanha sem clima anotado ainda
 LOG = RAIZ / "campanha" / "trilha.log"
-PORTA = 47322
+PORTA = 47322 + (sistema.PORTA - 8765)         # cada jogo tem o seu tocador (dá para abrir duas mesas)
 TAXA = 44100
 EXT = {".mp3", ".ogg", ".wav", ".flac"}
-CLIMAS = ("calmo", "misterio", "tensao", "medo", "combate", "triste", "natureza", "cidade", "sagrado", "elisio")
+CLIMAS = sistema.CLIMAS
 
 CONFIG_PADRAO = {
     "volume": 0.18,
     "fade_segundos": 3.0,
-    "reserva": {
-        "combate": "medo", "medo": "tensao", "tensao": "misterio",
-        "elisio": "misterio", "sagrado": "triste", "cidade": "calmo", "natureza": "calmo",
-    },
+    "reserva": dict(sistema.RESERVA_TRILHA),
 }
 
 

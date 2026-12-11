@@ -101,7 +101,7 @@ def semear():
 # ---------------------------------------------------------------- GitHub
 
 def pedir(url, tempo=15):
-    req = urllib.request.Request(url, headers={"User-Agent": "vampiro-mesa-atualizador",
+    req = urllib.request.Request(url, headers={"User-Agent": "mesa-rpg-atualizador",
                                                "Accept": "application/vnd.github+json"})
     with urllib.request.urlopen(req, timeout=tempo) as r:
         return r.read()

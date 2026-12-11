@@ -61,13 +61,27 @@ def tem_modulo(nome):
     return importlib.util.find_spec(nome) is not None
 
 
+def venv_chatterbox():
+    """O ambiente pronto do Chatterbox: o desta mesa ou, se ela não tiver, o de outra mesa na mesma pasta
+    (Vampiro, Lobisomem e Cthulhu lado a lado usam o mesmo, sem baixar ~5 GB de novo). None se não houver."""
+    if PRONTO_CB.exists():
+        return VENV_CB
+    try:
+        for pronto in sorted(AQUI.parent.parent.glob("*/ferramentas/.venv-chatterbox/.pronto")):
+            if (pronto.parent / "Scripts" / "python.exe").exists():
+                return pronto.parent
+    except OSError:
+        pass
+    return None
+
+
 def instalado(comp):
     if comp == "kokoro":
         return tem_modulo("kokoro") and tem_modulo("sounddevice")
     if comp == "whisper":
         return tem_modulo("faster_whisper") and tem_modulo("keyboard")
     if comp == "chatterbox":
-        return PRONTO_CB.exists()
+        return venv_chatterbox() is not None
     return False
 
 

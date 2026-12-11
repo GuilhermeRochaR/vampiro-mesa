@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Gera o instalador da mesa (instalador/saida/VampiroMesa-Instalador.exe) a partir do último commit do git.
+Gera o instalador da mesa (instalador/saida/<Jogo>Mesa-Instalador.exe) a partir do último commit do git.
+O instalador de cada jogo é descrito no .iss desta pasta (Inno Setup 6).
 
   py -3.12 instalador/compilar.py              # só gera o .exe
   py -3.12 instalador/compilar.py --publicar   # gera e envia para o GitHub (release "instalador")
@@ -13,6 +14,7 @@ import io
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -21,7 +23,9 @@ import tarfile
 AQUI = pathlib.Path(__file__).resolve().parent
 RAIZ = AQUI.parent
 BUILD = AQUI / "build" / "app"
-EXE = AQUI / "saida" / "VampiroMesa-Instalador.exe"
+ISS = next(AQUI.glob("*.iss"))
+EXE = AQUI / "saida" / (re.search(r"^OutputBaseFilename=(.+)$", ISS.read_text(encoding="utf-8-sig"), re.M).group(1).strip()
+                        + ".exe")
 TAG = "instalador"
 
 
@@ -65,7 +69,7 @@ def montar():
 
 
 def compilar(data):
-    r = subprocess.run([achar_iscc(), f"/DAppVersao={data.replace('-', '.')}", str(AQUI / "VampiroMesa.iss")])
+    r = subprocess.run([achar_iscc(), f"/DAppVersao={data.replace('-', '.')}", str(ISS)])
     if r.returncode != 0:
         sys.exit("O Inno Setup falhou (veja acima).")
     print(f"Instalador gerado: {EXE}")
@@ -80,7 +84,7 @@ def publicar():
         subprocess.run([gh, "release", "upload", TAG, str(EXE), "--clobber", "-R", repo], check=True)
     else:
         subprocess.run([gh, "release", "create", TAG, str(EXE), "-R", repo, "--title", "Instalador da mesa",
-                        "--notes", "Baixe o VampiroMesa-Instalador.exe abaixo e rode. "
+                        "--notes", f"Baixe o {EXE.name} abaixo e rode. "
                                    "Depois de instalada, a mesa se atualiza sozinha toda vez que é aberta."],
                        check=True)
     print(f"Publicado: https://github.com/{repo}/releases/download/{TAG}/{EXE.name}")

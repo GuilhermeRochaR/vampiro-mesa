@@ -100,7 +100,8 @@ def entender(texto, vozes):
         saida.append({
             "quem": quem, "emocao": emocao or "-", "frase": frase,
             "voz": cfg["voz"], "velocidade": round(cfg.get("velocidade", 1.0) * vel, 2),
-            "ref": cfg.get("ref", ""),
+            # caminho completo: o servidor de voz pode ter sido aberto por outra mesa (Vampiro, Lobisomem, Cthulhu)
+            "ref": str(VOZES.parent / cfg["ref"]) if cfg.get("ref") else "",
             "pausa": pausa,
         })
     return saida
@@ -125,6 +126,10 @@ def enviar_ao_servidor(pedido):
 
 
 VENV_CB = pathlib.Path(__file__).resolve().parent / ".venv-chatterbox" / "Scripts" / "pythonw.exe"
+if not VENV_CB.exists():      # sem Chatterbox nesta mesa: usa o de outra mesa na mesma pasta (Vampiro, Lobisomem, Cthulhu)
+    VENV_CB = next((p.parent / "Scripts" / "pythonw.exe" for p in sorted(
+        VENV_CB.parents[4].glob("*/ferramentas/.venv-chatterbox/.pronto"))
+        if (p.parent / "Scripts" / "pythonw.exe").exists()), VENV_CB)
 
 
 def abrir_servidor(trechos):

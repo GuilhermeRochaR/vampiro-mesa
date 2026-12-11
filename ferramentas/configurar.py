@@ -36,7 +36,7 @@ def titulo(t):
 
 
 def baixar(url, destino):
-    req = urllib.request.Request(url, headers={"User-Agent": "vampiro-mesa-instalador"})
+    req = urllib.request.Request(url, headers={"User-Agent": "mesa-rpg-instalador"})
     with urllib.request.urlopen(req, timeout=60) as r, open(destino, "wb") as f:
         shutil.copyfileobj(r, f)
 
@@ -61,7 +61,7 @@ def instalar_git():
     try:
         rel = json.loads(urllib.request.urlopen(urllib.request.Request(
             "https://api.github.com/repos/git-for-windows/git/releases/latest",
-            headers={"User-Agent": "vampiro-mesa-instalador"}), timeout=30).read())
+            headers={"User-Agent": "mesa-rpg-instalador"}), timeout=30).read())
         url = next(a["browser_download_url"] for a in rel["assets"]
                    if a["name"].startswith("Git-") and a["name"].endswith("-64-bit.exe"))
         with tempfile.TemporaryDirectory() as tmp:
@@ -116,7 +116,7 @@ def livro():
     if txt.exists():
         print("  livro.txt encontrado.")
     elif pdf.exists():
-        print("  Só achei o PDF: gerando o livro.txt a partir dele (reserva, com erros de OCR)…", flush=True)
+        print("  Só achei o PDF: gerando o livro.txt a partir dele…", flush=True)
         subprocess.call([sys.executable, str(AQUI / "preparar_livro.py")])
     else:
         print("  Sem livro por enquanto. Copie livro.pdf (e, se tiver, livro.txt) para a pasta regras/.\n"

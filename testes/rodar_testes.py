@@ -46,62 +46,19 @@ def secao(titulo):
 
 # ---------------------------------------------------------------- a mesa descartável
 
-FICHA = """# Ficha — {nome}
-
-- Jogador: {jogador}            - Crônica: Teste
-- Natureza: Sobrevivente           - Comportamento: Diretor        - Conceito: teste
-- Clã: Brujah                - Geração: 12ª              - Senhor (Sire): ninguém
-
-## Atributos (7/5/3; 1 grátis em cada)
-| Físicos | | Sociais | | Mentais | |
-|---|---|---|---|---|---|
-| Força | 2 | Carisma | 2 | Percepção | 3 |
-| Destreza | 3 | Manipulação | 2 | Inteligência | 2 |
-| Vigor | 2 | Aparência | 2 | Raciocínio | 3 |
-
-## Habilidades (13/9/5; máx. 3 na criação)
-| Talentos | | Perícias | | Conhecimentos | |
-|---|---|---|---|---|---|
-| Prontidão | 2 | Furtividade | 3 | Investigação | 1 |
-
-Especializações (Características 4+):
-
-## Vantagens
-- Disciplinas (3): Rapidez 1, Potência 1, Presença 1
-- Antecedentes (5): Recursos 2, Contatos 3
-- Virtudes (7; 1 grátis em cada): Consciência 3 · Autocontrole 3 · Coragem 4
-
-## Traços derivados
-- Humanidade: 6
-- Força de Vontade permanente: 4   atual: 4
-- Pontos de Sangue: atual 10 / máx. 11   gasto por turno: 1
-
-## Vitalidade (/ contusão ou letal, X agravado)
-| Nível | Penalidade | Dano |
-|---|---|---|
-| Escoriado | 0 | [{d1}] |
-| Machucado | -1 | [{d2}] |
-| Ferido | -1 | [ ] |
-| Ferido gravemente | -2 | [ ] |
-| Espancado | -2 | [ ] |
-| Aleijado | -5 | [ ] |
-| Incapacitado | — | [ ] |
-
-## Experiência
-- Total ganho: 0   Disponível: 0
-"""
-
-
-def ficha(nome, jogador="", ferida=False):
-    return FICHA.format(nome=nome, jogador=jogador, d1="/" if ferida else " ", d2="/" if ferida else " ")
+sys.path.insert(0, str(TESTES))
+import sistema_teste  # noqa: E402  o que é próprio do jogo: ficha inventada, regras dos dados, rolagens
+sys.path.insert(0, str(RAIZ / "ferramentas"))
+import sistema  # noqa: E402  textos do jogo (o que vai para o Narrador)
+ficha = sistema_teste.ficha
 
 
 def montar_mesa():
     """Cópia mínima do programa da mesa + campanha inventada. Devolve a pasta."""
-    pasta = pathlib.Path(tempfile.mkdtemp(prefix="vampiro-teste-"))
+    pasta = pathlib.Path(tempfile.mkdtemp(prefix=f"{sistema.ID}-teste-"))
     (pasta / "ferramentas").mkdir()
     for f in (RAIZ / "ferramentas").iterdir():
-        if f.is_file() and f.suffix in (".py", ".html", ".js") or f.name == "vozes.json":
+        if f.is_file() and f.suffix in (".py", ".html", ".js", ".css") or f.name == "vozes.json":
             shutil.copy2(f, pasta / "ferramentas" / f.name)
     shutil.copytree(RAIZ / "modelos", pasta / "modelos")
     shutil.copy2(RAIZ / "CLAUDE.md", pasta / "CLAUDE.md")
@@ -113,7 +70,7 @@ def montar_mesa():
                                      encoding="utf-8")
     (camp / "estado-atual.md").write_text(
         "# Estado atual\n\n- Sessão atual: 1\n- Voz: DESLIGADA\n- Trilha sonora: DESLIGADA\n"
-        "- Noite no jogo: sexta, 1/1/2027, 22h\n- Local: Cais do Apolo\n- Quem está em cena: todos\n",
+        f"- {sistema.CAMPO_TEMPO}: sexta, 1/1/2027, 22h\n- Local: Cais do Apolo\n- Quem está em cena: todos\n",
         encoding="utf-8")
     for nome in ("npcs.md", "locais.md", "pontas-soltas.md"):
         (camp / nome).write_text(f"# {nome}\n", encoding="utf-8")
@@ -159,7 +116,7 @@ class Servidor:
     def __init__(self, pasta, env, grupo):
         self.pasta, self.env, self.grupo = pasta, dict(env), grupo
         self.porta = porta_livre()
-        self.env["VAMPIRO_PORTA"] = str(self.porta)
+        self.env["MESA_PORTA"] = str(self.porta)
         self.base = f"http://127.0.0.1:{self.porta}"
         self.proc = None
 
@@ -226,37 +183,7 @@ def testes_de_unidade(pasta, env):
     sys.path.insert(0, str(ferr))
     import rolar
 
-    secao("Dados (regras da p. 191-193, 117, 208)")
-
-    def com_dados(sequencias, f):
-        """Roda f() com dados combinados: cada chamada de d10 devolve a próxima sequência da lista."""
-        filas = [list(s) for s in sequencias]
-        original = rolar.d10
-        rolar.d10 = lambda n: filas.pop(0)
-        try:
-            return f()
-        finally:
-            rolar.d10 = original
-    r = com_dados([[10, 8, 6, 9, 1]], lambda: rolar.teste(5, 6)[1])
-    check(r == "SUCESSO: 3 (total)", "cada 1 cancela um sucesso", r)
-    r = com_dados([[1, 3, 4]], lambda: rolar.teste(3, 6)[1])
-    check(r == "FALHA CRÍTICA", "nenhum sucesso + um 1 = falha crítica", r)
-    r = com_dados([[7, 1, 2]], lambda: rolar.teste(3, 6)[1])
-    check(r == "FALHA", "sucessos cancelados pelos 1 = falha simples, não crítica", r)
-    r = com_dados([[1, 3, 4]], lambda: rolar.teste(3, 6, fdv=True)[1])
-    check(r.startswith("SUCESSO: 1"), "Força de Vontade: 1 sucesso que o 1 não cancela, sem falha crítica", r)
-    r = com_dados([[10, 2], [10], [7]], lambda: rolar.teste(2, 6, especializacao=True)[1])
-    check(r == "SUCESSO: 3 (total)", "especialização: cada 10 rola de novo, enquanto sair 10", r)
-    r = com_dados([[5]], lambda: rolar.sem_falha_critica(0, "Dano", minimo_1=True)[0])
-    check("Dados: [5]" in r, "dano nunca tem menos de 1 dado", r)
-    check(rolar.teste(0, 6)[1] == "0 dados", "parada zero: a ação não pode ser tentada")
-    try:
-        rolar.teste(3, 11)
-        check(False, "dificuldade acima de 10 é recusada")
-    except SystemExit:
-        check(True, "dificuldade acima de 10 é recusada")
-    contagem = sum(1 for _ in range(4000) if rolar.d10(1)[0] == 10)
-    check(250 < contagem < 560, f"dado honesto: ~10% de 10 em 4000 rolagens ({contagem})")
+    sistema_teste.testes_dados(rolar, check, secao)
 
     secao("Ferramentas do Narrador (na mesa de teste)")
 
@@ -264,8 +191,11 @@ def testes_de_unidade(pasta, env):
         r = subprocess.run([sys.executable, *args], cwd=str(pasta), env=env, capture_output=True, text=True,
                            encoding="utf-8")
         return r.returncode, r.stdout + r.stderr
-    rc, out = rodar("ferramentas/rolar.py", "teste", "4", "6", "--jogador", "Bia", "--motivo", "teste")
-    check(rc == 0 and "TESTE 4 dados" in out, "rolar.py funciona", out)
+    rc, out = rodar("ferramentas/rolar.py", *sistema_teste.ROLAGENS_EXEMPLO[0])
+    check(rc == 0 and sistema_teste.SAIDA_ROLAGEM in out, "rolar.py funciona", out)
+    for args in sistema_teste.ROLAGENS_EXEMPLO[1:]:
+        rc, out = rodar("ferramentas/rolar.py", *args)
+        check(rc == 0 and "=>" in out, "rolar.py " + " ".join(args[:2]), out)
     rc, out = rodar("ferramentas/itens.py", "dar", "Bia", "Faca de caça", "--desc", "serrilhada")
     check(rc == 0, "itens.py dar", out)
     rc, out = rodar("ferramentas/itens.py", "mover", "Bia", "Caio", "Faca de caça")
@@ -421,14 +351,14 @@ def testes_grupo(pasta, env):
         ouv = {n: Ouvinte(srv, t) for n, t in T.items()}
         time.sleep(1)
 
-        secao("Rodada com ação privada, ⚡ FdV e 🎯 especialização")
+        secao(f"Rodada com ação privada, {sistema.TEXTOS['OPC1_CURTO']} e {sistema.TEXTOS['OPC2_CURTO']}")
         srv.req("POST", "/api/declarar", {"texto": "Olho pela janela."}, token=T["Ana"])
         srv.req("POST", "/api/declarar", {"texto": "Ação pública da Bia.", "fdv": True}, token=T["Bia"])
         srv.req("POST", "/api/declarar", {"texto": "PRIVADO-DA-BIA: furto a carteira do Caio", "privado": True,
                                           "esp": True}, token=T["Bia"])
         r, _ = rodada(srv, T, "Caio")
         acao_bia = [a for a in r.get("acoes", []) if a["nome"] == "Bia" and not a["privado"]]
-        check(acao_bia and acao_bia[0].get("fdv"), "todos veem o ⚡ na ação pública da Bia", r.get("acoes"))
+        check(acao_bia and acao_bia[0].get("fdv"), f"todos veem o {sistema.TEXTOS['OPC1_ICONE']} na ação pública da Bia", r.get("acoes"))
         check("PRIVADO-DA-BIA" not in txt(r), "a ação privada não aparece para o Caio")
         srv.req("POST", "/api/declarar", {"texto": "Caio acende um cigarro."}, token=T["Caio"])
         id_dado = None
@@ -457,12 +387,14 @@ def testes_grupo(pasta, env):
               "o histórico da Bia tem os dela")
         pedido = (controle / "pedidos.log").read_text(encoding="utf-8").split("=== PEDIDO")[-1]
         check("[MODO GRUPO · Rodada" in pedido and "Teste Bia" in pedido, "o Narrador recebe a rodada e os personagens")
-        check("Ação pública da Bia. [se precisar rolar: gasta 1 Força de Vontade]" in pedido,
-              "o Narrador recebe o ⚡: rola com FdV sem perguntar", pedido)
-        check("furto a carteira do Caio [se precisar rolar: sem Força de Vontade; usa a especialização" in pedido,
-              "o Narrador recebe o 🎯 da ação privada", pedido)
-        check("Caio acende um cigarro. [se precisar rolar: sem Força de Vontade]" in pedido,
-              "sem caixinha marcada: o Narrador sabe que não gasta FdV")
+        nao1 = sistema.OPCAO_1_NAO + "; " if sistema.OPCAO_1_NAO else ""
+        check(f"Ação pública da Bia. [se precisar rolar: {sistema.OPCAO_1_SIM}]" in pedido,
+              f"o Narrador recebe a 1ª caixinha ({sistema.TEXTOS['OPC1_ICONE']}): rola sem perguntar", pedido)
+        check(f"furto a carteira do Caio [se precisar rolar: {nao1}{sistema.OPCAO_2_SIM}" in pedido,
+              f"o Narrador recebe a 2ª caixinha ({sistema.TEXTOS['OPC2_ICONE']}) da ação privada", pedido)
+        sem = f"Caio acende um cigarro. [se precisar rolar: {sistema.OPCAO_1_NAO}]" if sistema.OPCAO_1_NAO \
+            else "Caio acende um cigarro.\n"
+        check(sem in pedido, "sem caixinha marcada: o Narrador recebe a ação como veio", pedido)
 
         secao("Painel de combate")
         srv.req("POST", "/api/declarar", {"texto": "COMBATE! Ataco o capanga."}, token=T["Ana"])
@@ -475,7 +407,7 @@ def testes_grupo(pasta, env):
         nomes = [x["nome"] for x in c.get("ordem", [])]
         check(nomes == ["Bia", "Capanga", "Caio"] and c.get("vez") == "Bia", "todos veem a ordem e de quem é a vez", c)
         bia = next((x for x in c.get("ordem", []) if x["nome"] == "Bia"), {})
-        check(bia.get("pj") and bia.get("vit") == "Machucado -1", "a vitalidade da Bia vem da ficha dela", bia)
+        check(bia.get("pj") and bia.get("vit") == sistema_teste.FERIDA_NO_COMBATE, "a vitalidade da Bia vem da ficha dela", bia)
         cap = next((x for x in c.get("ordem", []) if x["nome"] == "Capanga"), {})
         check(cap.get("nota") == "Machucado" and not cap.get("pj"), "o NPC mostra a nota do Narrador", cap)
         check("atualizou o combate" not in ouv["Ana"].texto(), "o comando do combate não polui o chat")
@@ -606,9 +538,9 @@ def testes_solo(pasta, env):
                 return [json.loads(l) for l in resp.read().decode("utf-8").splitlines() if l.strip()]
         evs = enviar("Entro no bar.")
         check("A chuva cai" in txt(evs) and evs[-1].get("tipo") == "fim", "o Narrador responde em fluxo")
-        evs = enviar("Ataco com a faca.\n(Se precisar rolar: gasto 1 Força de Vontade.)")
+        evs = enviar("Ataco com a faca.\n(Se precisar rolar: opção-marcada.)")
         pedido = (controle / "pedidos.log").read_text(encoding="utf-8").split("=== PEDIDO")[-1]
-        check("(Se precisar rolar: gasto 1 Força de Vontade.)" in pedido, "no solo, o ⚡ vai junto da mensagem")
+        check("(Se precisar rolar: opção-marcada.)" in pedido, "no solo, as caixinhas vão junto da mensagem")
         (controle / "erro.txt").write_text("Error: getaddrinfo ENOTFOUND api.anthropic.com", encoding="utf-8")
         evs = enviar("Corro.")
         (controle / "erro.txt").unlink()
@@ -627,17 +559,94 @@ def testes_pagina():
         print("  (pulado: Node.js não instalado)")
         return
     import re
-    for nome in ("interface.html", "criar-ficha.html", "criar-ficha-lobisomem.html"):
-        t = (RAIZ / "ferramentas" / nome).read_text(encoding="utf-8")
+    ferr = RAIZ / "ferramentas"
+    for arq in [ferr / "interface.html"] + sorted(ferr.glob("criar-ficha*.html")):
+        t = arq.read_text(encoding="utf-8")
         blocos = re.findall(r"<script(?![^>]*src)[^>]*>(.*?)</script>", t, re.S)
         for i, b in enumerate(blocos):
             with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
                 f.write(b)
             r = subprocess.run([node, "--check", f.name], capture_output=True, text=True)
             os.unlink(f.name)
-            check(r.returncode == 0, f"{nome}: script {i + 1} sem erro de sintaxe", r.stderr)
-    r = subprocess.run([node, "--check", str(RAIZ / "ferramentas" / "glossario.js")], capture_output=True, text=True)
-    check(r.returncode == 0, "glossario.js sem erro de sintaxe", r.stderr)
+            check(r.returncode == 0, f"{arq.name}: script {i + 1} sem erro de sintaxe", r.stderr)
+    for nome in ("glossario.js", "sistema.js"):
+        r = subprocess.run([node, "--check", str(ferr / nome)], capture_output=True, text=True)
+        check(r.returncode == 0, f"{nome} sem erro de sintaxe", r.stderr)
+    # no navegador, os scripts da página dividem o mesmo escopo global: um nome declarado em dois deles
+    # (no sistema.js e na interface, por exemplo) quebra a página inteira. Roda-os na ordem, num só escopo.
+    escopo = r"""
+const fs=require('fs'),vm=require('vm'),path=require('path');
+const ferr=process.argv[2],html=fs.readFileSync(path.join(ferr,'interface.html'),'utf8');
+const re=/<script([^>]*)>([\s\S]*?)<\/script>/g;let m,erros=[];
+while((m=re.exec(html))){const src=(m[1].match(/src="\/?([^"]+)"/)||[])[1];
+ const cod=src?(!/^https?:/.test(src)&&fs.existsSync(path.join(ferr,src))?fs.readFileSync(path.join(ferr,src),'utf8'):null):m[2];
+ if(cod===null)continue;
+ try{vm.runInThisContext(cod,{filename:src||'interface.html'})}catch(e){if(e instanceof SyntaxError)erros.push((src||'interface.html')+': '+e.message)}}
+console.log(erros.join('\n'));
+"""
+    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
+        f.write(escopo)
+    r = subprocess.run([node, f.name, str(ferr)], capture_output=True, text=True, encoding="utf-8")
+    os.unlink(f.name)
+    check(r.returncode == 0 and not r.stdout.strip(), "glossario.js, sistema.js e a página não repetem nomes globais",
+          r.stdout + r.stderr)
+    html = (ferr / "interface.html").read_text(encoding="utf-8")
+    faltam = sorted(set(re.findall(r"%%([A-Z0-9_]+)%%", html)) - set(sistema.TEXTOS))
+    check(not faltam, "todos os textos da página existem no sistema.py", faltam)
+
+    secao("Ficha e dados desenhados como na interface (sistema.js)")
+    # os ajudantes da ficha do motor (pontos, caixas, D, grupoHtml, etiquetas) + o sistema.js do jogo
+    ini = html.index("/* ---------------- ficha ---------------- */")
+    ajudantes = html[ini:html.index("function render(f, cena)", ini)]
+    fichas = [sistema.ler_ficha(ficha("Teste Ferido", "Bia", True), "teste.md"),
+              sistema.ler_ficha(ficha("Teste Ileso", "Caio"), "teste2.md")]
+    saidas = []
+    with tempfile.TemporaryDirectory() as tmp:      # uma cópia do rolar.py: o log das rolagens não vai para a sua campanha
+        (pathlib.Path(tmp) / "ferramentas").mkdir()
+        rolar_tmp = shutil.copy2(ferr / "rolar.py", pathlib.Path(tmp) / "ferramentas" / "rolar.py")
+        for args in sistema_teste.ROLAGENS_EXEMPLO:
+            r = subprocess.run([sys.executable, str(rolar_tmp), *args], capture_output=True, text=True,
+                               encoding="utf-8", env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+            saidas.append(r.stdout)
+    roteiro = "\n".join([
+        (ferr / "glossario.js").read_text(encoding="utf-8"),
+        'if (typeof GLOSSARIO === "undefined") globalThis.GLOSSARIO = {};',
+        'if (typeof DISCIPLINAS === "undefined") globalThis.DISCIPLINAS = {};',
+        'if (typeof dicaDisciplina === "undefined") globalThis.dicaDisciplina = () => "";',
+        (ferr / "sistema.js").read_text(encoding="utf-8"),
+        'function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }',
+        "let ocultarZeros = true;",
+        ajudantes,
+        "const FICHAS = " + json.dumps(fichas, ensure_ascii=False) + ";",
+        "const SAIDAS = " + json.dumps(saidas, ensure_ascii=False) + ";",
+        "const CENA = " + json.dumps({sistema.CAMPO_TEMPO: "sexta, 22h", "Local": "Cais"}, ensure_ascii=False) + ";",
+        """const out = { fichas: [], huds: [], topo: cenaTopo(CENA), rolagens: [] };
+for (const f of FICHAS) { out.fichas.push(fichaHtml(f, CENA)); out.huds.push(hudPartes(f).filter(Boolean).map(p => p[1])); }
+for (const t of SAIDAS) for (const r of lerRolagens(t)) {
+  const pecas = pecasRolagem(r);
+  out.rolagens.push({ tipo: r.tipo, nome: NOMES_ROL[r.tipo] || r.tipo, info: infoRolagem(r).filter(Boolean),
+    faces: pecas.filter(p => p.sep == null).map(p => [String(rotuloFace(r, p.v, p.extra)), classeDado(r, p.v, p.extra), String(faceAleatoria(r, p.v, p.extra))]),
+    res: resultadoRolagem(r) });
+}
+console.log(JSON.stringify(out));""",
+    ])
+    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
+        f.write(roteiro)
+    r = subprocess.run([node, f.name], capture_output=True, text=True, encoding="utf-8")
+    os.unlink(f.name)
+    if not check(r.returncode == 0, "sistema.js desenha a ficha e os dados sem erro", r.stderr):
+        return
+    out = json.loads(r.stdout)
+    check(all("Teste" in h and "undefined" not in h and "NaN" not in h for h in out["fichas"]),
+          "a ficha aparece com o nome e sem 'undefined'/'NaN'", [h[:300] for h in out["fichas"]])
+    check(all(out["huds"]) and not any("undefined" in x for h in out["huds"] for x in h),
+          "o resumo do celular (vitais) aparece", out["huds"])
+    check("Cais" in out["topo"], "a cena aparece no topo", out["topo"])
+    check(len(out["rolagens"]) >= len(saidas), "cada rolagem do rolar.py vira um cartão de dados",
+          [s[:80] for s in saidas])
+    check(all(x["faces"] and x["res"].get("cls") for x in out["rolagens"]) and
+          not any("undefined" in json.dumps(x, ensure_ascii=False) or "NaN" in json.dumps(x) for x in out["rolagens"]),
+          "os dados e o resultado de cada rolagem aparecem certos", out["rolagens"])
 
 
 def main():

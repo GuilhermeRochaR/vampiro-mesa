@@ -29,6 +29,11 @@ Esta pasta é o repositório. A atualização automática **não roda aqui** (s�
   `config-interface.json`, `regras-da-casa.md`, músicas e o ambiente do Chatterbox.
 - Gerar o instalador de novo (só se mudar a pasta `instalador/`; não precisa a cada atualização):
   `py -3.12 instalador/compilar.py --publicar` (precisa do Inno Setup 6 e do GitHub CLI logado: `gh auth login`).
+- **Motor compartilhado:** as mesas de Vampiro, Lobisomem e Chamado de Cthulhu usam o mesmo motor (interface, grupo,
+  voz, trilha, notas, itens, combate, atualização, testes). O que é próprio de Vampiro fica em `ferramentas/sistema.py`,
+  `sistema.js`, `sistema.css`, `glossario.js`, `rolar.py`, `criar-ficha.html`, `CLAUDE.md`, `regras/`, `modelos/`,
+  `personagens/ficha-modelo.md` e `testes/sistema_teste.py`. Para mudar o motor, mude numa mesa e, na pasta `RPG`,
+  rode `py -3.12 sincronizar_motor.py --de Vampiro` (copia para as outras); depois `Testar.bat` em cada uma.
 
 ## Instalação manual (Windows, uma vez só)
 

@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#151213">
+<meta name="theme-color" content="%%COR_TEMA%%">
 <meta name="format-detection" content="telephone=no">
-<title>Mesa de Vampiro</title>
+<title>%%MESA%%</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link href="%%FONTES%%" rel="stylesheet">
 <style>
 :root {
   --fundo: #0d0b0c;
@@ -76,9 +76,9 @@ body {
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
 .chip { font-family: var(--mono); font-size: 12px; color: var(--suave); background: var(--painel2); border: 1px solid var(--linha); border-radius: 20px; padding: 2px 10px; }
 .dado {
-  font-family: var(--mono); font-size: 13.5px; white-space: pre-wrap; background: #1a1012;
-  border: 1px solid #4a1f24; border-left: 3px solid var(--sangue-vivo); border-radius: 6px;
-  padding: 8px 12px; margin: 0 0 12px; color: #f1d9d6;
+  font-family: var(--mono); font-size: 13.5px; white-space: pre-wrap; background: var(--rol-fundo, #1a1012);
+  border: 1px solid var(--rol-borda, #4a1f24); border-left: 3px solid var(--sangue-vivo); border-radius: 6px;
+  padding: 8px 12px; margin: 0 0 12px; color: var(--rol-texto, #f1d9d6);
 }
 .erro { color: #ffb4a8; background: #2a1212; border: 1px solid #5c2020; border-radius: 6px; padding: 8px 12px; font-family: var(--mono); font-size: 14px; white-space: pre-wrap; }
 .digitando { color: var(--suave); font-style: italic; margin-bottom: 20px; }
@@ -312,8 +312,9 @@ body.grupo:not(.anfitriao) .so-anfitriao { display: none !important; }
 
 /* ---------- dados ---------- */
 .rolagem {
-  position: relative; background: radial-gradient(ellipse at top, #2a1418 0%, #150d0f 70%); border: 1px solid #4a1f24;
-  border-radius: 12px; padding: 12px 16px 14px; margin: 0 0 14px; color: #f1d9d6; max-width: 620px;
+  position: relative; background: radial-gradient(ellipse at top, var(--rol-topo, #2a1418) 0%, var(--rol-fundo, #150d0f) 70%);
+  border: 1px solid var(--rol-borda, #4a1f24);
+  border-radius: 12px; padding: 12px 16px 14px; margin: 0 0 14px; color: var(--rol-texto, #f1d9d6); max-width: 620px;
 }
 .rolagem + .rolagem { margin-top: -4px; }
 .rol-cab { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
@@ -719,11 +720,12 @@ body.teclado #dica.folha { bottom: 12px; }
 .tocado { background: #c9a55c26; border-radius: 4px; }
 .dica-tit { display: block; font-family: var(--titulo); font-weight: 500; color: var(--ouro); font-size: 13px; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 4px; }
 </style>
+<link rel="stylesheet" href="/sistema.css">
 </head>
 <body>
 <section id="chat">
   <div id="topo">
-    <h1>VAMPIRO</h1>
+    <h1>%%TITULO%%</h1>
     <div class="cena" id="cenaTopo"></div>
     <span id="euTopo" class="so-grupo"></span>
     <span id="narradorTopo"></span>
@@ -756,8 +758,8 @@ body.teclado #dica.folha { bottom: 12px; }
         <label id="rotPrivada" title="Só você e o Narrador veem. Você pode declarar uma ação pública e uma privada na mesma rodada."><input type="checkbox" id="privada"> 🔒 Ação privada<span class="longo">(só você e o Narrador)</span></label>
       </div>
       <div id="opcTeste" class="opcoes-envio">
-        <label title="Se a ação pedir um teste, você gasta 1 ponto de Força de Vontade: +1 sucesso garantido (p. 137). Assim o Narrador não precisa perguntar."><input type="checkbox" id="usaFdv"> ⚡ Gasto Força de Vontade<span class="longo">se precisar rolar</span></label>
-        <label title="Se a ação pedir um teste e uma especialização da sua ficha servir, os 10 rolam de novo (p. 117)."><input type="checkbox" id="usaEsp"> 🎯 Minha especialização vale<span class="longo">aqui</span></label>
+        <label title="%%OPC1_DICA%%"><input type="checkbox" id="usaFdv"> %%OPC1_ROTULO%%<span class="longo">se precisar rolar</span></label>
+        <label title="%%OPC2_DICA%%"><input type="checkbox" id="usaEsp"> %%OPC2_ROTULO%%<span class="longo">%%OPC2_LONGO%%</span></label>
       </div>
       <div id="opcCochicho" class="so-grupo" hidden>
         <span>Para</span><select id="cochichoPara"></select>
@@ -821,7 +823,7 @@ body.teclado #dica.folha { bottom: 12px; }
 
 <div class="janela" id="janelaMenu" hidden>
   <div class="caixa">
-    <div class="menu-quem"><b id="menuNome">Mesa de Vampiro</b><small id="menuNarrador"></small></div>
+    <div class="menu-quem"><b id="menuNome">%%MESA%%</b><small id="menuNarrador"></small></div>
     <button type="button" class="menu-item" data-alvo="#botaoPersonagem"><span class="ic">🎭</span><span>Personagem<small>Escolher, criar ou trocar de ficha</small></span></button>
     <button type="button" class="menu-item so-grupo so-anfitriao" data-alvo="#botaoConvite"><span class="ic">✉</span><span>Convidar amigos<small>Link e senha da mesa</small></span></button>
     <button type="button" class="menu-item so-solo" data-alvo="#botaoGrupo"><span class="ic">👥</span><span>Jogar em grupo<small>Abre a mesa para os amigos entrarem</small></span></button>
@@ -875,7 +877,7 @@ body.teclado #dica.folha { bottom: 12px; }
       <b>Enviar para a mesa</b> e a ficha aparece aqui sozinha.</div>
     <button type="button" class="grande sec" id="fichaConversar" style="margin-top:12px">💬 Criar conversando com o Narrador</button>
     <div class="nota" style="margin-top:0">O Narrador te guia: do jeito rápido (perguntas e respostas) ou detalhado (todas as opções).
-      Você pode escolher qualquer clã ou seita, mesmo fora das sugestões.</div>
+      Você pode escolher %%ESCOLHA_LIVRE%%, mesmo fora das sugestões.</div>
     <div id="listaFichas" style="margin-top:12px"><div class="nota">Carregando…</div></div>
     <details><summary>Já tenho a ficha em texto (colar)</summary>
       <textarea id="fichaColada" placeholder="# Ficha — Nome do personagem"></textarea>
@@ -893,17 +895,17 @@ body.teclado #dica.folha { bottom: 12px; }
       <button type="button" class="sec" id="criacaoRecomecar" hidden>Recomeçar</button>
       <button type="button" class="sec" id="criacaoFechar">Fechar</button></div>
     <div id="criacaoEscolha">
-      <div class="nota">Como você quer criar o seu personagem? Nas duas formas, a escolha final é sempre sua: qualquer clã, seita
-        ou Natureza do livro vale, mesmo que o Narrador não tenha sugerido.</div>
+      <div class="nota">Como você quer criar o seu personagem? Nas duas formas, a escolha final é sempre sua:
+        %%ESCOLHA_LIVRE_LONGA%%, mesmo que o Narrador não tenha sugerido.</div>
       <button type="button" class="estilo" data-estilo="rapido"><b>⚡ RÁPIDO · PERGUNTAS E RESPOSTAS</b>
         <small>Como nos RPGs antigos de computador: o Narrador faz umas 10 perguntas sobre quem você era e o que faria
           numa situação difícil, e monta a ficha a partir das respostas. Depois você ajusta o que quiser.</small></button>
       <button type="button" class="estilo" data-estilo="detalhado"><b>📖 DETALHADO · PASSO A PASSO</b>
-        <small>O Narrador apresenta cada etapa (conceito, clã, Atributos, Habilidades, Disciplinas…), explica as
+        <small>O Narrador apresenta cada etapa (%%ETAPAS_CRIACAO%%), explica as
           opções e as regras, e você decide uma coisa de cada vez.</small></button>
       <label class="campo">Já tem uma ideia? (opcional)
         <textarea id="criacaoIdeia" rows="2" style="font-family:var(--serif);font-size:16px;min-height:60px"
-          placeholder="Ex.: uma enfermeira que foi Abraçada por um Ventrue; quero ser Brujah; um músico anarquista…"></textarea></label>
+          placeholder="%%EXEMPLO_IDEIA%%"></textarea></label>
     </div>
     <div id="criacaoChat" hidden>
       <div id="criacaoLista"></div>
@@ -969,7 +971,7 @@ body.teclado #dica.folha { bottom: 12px; }
     <div class="nota" style="margin:18px 0 2px;font-family:var(--titulo);letter-spacing:.14em;font-size:12px">NA MESA TODA (ANFITRIÃO)</div>
     <label class="chave"><input type="checkbox" id="cfgIlustra"><span class="trilho"></span>
       <span class="txt">Ilustrações geradas
-        <small>Uma ilustração em preto e branco junto com a narração, no clima dos livros de Vampiro dos anos 90. Pollinations: a descrição da cena (em inglês) vai para esse serviço; de graça, no máximo uma imagem a cada 45 segundos.</small></span></label>
+        <small>Uma ilustração em preto e branco junto com a narração, %%ILUSTRA_CLIMA%%. Pollinations: a descrição da cena (em inglês) vai para esse serviço; de graça, no máximo uma imagem a cada 45 segundos.</small></span></label>
     <div class="sub-cfg" id="blocoIlustra">
       <label class="campo">Quem desenha
         <select id="cfgGerador">
@@ -1084,6 +1086,7 @@ body.teclado #dica.folha { bottom: 12px; }
 </div>
 
 <script src="/glossario.js"></script>
+<script src="/sistema.js"></script>
 <script>
 /* sem o glossário (servidor antigo ainda aberto, arquivo faltando), a ficha aparece do mesmo jeito, só sem as explicações */
 if (typeof GLOSSARIO === "undefined") window.GLOSSARIO = {};
@@ -1288,52 +1291,12 @@ function addFerramenta(n, ev, vivo) {
   }
 }
 
-/* ---------------- dados: lê a saída do rolar.py e mostra d10 de verdade ---------------- */
-function lerRolagens(texto) {
-  const rols = []; let r = null;
-  for (const bruta of texto.replace(/\r/g, "").split("\n")) {
-    const l = bruta.trim().replace(/^🎲\s*/, ""); let m;
-    if (r && (m = l.match(/^1d10 = (\d+) \+ (-?\d+)/))) { r.dados = [+m[1]]; r.bonus = +m[2]; continue; }
-    if ((m = l.match(/^(TESTE|DANO|ABSORÇÃO|INICIATIVA)\b(.*)$/) || l.match(/^(\d+d10)(\s+—\s+.*)?$/))) {
-      const [cab, motivo] = (m[2] || "").split(/\s+—\s+/);
-      r = { tipo: m[1], cab: (cab || "").trim(), motivo: (motivo || "").trim(), dados: [], extras: [], dif: 6, res: "", fdv: / \+FdV/.test(cab || ""), esp: / \+esp/.test(cab || "") };
-      if (r.tipo === "TESTE") { const d = (cab || "").match(/dif (\d+)/); if (d) r.dif = +d[1]; }
-      rols.push(r); continue;
-    }
-    if (!r) continue;
-    if ((m = l.match(/^Dados:\s*(\[[\d,\s]*\])/))) r.dados = JSON.parse(m[1]);
-    else if ((m = l.match(/^Re-rolagens[^:]*:\s*(\[[\d,\s]*\])/))) r.extras = JSON.parse(m[1]);
-    else if ((m = l.match(/^=>\s*(.*)$/))) { r.res = m[1]; if (/^\[[\d,\s]*\]$/.test(m[1])) r.dados = JSON.parse(m[1]); }
-    else if (/^Parada com 0 dados/.test(l)) r.res = "Sem dados: não dá para tentar";
-    else if (/:\s*0 dados/.test(l)) r.res = l;
-  }
-  return rols.filter(x => x.res || x.dados.length);
-}
-const NOMES_ROL = { TESTE: "Teste", DANO: "Dano", "ABSORÇÃO": "Absorção", INICIATIVA: "Iniciativa" };
-function classeDado(r, v, extra) {
-  if (r.tipo === "INICIATIVA" || /d10$/.test(r.tipo)) return "neutro";
-  if (v === 1 && r.tipo === "TESTE" && !extra) return "um";      // nas re-rolagens da especialização, 1 não cancela
-  if (v >= r.dif) return v === 10 ? "suc dez" : "suc";
-  return "";
-}
-function resultadoRolagem(r) {
-  const t = r.res || "";
-  let m;
-  if (/FALHA CRÍTICA/.test(t)) return { cls: "critica", txt: "Falha crítica", sub: "algo dá errado de verdade" };
-  if (/^FALHA/.test(t)) return { cls: "falha", txt: "Falha", sub: "não sobrou nenhum sucesso" };
-  if ((m = t.match(/^SUCESSO:\s*(\d+)\s*\((.*)\)/))) return { cls: "sucesso", txt: `Sucesso · ${m[1]}`, sub: m[2] };
-  if ((m = t.match(/^(Dano|Absorvido):\s*(\d+)/))) return { cls: "sucesso", txt: `${m[1] === "Dano" ? "Dano" : "Absorve"} · ${m[2]}`, sub: m[1] === "Dano" ? "níveis de dano, antes da absorção" : "níveis de dano a menos" };
-  if ((m = t.match(/^Iniciativa (\d+)/))) return { cls: "neutro", txt: `Iniciativa · ${m[1]}`, sub: r.bonus != null ? `${r.dados[0]} no dado + ${r.bonus}` : "" };
-  if (/^\[/.test(t)) return { cls: "neutro", txt: "", sub: "" };
-  return { cls: "neutro", txt: t, sub: "" };
-}
+/* ---------------- dados: a leitura da saída do rolar.py e o desenho de cada dado vêm do sistema.js ---------------- */
 function cartaoRolagem(r, ev, vivo, ordem) {
   const para = ev.para;
   const c = document.createElement("div"); c.className = "rolagem";
   const res = resultadoRolagem(r);
-  const info = r.tipo === "TESTE" ? [`${r.dados.length} dados`, `dificuldade ${r.dif}`, r.esp && "especialização: 10 rola de novo", r.fdv && "+1 sucesso de Força de Vontade"]
-    : r.tipo === "INICIATIVA" ? ["1d10 + Raciocínio + Prontidão"]
-    : /d10$/.test(r.tipo) ? [] : [`${r.dados.length} dados`, "dificuldade 6, sem falha crítica"];
+  const info = infoRolagem(r);
   c.innerHTML = `<div class="rol-cab"><span class="rol-tipo">🎲 ${esc(NOMES_ROL[r.tipo] || r.tipo)}</span>
       <span class="rol-motivo">${esc(r.motivo)}</span>${para ? `<span class="rol-para">🔒 só para ${esc(para)}</span>` : ""}</div>
     ${info.filter(Boolean).length ? `<div class="rol-info">${esc(info.filter(Boolean).join(" · "))}</div>` : ""}
@@ -1346,13 +1309,11 @@ function cartaoRolagem(r, ev, vivo, ordem) {
     const d = document.createElement("span"); d.className = "d10" + (extra ? " extra" : "");
     w.appendChild(d); mesa.appendChild(w); faces.push({ w, d, v, extra });
   };
-  r.dados.forEach(v => addDado(v));
-  if (r.extras.length) {
-    const s = document.createElement("span"); s.className = "rol-sep"; s.textContent = "10 rola de novo →"; mesa.appendChild(s);
-    r.extras.forEach(v => addDado(v, true));
+  for (const p of pecasRolagem(r)) {
+    if (p.sep != null) { const s = document.createElement("span"); s.className = "rol-sep"; s.textContent = p.sep; mesa.appendChild(s); }
+    else addDado(p.v, p.extra);
   }
-  if (r.bonus != null) { const s = document.createElement("span"); s.className = "rol-sep"; s.textContent = `+ ${r.bonus}`; mesa.appendChild(s); }
-  const mostrar = f => { const cl = classeDado(r, f.v, f.extra); f.d.textContent = f.v; f.d.className = "d10" + (f.extra ? " extra " : " ") + cl;
+  const mostrar = f => { const cl = classeDado(r, f.v, f.extra); f.d.textContent = rotuloFace(r, f.v, f.extra); f.d.className = "d10" + (f.extra ? " extra " : " ") + cl;
     f.w.classList.toggle("dez", cl.includes("dez")); };
   if (!vivo || !faces.length) { faces.forEach(mostrar); return c; }
 
@@ -1364,7 +1325,7 @@ function cartaoRolagem(r, ev, vivo, ordem) {
     if (chave) delete ROLAGENS_UI[chave];
     faces.forEach((f, i) => {
       f.w.classList.add("rolando");
-      const giro = setInterval(() => { f.d.textContent = 1 + Math.floor(Math.random() * 10); }, 65);
+      const giro = setInterval(() => { f.d.textContent = faceAleatoria(r, f.v, f.extra); }, 65);
       setTimeout(() => {
         clearInterval(giro); f.w.classList.remove("rolando"); mostrar(f); f.w.classList.add("pousou"); vibrar(9);
         if (i === faces.length - 1) setTimeout(() => {
@@ -1473,7 +1434,7 @@ async function esperarLivre() {
 function textoOpcTeste() {
   const f = $("#usaFdv").checked, e = $("#usaEsp").checked;
   if (!f && !e) return "";
-  return "\n(Se precisar rolar: " + [f && "gasto 1 Força de Vontade", e && "minha especialização vale"].filter(Boolean).join("; ") + ".)";
+  return "\n(Se precisar rolar: " + [f && SISTEMA.opcao1Solo, e && SISTEMA.opcao2Solo].filter(Boolean).join("; ") + ".)";
 }
 function limparOpcTeste() { $("#usaFdv").checked = false; $("#usaEsp").checked = false; marcarOpcTeste(); }
 function marcarOpcTeste() { ["#usaFdv", "#usaEsp"].forEach(s => $(s).parentElement.classList.toggle("marcado", $(s).checked)); }
@@ -1744,8 +1705,7 @@ function etiquetas(texto) {
 
 function render(f, cena) {
   const el = $("#fichaCorpo");
-  const topo = [cena["Noite no jogo"], cena["Local"]].filter(Boolean).map(s => s.split(";")[0]).join(" · ");
-  mostrarCenaTopo(topo);
+  mostrarCenaTopo(cenaTopo(cena));
   if (!f) {
     el.innerHTML = GRUPO ? '<div class="vazio">Você ainda não escolheu um personagem.</div><button type="button" class="grande" id="fichaVaziaEscolher" style="margin-top:14px">Escolher ou criar personagem</button>'
                          : '<div class="vazio">Nenhuma ficha em personagens/.</div>';
@@ -1753,67 +1713,13 @@ function render(f, cena) {
     if (!fichaVista) atualizarHud(null);
     anterior = {}; return;
   }
-  const cab = Object.fromEntries(f.cabecalho);
-  const s = f.sangue, w = f.fdv;
-  const danos = f.vitalidade.filter(v => v.dano);
-  const ultimo = danos.length ? danos[danos.length - 1] : null;
-  const penAtual = ultimo ? ultimo.pen : "0";
-  el.innerHTML = `
-    <h2>${esc(f.nome)}</h2>
-    <div class="sub">${[
-      cab["Clã"] && `<span${D(cab["Clã"]) || D("Clã")}>${esc(cab["Clã"])}</span>`,
-      cab["Geração"] && `<span${D("Geração")}>${esc(cab["Geração"])} geração</span>`,
-      cab["Seita"] && `<span${D(cab["Seita"]) || D("Seita")}>${esc(cab["Seita"])}</span>`].filter(Boolean).join(" · ")}</div>
-    ${cab["Senhor (Sire)"] ? `<div class="sub"><span${D("Senhor")}>Senhor:</span> ${esc(cab["Senhor (Sire)"])}</div>` : ""}
-    <div class="sub"><span${D(semPag(cab["Natureza"]), GLOSSARIO["Natureza"])}>${esc(semPag(cab["Natureza"]))}</span> /
-      <span${D(semPag(cab["Comportamento"]), GLOSSARIO["Comportamento"])}>${esc(semPag(cab["Comportamento"]))}</span></div>
-
-    <div class="bloco"><h3>Cena</h3><div class="cena-card">
-      ${cena["Noite no jogo"] ? `<div><b>Noite:</b> ${esc(cena["Noite no jogo"])}</div>` : ""}
-      ${cena["Local"] ? `<div><b>Local:</b> ${esc(cena["Local"])}</div>` : ""}
-    </div></div>
-
-    <div class="bloco"><h3>Vitais</h3>
-      ${s ? `<div class="vital" data-k="sangue" data-v="${s.atual}"${D("Pontos de Sangue")}><div class="trilha"><span class="rot">Pontos de Sangue</span>
-        <span class="num">${s.atual} / ${s.max} · gasta ${s.turno} por turno</span></div>${caixas(s.atual, s.max)}</div>` : ""}
-      ${w ? `<div class="vital" data-k="fdv" data-v="${w.atual}/${w.perm}"${D("Força de Vontade")}><div class="trilha"><span class="rot">Força de Vontade</span>
-        <span class="num">${w.atual} de ${w.perm} para gastar</span></div>
-        <div class="subtrilha"><small>permanente</small>${pontos(w.perm, 10)}</div>
-        <div class="subtrilha"><small>atual</small><div class="caixas">${Array.from({ length: 10 }, (_, i) =>
-          `<span class="cx fdv ${i < w.atual ? "cheia" : ""} ${i >= w.perm ? "fora" : ""}"></span>`).join("")}</div></div></div>` : ""}
-      ${f.humanidade != null ? `<div class="vital trilha" data-k="hum" data-v="${f.humanidade}"${D("Humanidade")}>
-        <span class="rot">Humanidade <span class="num">${f.humanidade}</span></span>${pontos(f.humanidade, 10)}</div>` : ""}
-    </div>
-
-    <div class="bloco" data-k="vit" data-v="${danos.map(d => d.dano).join("")}"><h3${D("Vitalidade")}>Vitalidade</h3>
-      <div class="vit">${f.vitalidade.map(v => `
-        <span class="${ultimo === v ? "atual" : ""}"${D(v.nivel)}>${esc(v.nivel)}</span><span class="pen">${esc(v.pen)}</span>
-        <span class="cx ${v.dano ? "dano" : ""}">${v.dano === "X" ? "✕" : v.dano ? "/" : ""}</span>`).join("")}</div>
-      <div class="penalidade"${D("Penalidade atual")}>Penalidade atual: <b>${esc(penAtual === "—" ? "não pode agir" : penAtual)}</b></div>
-    </div>
-
-    <div class="bloco"><h3>Atributos</h3>${grupoHtml(f.atributos, "at")}</div>
-
-    <div class="bloco ${ocultarZeros ? "oculta-zero" : ""}" id="blocoHab"><h3>Habilidades
-      <span class="alternar" id="altZeros">${ocultarZeros ? "mostrar todas" : "ocultar zeradas"}</span></h3>
-      ${grupoHtml(f.habilidades, "hab")}
-      ${f.especializacoes ? `<div class="vant" style="margin-top:8px"><span class="k"${D("Especializações")}>Especializações</span>${esc(f.especializacoes)}</div>` : ""}
-    </div>
-
-    <div class="bloco"><h3>Vantagens</h3>${f.vantagens.map(([k, v]) =>
-      `<div class="vant" data-k="vant:${attr(k)}" data-v="${attr(v)}"><span class="k"${D(k)}>${esc(k)}</span>${etiquetas(v)}</div>`).join("")}</div>
-
-    <div class="bloco" data-k="xp" data-v="${f.xp.disp}/${f.xp.total}"><h3${D("Experiência")}>Experiência</h3>
-      <div class="trilha"><span class="rot">Disponível</span><span class="num">${f.xp.disp} (total ganho ${f.xp.total})</span></div></div>
-
-    ${Object.entries(f.extras).map(([k, v]) => `<div class="bloco"><details><summary>${esc(k)}</summary><div class="txt">${esc(v)}</div></details></div>`).join("")}
-    <div class="dica-toque">Toque em qualquer item para ver o que ele significa.</div>
-  `;
-  $("#altZeros").addEventListener("click", () => {
+  el.innerHTML = fichaHtml(f, cena) + '<div class="dica-toque">Toque em qualquer item para ver o que ele significa.</div>';   /* sistema.js */
+  const alt = $("#altZeros");
+  if (alt) alt.addEventListener("click", () => {
     ocultarZeros = !ocultarZeros;
     try { localStorage.setItem("ocultarZeros", ocultarZeros ? "1" : "0"); } catch (e) {}
     $("#blocoHab").classList.toggle("oculta-zero", ocultarZeros);
-    $("#altZeros").textContent = ocultarZeros ? "mostrar todas" : "ocultar zeradas";
+    alt.textContent = ocultarZeros ? "mostrar todas" : (SISTEMA.ocultarRotulo || "ocultar zeradas");
   });
   const atual = {}; let mudouAlgo = false;
   el.querySelectorAll("[data-k]").forEach(n => {
@@ -1822,7 +1728,7 @@ function render(f, cena) {
   });
   anterior = atual;
   if (!fichaVista) {
-    atualizarHud(f, ultimo, penAtual);
+    atualizarHud(f);
     if (mudouAlgo && vista !== "Ficha" && MOVEL.matches) $("#navFicha .ponto").hidden = false;   // a ficha mudou enquanto você estava na cena
   }
 }
@@ -2046,7 +1952,7 @@ async function carregarDuvidas() {
   duvidasCarregadas = true;
   const el = $("#duvidasLista"); el.innerHTML = "";
   if (!j.mensagens.length) el.innerHTML = `<div class="msg narrador vazio">Pergunte o que quiser fora do jogo: como funciona uma regra,
-    o que faz uma Disciplina, quanto custa subir algo com experiência. A cena não para e ninguém mais vê esta conversa.</div>`;
+    %%DUVIDA_EXEMPLO%%. A cena não para e ninguém mais vê esta conversa.</div>`;
   for (const m of j.mensagens) addDuvida(m.quem, m.texto);
   el.scrollTop = el.scrollHeight;
 }
@@ -2139,7 +2045,7 @@ function addMsgGrupo(m) {
     const d = document.createElement("div"); d.className = "divisor"; d.textContent = "— RODADA " + m.numero + " —"; lista.appendChild(d);
     for (const a of m.acoes || []) {
       const quem = a.nome + (a.personagem ? " · " + a.personagem : "") + (a.privado ? " · 🔒 privada" : "")
-        + (a.fdv ? " · ⚡ FdV" : "") + (a.esp ? " · 🎯 especialização" : "");
+        + (a.fdv ? " · %%OPC1_CURTO%%" : "") + (a.esp ? " · %%OPC2_CURTO%%" : "");
       if (a.oculta) addJogador("declarou uma ação privada", "", a.nome + (a.personagem ? " · " + a.personagem : ""), "oculta");
       else addJogador(a.texto, "", quem, a.privado ? "privada" : "");
     }
@@ -2241,7 +2147,7 @@ function renderRodada(r) {
     <div class="pessoas">${r.jogadores.map(p => `<span class="pessoa ${p.declarou ? "ok" : ""} ${p.online ? "" : "fora"}"
       title="${p.online ? "" : "fora da mesa"}">${p.declarou ? "✓ " : ""}${esc(p.nome)}${p.personagem ? " · " + esc(p.personagem) : ""}${p.anfitriao ? " ★" : ""}</span>`).join("")}</div>
     ${r.acoes.length ? `<div class="acoes">${r.acoes.map(a => `<div class="acao"><b>${esc(a.nome)}${a.personagem ? " (" + esc(a.personagem) + ")" : ""}:</b>
-      ${a.privado && !a.texto ? "🔒 ação privada" : (a.privado ? "🔒 " : "") + esc(a.texto)}${a.fdv ? '<span class="opc" title="gasta Força de Vontade se rolar">⚡</span>' : ""}${a.esp ? '<span class="opc" title="especialização vale">🎯</span>' : ""}
+      ${a.privado && !a.texto ? "🔒 ação privada" : (a.privado ? "🔒 " : "") + esc(a.texto)}${a.fdv ? '<span class="opc" title="%%OPC1_TITULO%%">%%OPC1_ICONE%%</span>' : ""}${a.esp ? '<span class="opc" title="%%OPC2_TITULO%%">%%OPC2_ICONE%%</span>' : ""}
       ${EU && a.nome === EU.nome ? `<a data-acao="editar" data-priv="${a.privado ? 1 : 0}">editar</a><a data-acao="retirar" data-priv="${a.privado ? 1 : 0}">retirar</a>` : ""}</div>`).join("")}</div>` : ""}`;
   el.querySelector(".linha1").onclick = e => { if (!e.target.closest("button")) el.classList.toggle("aberta"); };
   montarCochicho(r.jogadores);
@@ -2440,7 +2346,7 @@ async function abrirFichas() {
   const titulo = t => caixa.insertAdjacentHTML("beforeend", `<div class="nota" style="margin:12px 0 2px">${t}</div>`);
   if (minhas.length) { titulo(GRUPO ? "Suas fichas nesta campanha:" : "Fichas desta campanha:"); minhas.forEach(f => caixa.appendChild(linha(f, "minha"))); }
   if (GRUPO && minhas.length) caixa.insertAdjacentHTML("beforeend",
-    `<div class="nota">${preso ? "Se o seu personagem sofrer a Morte Final, o Narrador marca na ficha e você poderá criar ou escolher outro."
+    `<div class="nota">${preso ? "Se o seu personagem sofrer a %%FIM_PERSONAGEM%%, o Narrador marca na ficha e você poderá criar ou escolher outro."
       : "Crie ou escolha o seu personagem: a ficha antiga continua guardada com você."}</div>`);
   if (livres.length) { titulo("Fichas sem dono (quem escolher primeiro fica com ela):"); livres.forEach(f => caixa.appendChild(linha(f, "livre"))); }
   if (outras.length) { titulo("Fichas dos outros jogadores (só o dono joga com elas):"); outras.forEach(f => caixa.appendChild(linha(f, "outra"))); }
@@ -2535,7 +2441,7 @@ function desenharCronicas() {
         <h3>${esc(c.nome)}</h3>
         <div class="sub">${esc([c.modo === "grupo" ? "Em grupo" : "Solo", c.cidade, c.sessao].filter(Boolean).join(" · "))}</div>
         ${c.noite || c.local || c.gancho ? `<h4>ONDE PARAMOS</h4><div class="cron-onde">
-          ${c.noite ? `<div><b>Noite:</b> ${esc(c.noite)}</div>` : ""}
+          ${c.noite ? `<div><b>${SISTEMA.rotuloTempo}:</b> ${esc(c.noite)}</div>` : ""}
           ${c.local ? `<div><b>Local:</b> ${esc(c.local)}</div>` : ""}
           ${c.gancho ? `<div><b>Cena:</b> ${esc(c.gancho)}</div>` : ""}</div>` : ""}
         ${c.ultima_sessao ? `<h4>RESUMO DA SESSÃO ANTERIOR</h4><div class="cron-resumo" id="cronResumo"></div>` : ""}
@@ -2729,7 +2635,7 @@ async function abrirConvite() {
   const it = $("#instalarTunel");
   if (it) it.onclick = async () => { it.disabled = true; it.textContent = "Instalando…"; await postar("/api/instalar-tunel", {}); setTimeout(abrirConvite, 1500); };
   /* o link do convite já leva a senha (depois do #, que não sai do navegador do amigo): no celular, ele só digita o nome */
-  textoConvite = c.links.length ? `Mesa de Vampiro: ${c.links[0]}#entrar=${encodeURIComponent(c.senha)}\n(Se pedir a senha: ${c.senha})` : "";
+  textoConvite = c.links.length ? `${SISTEMA.mesa}: ${c.links[0]}#entrar=${encodeURIComponent(c.senha)}\n(Se pedir a senha: ${c.senha})` : "";
   $("#conviteCopiar").disabled = !textoConvite;
   clearTimeout(abrirConvite.t);
   if (!links && (c.tunel || c.instalando) && !$("#janelaConvite").hidden) abrirConvite.t = setTimeout(abrirConvite, 3000);
@@ -2797,17 +2703,10 @@ caixaMsgs.addEventListener("scroll", () => { if (!$("#novidades").hidden && noFi
 $("#novidades").addEventListener("click", () => rolar(true));
 
 /* vitais resumidos no alto da cena */
-function atualizarHud(f, ultimo, pen) {
+function atualizarHud(f) {
   const h = $("#hud");
   if (!f) { h.hidden = true; h.dataset.v = ""; return; }
-  const s = f.sangue, w = f.fdv;
-  const ferido = !!ultimo;
-  const partes = [
-    s && ["h-sangue", `<svg width="11" height="13" viewBox="0 0 12 14"><path d="M6 0C8 3.4 11 6.2 11 9a5 5 0 0 1-10 0C1 6.2 4 3.4 6 0z" fill="#d62828"/></svg><b>${s.atual}</b>/${s.max}`, s.atual],
-    w && ["h-fdv", `FdV <b>${w.atual}</b>/${w.perm}`, w.atual],
-    ["h-vit" + (ferido ? " h-ferido" : ""), ferido ? `<b>${esc(ultimo.nivel)}</b>${pen && pen !== "0" ? " " + esc(pen === "—" ? "" : pen) : ""}` : "Ileso", ferido ? ultimo.nivel : ""],
-    f.humanidade != null && ["h-hum", `Hum <b>${f.humanidade}</b>`, f.humanidade],
-  ].filter(Boolean);
+  const partes = hudPartes(f).filter(Boolean);   /* sistema.js */
   const antes = JSON.parse(h.dataset.v || "{}"), agora = {};
   h.innerHTML = partes.map(([c, html, v]) => {
     const k = c.split(" ")[0]; agora[k] = String(v);
@@ -2819,7 +2718,7 @@ $("#hud").addEventListener("click", () => mostrarVista("Ficha"));
 
 /* menu (☰): os botões do topo do PC, mais preferências de leitura */
 function abrirMenu() {
-  $("#menuNome").textContent = (EU && GRUPO) ? EU.nome + (EU.personagem ? " · " + EU.personagem : "") + (EU.anfitriao ? " ★" : "") : "Mesa de Vampiro";
+  $("#menuNome").textContent = (EU && GRUPO) ? EU.nome + (EU.personagem ? " · " + EU.personagem : "") + (EU.anfitriao ? " ★" : "") : SISTEMA.mesa;
   $("#menuNarrador").textContent = "Narrador: " + $("#narradorTopo").textContent;
   $("#janelaMenu").hidden = false;
 }

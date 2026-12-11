@@ -15,7 +15,8 @@ Uso:
   py -3.12 ferramentas/compor_trilha.py --apagar     # apaga só as faixas compostas por este script
   py -3.12 ferramentas/compor_trilha.py --segundos 150
 
-Climas: calmo, misterio, tensao, medo, combate, triste, natureza, cidade, sagrado, elisio.
+Climas: os do jogo (CLIMAS no sistema.py). O compositor sabe fazer: calmo, misterio, tensao, medo, combate,
+triste, natureza, cidade, sagrado, elisio, umbra, ritual, horror, investigacao.
 """
 import argparse
 import pathlib
@@ -30,6 +31,8 @@ AQUI = pathlib.Path(__file__).resolve().parent
 PASTA = AQUI / "trilha"
 SR = 44100
 PREFIXO = "composta-"
+sys.path.insert(0, str(AQUI))
+import sistema  # noqa: E402  os climas deste jogo
 
 # ================================================================ notas e escalas
 
@@ -722,8 +725,117 @@ def c_elisio(seg, rng, v):
     return f.fechar({"seg": 2.2, "molhado": 0.3})
 
 
+# ---- climas das outras mesas (Lobisomem: umbra, ritual; Cthulhu: horror, investigacao)
+
+def c_umbra(seg, rng, v):
+    """O mundo espiritual: acordes suspensos que flutuam (tons inteiros), brilho de sinos e um vento distante."""
+    f = Faixa(seg)
+    ton = midi("E3") if v % 2 == 0 else midi("C3")
+    n = int((seg + 2) * SR)
+    vento = passa_banda(ruido(n, 31), 700, 500) * lfo_lento(n, 32, 0.08, 0.15)[:, None]
+    f.camada(vento * 0.5)
+    prog = [(0, [0, 4, 8, 14]), (2, [0, 4, 10, 14]), (-2, [0, 6, 10, 16]), (4, [0, 4, 8, 12])]
+    dur = 8.0
+    esc = [ton + 12 + g for g in (0, 2, 4, 6, 8, 10, 12, 14, 16, 18)]
+    t, k = 0.0, 0
+    while t < seg - 0.1:
+        r, iv = prog[k % len(prog)]
+        for i in iv:
+            f.por(pad(hz(ton + r + i), dur, brilho=0.5, a=3.5, r=4.5, vib=0.006), t, 0.07, pan=rng.uniform(-0.5, 0.5))
+        for i, m in enumerate(melodia(rng, esc, 5, ton + 20, salto=3, pausa=0.5)):
+            if m:
+                f.por(sino(hz(m + 12), 6), t + i * dur / 5 + rng.uniform(0, 0.4), 0.09, pan=rng.uniform(-0.8, 0.8))
+        t += dur
+        k += 1
+    return f.fechar({"seg": 8.0, "molhado": 0.7, "brilho": 5000, "pre": 0.06})
+
+
+def c_ritual(seg, rng, v):
+    """Ritual da seita: tambores graves em roda, um coro grave que entoa e um bordão que não para."""
+    f = Faixa(seg)
+    ton = midi("D2") if v % 2 == 0 else midi("A1")
+    bpm = 84 if v % 2 == 0 else 72
+    b = 60 / bpm
+    n = int((seg + 2) * SR)
+    bordao = aditivo(hz(ton), n, [(1, 1), (2, 0.5), (3, 0.35), (1.5, 0.25)]) * lfo_lento(n, 41, 0.1, 0.6)
+    f.camada(np.stack([bordao, bordao * 0.97], 1) * 0.09)
+    padrao = [1, 0, 0, 1, 0, 1, 0, 0] if v % 2 == 0 else [1, 0, 1, 0, 0, 1, 0, 1]
+    esc = escala(ton + 12, "frigio" if v % 2 == 0 else "dorico", 0, 12)
+    t, k = 0.0, 0
+    comp = 4 * b
+    while t < seg - 0.05:
+        for i, on in enumerate(padrao):
+            if on:
+                f.por(tambor(70 if i == 0 else 95, 38, 1.4, 0.4, i + k * 8), t + i * b / 2 + rng.normal(0, 0.006),
+                      0.8 if i == 0 else 0.5, pan=0.3 * (1 if i % 2 else -1))
+        if k % 2 == 0:
+            frase = melodia(rng, esc, 4, ton + 14, pausa=0.2)
+            for i, m in enumerate(frase):
+                if m:
+                    f.por(coro(hz(m), comp / 2, "o" if i % 2 else "a", vozes=4, a=0.4, r=1.2), t + i * comp / 4, 0.09)
+        t += comp
+        k += 1
+    return f.fechar({"seg": 4.5, "molhado": 0.45, "brilho": 2500})
+
+
+def c_horror(seg, rng, v):
+    """Horror cósmico: grave que treme sem tonalidade, aglomerados de notas que não se resolvem e ecos distantes."""
+    f = Faixa(seg)
+    n = int((seg + 2) * SR)
+    ton = midi("B1") if v % 2 == 0 else midi("F1")
+    for i, (mult, ganho) in enumerate([(1, 0.10), (1.06, 0.07), (1.5 * 1.03, 0.05)]):
+        d = aditivo(hz(ton) * mult, n, [(1, 1), (2.01, 0.35), (3.03, 0.2)]) * lfo_lento(n, 50 + i, 0.05 + 0.03 * i, 0.3)
+        f.camada(np.stack([d, np.roll(d, 900 * (i + 1))], 1) * ganho)
+    sub = passa_baixa(ruido(n, 55), 60, 3) * lfo_lento(n, 56, 0.07, 0.2)[:, None]
+    f.camada(sub * 1.4)
+    t = 3.0
+    while t < seg - 6:
+        base = ton + 24 + int(rng.integers(0, 12))
+        cluster = [base, base + 1, base + 6, base + 11] if rng.random() < 0.5 else [base, base + 1, base + 2]
+        for nn in cluster:
+            f.por(pad(hz(nn), rng.uniform(5, 8), brilho=0.9, a=2.5, r=3, vib=0.012), t, 0.045,
+                  pan=rng.uniform(-0.7, 0.7))
+        if rng.random() < 0.5:
+            f.por(coro(hz(ton + 12 + int(rng.choice([0, 1, 6]))), 6, "o", vozes=5, a=2.5, r=3), t + 1.5, 0.06)
+        if rng.random() < 0.4:
+            f.por(sino(hz(ton + 48 + int(rng.choice([0, 1, 6, 11]))), 7), t + rng.uniform(0, 3), 0.08,
+                  pan=rng.uniform(-0.9, 0.9))
+        t += rng.uniform(7, 13)
+    return f.fechar({"seg": 9.0, "molhado": 0.65, "brilho": 2200, "pre": 0.08})
+
+
+def c_investigacao(seg, rng, v):
+    """Investigação nos anos 1920: piano de clube em compasso lento, baixo que caminha e escovinha na caixa."""
+    f = Faixa(seg)
+    ton = midi("D3") if v % 2 == 0 else midi("G2")
+    prog = [(0, "m7"), (5, "7"), (-2, "M7"), (-5, "7")] if v % 2 == 0 else [(0, "m7"), (-4, "M7"), (2, "dim"), (-5, "7")]
+    bpm = 78 if v % 2 == 0 else 70
+    b = 60 / bpm
+    comp = 4 * b
+    esc = escala(ton + 12, "dorico" if v % 2 == 0 else "harmonica", 0, 19)
+    t, k = 0.0, 0
+    while t < seg - 0.05:
+        r, tp = prog[k % len(prog)]
+        notas = acorde(ton + r, tp)
+        for i in range(4):                                     # baixo que caminha
+            nota = [notas[0], notas[0] + 7, notas[1] + 12 if len(notas) > 1 else notas[0] + 12, notas[0] + 5][i]
+            f.por(piano(hz(nota - 12), b * 1.1, 0.55), t + i * b, 0.35)
+            m = int(0.09 * SR)                                 # escovinha
+            s = passa_alta(ruido(m, i + k * 4), 3000) * adsr(m, 0.005, 0.03, 0.4, 0.05)[:, None]
+            f.por(s, t + i * b + (b / 2 if i % 2 else 0), 0.12)
+        for nn in notas:                                       # acorde no contratempo
+            f.por(piano(hz(nn), b * 1.5, 0.35), t + b * 1.5 + rng.normal(0, 0.01), 0.16)
+        for i, m in enumerate(melodia(rng, esc, 6, ton + 19, pausa=0.4)):
+            if m:
+                f.por(piano(hz(m + 12), 2.2, 0.5), t + i * comp / 6 + rng.normal(0, 0.012), 0.22, pan=0.2)
+        t += comp
+        k += 1
+    return f.fechar({"seg": 2.6, "molhado": 0.3, "brilho": 3500})
+
+
 CLIMAS = {"calmo": c_calmo, "misterio": c_misterio, "tensao": c_tensao, "medo": c_medo, "combate": c_combate,
-          "triste": c_triste, "natureza": c_natureza, "cidade": c_cidade, "sagrado": c_sagrado, "elisio": c_elisio}
+          "triste": c_triste, "natureza": c_natureza, "cidade": c_cidade, "sagrado": c_sagrado, "elisio": c_elisio,
+          "umbra": c_umbra, "ritual": c_ritual, "horror": c_horror, "investigacao": c_investigacao}
 
 
 # ================================================================ linha de comando
@@ -745,7 +857,7 @@ def main():
     p.add_argument("--refazer", action="store_true", help="compõe de novo (outras melodias) por cima das compostas")
     p.add_argument("--apagar", action="store_true", help="apaga só as faixas compostas por este script")
     a = p.parse_args()
-    climas = a.climas or list(CLIMAS)
+    climas = a.climas or [c for c in sistema.CLIMAS if c in CLIMAS]
     for c in climas:
         if c not in CLIMAS:
             sys.exit(f"Clima desconhecido: {c}. Climas: {', '.join(CLIMAS)}")

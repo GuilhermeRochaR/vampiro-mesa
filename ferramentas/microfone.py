@@ -32,8 +32,9 @@ import traceback
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 LOG = pathlib.Path(__file__).resolve().parent / "microfone.log"
 TAXA = 16000
-VOCABULARIO = ("Vampiro: A Máscara, Narrador, Nosferatu, Camarilla, Membros, Força de Vontade, "
-               "Pontos de Sangue, Ofuscação, Animalismo, Sabá, Anarquistas, Príncipe, Senhor, Cria, Besta, Frenesi.")
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import sistema  # noqa: E402  termos do jogo
+VOCABULARIO = sistema.VOCABULARIO
 
 
 def vocabulario():

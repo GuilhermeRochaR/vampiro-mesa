@@ -5,7 +5,7 @@ Interface gráfica da mesa: chat com o Narrador (Claude Code) e a ficha do perso
 Uso:
   py -3.12 ferramentas/interface.py                 # retoma a conversa da interface (ou a última do terminal)
   py -3.12 ferramentas/interface.py --nova "texto"  # começa uma conversa nova e já envia "texto"
-  py -3.12 ferramentas/interface.py --sem-navegador # só abre o servidor (http://127.0.0.1:8765)
+  py -3.12 ferramentas/interface.py --sem-navegador # só abre o servidor (http://127.0.0.1:porta do sistema.py)
   py -3.12 ferramentas/interface.py --grupo         # modo grupo: amigos jogam pela internet, por rodadas
         --rede      no modo grupo, aceita conexões da rede (LAN/Tailscale) além do túnel
         --sem-tunel no modo grupo, não abre o túnel do Cloudflare (cloudflared)
@@ -54,7 +54,7 @@ PERSONAGENS = RAIZ / "personagens"
 PAGINA = AQUI / "interface.html"
 SESSAO = CAMPANHA / ".sessao-interface"
 CHAT = CAMPANHA / "chat.jsonl"
-PORTA = int(os.environ.get("VAMPIRO_PORTA") or 8765)   # outra porta só nos testes automáticos (testes/)
+PORTA = int(os.environ.get("MESA_PORTA") or 0)   # outra porta só nos testes automáticos (testes/); 0 = a do sistema
 CONFIG = AQUI / "config-interface.json"
 JOGADORES_GRUPO = AQUI / "jogadores-grupo.json"   # modo grupo: nome -> aparelho de quem o usa (fica fora das campanhas)
 sys.path.insert(0, str(AQUI))
@@ -65,6 +65,8 @@ import itens           # noqa: E402  aba Notas → Itens (campanha/itens.json)
 import trilha          # noqa: E402  trilha sonora: o clima atual também toca nos aparelhos
 import seguro          # noqa: E402  gravação à prova de queda de energia
 import combate         # noqa: E402  painel de combate (campanha/combate.json)
+import sistema         # noqa: E402  o que é próprio do jogo (Vampiro, Lobisomem, Cthulhu): ficha, textos
+PORTA = PORTA or sistema.PORTA
 MARCA_NOVA = "NOVA"        # conteúdo de SESSAO que pede uma conversa nova na próxima mensagem
 DEEPSEEK_URL = "https://api.deepseek.com/anthropic"   # API da DeepSeek compatível com a da Anthropic
 
@@ -255,160 +257,12 @@ def ficha_atual():
     return max(fichas, key=lambda f: f.stat().st_mtime) if fichas else None
 
 
-def numero(txt):
-    m = re.match(r"\s*(\d+)", txt or "")
-    return int(m.group(1)) if m else None
-
-
-def linhas_tabela(bloco):
-    linhas = []
-    for l in bloco.splitlines():
-        l = l.strip()
-        if not l.startswith("|"):
-            continue
-        celulas = [c.strip() for c in l.strip("|").split("|")]
-        if all(re.fullmatch(r":?-{2,}:?", c) or c == "" for c in celulas):
-            continue
-        linhas.append(celulas)
-    return linhas
-
-
-def tabela_em_pares(bloco):
-    """Tabela | nome | valor | nome | valor | ... -> grupos [{grupo, itens:[{nome, valor, nota}]}]."""
-    linhas = linhas_tabela(bloco)
-    if not linhas:
-        return []
-    cab = linhas[0]
-    grupos = [{"grupo": cab[i], "itens": []} for i in range(0, len(cab), 2)]
-    for l in linhas[1:]:
-        for g, i in enumerate(range(0, len(l) - 1, 2)):
-            if g < len(grupos) and l[i]:
-                v = l[i + 1]
-                nota = re.sub(r"^\s*\d+\s*", "", v).strip(" ()")
-                grupos[g]["itens"].append({"nome": l[i], "valor": numero(v) or 0, "nota": nota})
-    return grupos
-
-
-GRUPOS_FICHA = {
-    "Físicos": ["Força", "Destreza", "Vigor"],
-    "Sociais": ["Carisma", "Manipulação", "Aparência"],
-    "Mentais": ["Percepção", "Inteligência", "Raciocínio"],
-    "Talentos": ["Prontidão", "Esportes", "Briga", "Esquiva", "Empatia", "Expressão", "Intimidação",
-                 "Liderança", "Manha", "Lábia"],
-    "Perícias": ["Empatia c/ Animais", "Ofícios", "Condução", "Etiqueta", "Armas de Fogo", "Armas Brancas",
-                 "Performance", "Segurança", "Furtividade", "Sobrevivência"],
-    "Conhecimentos": ["Acadêmicos", "Computador", "Finanças", "Investigação", "Direito", "Linguística",
-                      "Medicina", "Ocultismo", "Política", "Ciência"],
-}
-VITALIDADE_PADRAO = [("Escoriado", "0"), ("Machucado", "-1"), ("Ferido", "-1"), ("Ferido gravemente", "-2"),
-                     ("Espancado", "-2"), ("Aleijado", "-5"), ("Incapacitado", "—")]
-
-
-def grupos_em_lista(bloco):
-    """Formato do assistente de criação: "- Físicos (3): Força 1 · Destreza 2 · Vigor 3".
-    Completa com zero as Características que a linha não cita (a lista só traz as que têm pontos)."""
-    grupos = []
-    for l in bloco.splitlines():
-        m = re.match(r"\s*-\s*([^:(]+?)\s*(?:\([^)]*\))?\s*:\s*(.*)$", l)
-        if not m:
-            continue
-        nome_g, itens = m.group(1).strip(), {}
-        for parte in re.split(r"\s*[·;,]\s*", m.group(2)):
-            mi = re.match(r"(.+?)\s+(\d+)\s*(?:\((.*)\))?$", parte.strip())
-            if mi:
-                itens[mi.group(1).strip()] = (int(mi.group(2)), (mi.group(3) or "").strip())
-        ordem = GRUPOS_FICHA.get(nome_g, [])
-        nomes = ordem + [n for n in itens if n not in ordem]
-        grupos.append({"grupo": nome_g, "itens": [{"nome": n, "valor": itens.get(n, (0, ""))[0],
-                                                   "nota": itens.get(n, (0, ""))[1]} for n in nomes]})
-    return grupos
-
-
-def ler_vitalidade(bloco):
-    """Tabela | Nível | Penalidade | Dano | ou a linha "Escoriado [ ] · Machucado -1 [/] · ..."."""
-    vit = []
-    for l in linhas_tabela(bloco)[1:]:
-        if len(l) >= 3:
-            vit.append({"nivel": l[0], "pen": l[1], "dano": l[2].strip("[] ")})
-    if vit:
-        return vit
-    for nivel, pen, marca in re.findall(r"([A-Za-zÀ-ú][A-Za-zÀ-ú ]*?)\s*(-\d+|—)?\s*\[([^\]]*)\]", bloco):
-        padrao = dict(VITALIDADE_PADRAO).get(nivel.strip(), "0")
-        vit.append({"nivel": nivel.strip(), "pen": pen or padrao, "dano": marca.strip()})
-    return vit
-
-
 def ler_ficha(arq=None):
+    """A ficha (personagens/*.md) lida pelo sistema de jogo (sistema.py): o que o painel mostra."""
     arq = arq or ficha_atual()
     if not arq or not arq.exists():
         return None
-    md = arq.read_text(encoding="utf-8")
-    secoes = {}
-    partes = re.split(r"^## +", md, flags=re.M)
-    topo = partes[0]
-    for p in partes[1:]:
-        titulo, _, corpo = p.partition("\n")
-        secoes[titulo.strip()] = corpo
-
-    def secao(prefixo):
-        for t, c in secoes.items():
-            if t.lower().startswith(prefixo.lower()):
-                return c
-        return ""
-
-    nome = re.search(r"^#\s*(?:Ficha\s*[—-]\s*)?(.+)$", topo, re.M)
-    cab = []
-    for l in topo.splitlines():
-        if l.startswith("- "):
-            for item in re.split(r"\s{2,}-\s+|\s+-\s+(?=[A-ZÀ-Ú][^:]{0,25}:)", l[2:]):
-                k, _, v = item.partition(":")
-                if k.strip():
-                    cab.append([k.strip(), v.strip()])
-
-    trac = secao("Traços")
-    hum = re.search(r"Humanidade:\s*(\d+)", trac)
-    fdv = re.search(r"Força de Vontade permanente:\s*(\d+)\s*atual:\s*(\d+)", trac)
-    sang = re.search(r"Pontos de Sangue:\s*atual\s*(\d+|_+)\s*/\s*máx\.?\s*(\d+)", trac)
-    turno = re.search(r"gasto por turno:\s*(\d+)", trac)
-
-    vit = ler_vitalidade(secao("Vitalidade"))
-
-    vant = []
-    for l in secao("Vantagens").splitlines():
-        if l.startswith("- "):
-            m = re.match(r"([^:(]+)(\([^)]*\))?\s*:\s*(.*)", l[2:])   # dois-pontos fora dos parênteses
-            if m:
-                vant.append([m.group(1).strip(), m.group(3).strip()])
-
-    xp = secao("Experiência")
-    total = re.search(r"Total ganho:\s*(\d+)", xp)
-    disp = re.search(r"Disponível:\s*(\d+)", xp)
-
-    hab = secao("Habilidades")
-    esp = re.search(r"Especializações[^:]*:\s*(.*)", hab)
-
-    extras = {}
-    for t in ("Qualidades", "Fraqueza", "Perturbações", "Notas"):
-        c = secao(t).strip()
-        if c:
-            extras[t.split(" (")[0]] = c
-
-    return {
-        "arquivo": arq.name,
-        "nome": nome.group(1).strip() if nome else arq.stem,
-        "cabecalho": cab,
-        "atributos": tabela_em_pares(secao("Atributos")) or grupos_em_lista(secao("Atributos")),
-        "habilidades": tabela_em_pares(hab) or grupos_em_lista(hab),
-        "especializacoes": esp.group(1).strip() if esp else "",
-        "vantagens": vant,
-        "humanidade": int(hum.group(1)) if hum else None,
-        "fdv": {"perm": int(fdv.group(1)), "atual": int(fdv.group(2))} if fdv else None,
-        "sangue": {"atual": numero(sang.group(1)) or 0, "max": int(sang.group(2)),
-                   "turno": int(turno.group(1)) if turno else 1} if sang else None,
-        "vitalidade": vit,
-        "xp": {"total": int(total.group(1)) if total else 0, "disp": int(disp.group(1)) if disp else 0},
-        "extras": extras,
-    }
+    return sistema.ler_ficha(arq.read_text(encoding="utf-8"), arq.name)
 
 
 def ler_cena():
@@ -417,7 +271,7 @@ def ler_cena():
     except OSError:
         return {}
     cena = {}
-    for chave in ("Sessão atual", "Noite no jogo", "Local", "Voz", "Trilha sonora"):
+    for chave in sistema.CAMPOS_CENA:
         m = re.search(rf"^- {re.escape(chave)}:[ \t]*(.*)$", est, re.M)   # campo vazio não pega a linha seguinte
         if m:
             cena[chave] = m.group(1).strip()
@@ -430,18 +284,6 @@ def versao(ficha=None):
     if combate.ARQUIVO.exists():           # em combate, o painel mostra a vitalidade de todos: qualquer ficha conta
         arqs += [f for f in PERSONAGENS.glob("*.md") if f.name != "ficha-modelo.md"]
     return str(sum(a.stat().st_mtime_ns for a in arqs if a and a.exists()))   # texto: número grande demais p/ JS
-
-
-def nivel_vitalidade(vit):
-    """O nível de Vitalidade atual: o último marcado (/, X ou *). "" se a ficha não tem a trilha."""
-    if not vit:
-        return ""
-    marcados = [v for v in vit if (v.get("dano") or "").strip()]
-    if not marcados:
-        return "ileso"
-    v = marcados[-1]
-    pen = (v.get("pen") or "").strip()
-    return v["nivel"] + (f" {pen}" if pen and pen not in ("0", "—") else "")
 
 
 def ler_combate():
@@ -469,7 +311,7 @@ def ler_combate():
         f = fichas.get(nome) or fichas.get(nome.split(" ")[0])
         item = {"nome": c.get("nome", ""), "ini": c.get("ini"), "nota": c.get("nota", "")}
         if f:
-            item["vit"] = nivel_vitalidade(f.get("vitalidade"))
+            item["vit"] = sistema.estado_ferimento(f)
             item["pj"] = True
         ordem.append(item)
     return {"turno": d.get("turno", 1), "vez": d.get("vez", ""), "ordem": ordem}
@@ -607,8 +449,7 @@ def comando_claude(sessao_nova, arq_sessao=None):
 # campanha/imagens/ e vão junto quando a campanha é guardada.
 
 POLLINATIONS = "https://image.pollinations.ai/prompt/"
-ESTILO_IMAGEM = ("black and white pen and ink illustration, 1990s gothic-punk horror roleplaying game book art, "
-                 "heavy crosshatching, stark high contrast, grainy, dramatic shadows, monochrome, no text, no letters")
+ESTILO_IMAGEM = sistema.ESTILO_IMAGEM
 ESTILOS_DESENHO = ("traco", "pontilhismo", "quadradinhos", "caracteres")
 
 
@@ -625,8 +466,8 @@ def prompt_ilustracao(cfg):
             f"Ilustrações LIGADAS nesta mesa, desenhadas por você: {quando}, desenhe a cena em SVG, no começo ou no "
             "fim da narração, entre as marcas [desenho] e [/desenho], cada marca numa linha sozinha. Regras do "
             "desenho: <svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 200\">; fundo de papel claro "
-            "(um <rect> #ece6da cobrindo tudo) e tinta preta (#151112) e cinzas; composição de ilustração de livro de "
-            "RPG gótico: enquadramento forte, perspectiva, silhuetas pretas recortadas contra áreas claras (céu, luar, "
+            "(um <rect> #ece6da cobrindo tudo) e tinta preta (#151112) e cinzas; composição de "
+            f"{sistema.GENERO_DESENHO}: enquadramento forte, perspectiva, silhuetas pretas recortadas contra áreas claras (céu, luar, "
             "janela, névoa, poça de luz), sombra bem marcada. Deixe o papel claro em boa parte da imagem e o preto "
             "chapado para silhuetas e sombras fundas; meio-tons com cinzas claros, degradês (linearGradient/"
             "radialGradient) e hachuras (linhas finas paralelas ou <pattern>). Nunca escureça a imagem toda. Só path, rect, circle, ellipse, line, polyline, polygon, g, defs, pattern, gradientes, clipPath. "
@@ -719,7 +560,7 @@ def gerar_imagem(ident, descricao):
         prompt = f"{descricao.strip().rstrip('.')}, {ESTILO_IMAGEM}"[:900]
         url = POLLINATIONS + urllib.parse.quote(prompt, safe="") + "?" + urllib.parse.urlencode(
             {"width": 768, "height": 512, "nologo": "true", "seed": secrets.randbelow(10 ** 6)})
-        cab = {"User-Agent": "MesaDeVampiro/1.0"}
+        cab = {"User-Agent": "MesaDeRPG/1.0"}
         if chave:
             cab["Authorization"] = f"Bearer {chave}"
         limite = time.time() + 300                 # depois de 5 minutos a cena já passou: desiste
@@ -1219,8 +1060,10 @@ def opcoes_teste(a, privado):
 
 def texto_opcoes(a, privado):
     fdv, esp = opcoes_teste(a, privado)
-    partes = (["gasta 1 Força de Vontade"] if fdv else ["sem Força de Vontade"]) \
-        + (["usa a especialização, se a ficha tiver uma que sirva"] if esp else [])
+    partes = ([sistema.OPCAO_1_SIM] if fdv else ([sistema.OPCAO_1_NAO] if sistema.OPCAO_1_NAO else [])) \
+        + ([sistema.OPCAO_2_SIM] if esp else [])
+    if not partes:
+        return ""
     return " [se precisar rolar: " + "; ".join(partes) + "]"
 
 
@@ -1659,14 +1502,14 @@ def listar_fichas(nome):
         dados = ler_ficha(f) or {}
         cab = dict(dados.get("cabecalho", []))
         de = nome_exibido(donos.get(f.name, ""))
-        saida.append({"arquivo": f.name, "nome": dados.get("nome", f.stem), "cla": cab.get("Clã", ""),
+        saida.append({"arquivo": f.name, "nome": dados.get("nome", f.stem), "cla": cab.get(sistema.CAMPO_DESTAQUE, ""),
                       "jogador": cab.get("Jogador", ""), "dono": em_uso.get(f.name, ""),
                       "de": de, "minha": e_dono(de, nome), "livre": not de})
     return saida
 
 
 # ---- um personagem por jogador em cada crônica: outro só depois da Morte Final do atual
-MORTE = re.compile(r"^[\s\-*]*Situa[çc][ãa]o\s*:\s*\**\s*(morto|morta|morte final|destru[íi]d[oa])", re.I | re.M)
+MORTE = sistema.MORTE
 
 
 def ficha_morta(arquivo):
@@ -1697,8 +1540,8 @@ def bloqueio_troca(nome, arquivo=""):
     if not atual or atual == pathlib.Path(arquivo or "").name:
         return ""
     pers = (ler_ficha(PERSONAGENS / atual) or {}).get("nome", atual)
-    return (f"Você joga com {pers} nesta crônica. Outro personagem só entra em jogo se {pers} sofrer a Morte Final "
-            "(o Narrador marca isso na ficha).")
+    return (f"Você joga com {pers} nesta crônica. Outro personagem só entra em jogo se {pers} sofrer a "
+            f"{sistema.FIM_PERSONAGEM} (o Narrador marca isso na ficha).")
 
 
 def escolher_ficha(nome, arquivo):
@@ -1978,14 +1821,14 @@ def dados_cronica(ident, pasta_campanha, pasta_fichas, atual=False):
         else:
             jogador = cab.get("Jogador", "").strip()
             jogador = "" if jogador.startswith("(") else jogador
-        fichas.append({"arquivo": f.name, "nome": d.get("nome", f.stem), "cla": cab.get("Clã", ""),
+        fichas.append({"arquivo": f.name, "nome": d.get("nome", f.stem), "cla": cab.get(sistema.CAMPO_DESTAQUE, ""),
                        "de": jogador})
     return {
         "id": ident, "atual": atual, "modo": modo_da_pasta(pasta_campanha),
         "nome": mesa.campo(cron, "Nome da crônica") or "(sem nome)",
         "cidade": mesa.campo(cron, "Cidade e época").split(".")[0],
         "sessao": mesa.campo(est, "Sessão atual"),
-        "noite": mesa.campo(est, "Noite no jogo"),
+        "noite": mesa.campo(est, sistema.CAMPO_TEMPO),
         "local": mesa.campo(est, "Local"),
         "gancho": campo_longo(est, "Gancho para retomar"),
         "ultima_sessao": ultima,
@@ -2592,29 +2435,17 @@ def faixa_pedida(caminho):
 
 # ------------------------------------------------ criação de personagem conversando com o Narrador
 
-ESTILOS_CRIACAO = {
-    "rapido": ("RÁPIDO, por perguntas, como nos RPGs de computador antigos que montam o personagem a partir de dilemas "
-               "(estilo dos primeiros Elder Scrolls): faça de 8 a 10 perguntas curtas e situacionais, UMA por vez, cada uma "
-               "com 3 ou 4 respostas numeradas (e a opção de responder com as próprias palavras). Das respostas, deduza o "
-               "conceito, o clã, a Natureza e o Comportamento e a distribuição dos pontos. No fim mostre a ficha proposta, "
-               "explique em poucas linhas por que cada escolha saiu assim e pergunte se o jogador quer trocar algo "
-               "(clã, Disciplinas, qualquer coisa) antes de salvar."),
-    "detalhado": ("DETALHADO, passo a passo (p. 102-109): conceito; clã; Natureza e Comportamento; Atributos 7/5/3; "
-                  "Habilidades 13/9/5 (máx. 3); Disciplinas 3, Antecedentes 5, Virtudes 7; Humanidade e Força de Vontade; "
-                  "15 pontos de bônus. Em cada passo, ofereça várias opções com uma frase sobre cada uma, explique as "
-                  "regras em palavras simples e deixe o jogador decidir. Um passo por mensagem."),
-}
+ESTILOS_CRIACAO = sistema.ESTILOS_CRIACAO
 
 
 def prompt_criacao(nome, estilo):
     quem = f"o jogador {nome}" if nome else "o jogador"
     return (
         "IMPORTANTE: esta conversa é a CRIAÇÃO DE PERSONAGEM, separada da cena. Você é o Narrador ajudando "
-        f"{quem} a criar a ficha de Vampiro: A Máscara 3ª edição, pelas regras de criação do livro (p. 102-109; resumo "
-        "em regras/resumo.md, regras em regras/livro.txt; Disciplinas de cada clã no capítulo dois). Leia "
-        "campanha/cronica.md para saber cidade, época, seita e tom, mas nunca revele a seção de segredos do Narrador. "
+        f"{quem} a criar {sistema.CRIACAO_REGRAS}. Leia "
+        f"campanha/cronica.md para saber {sistema.CRIACAO_CRONICA}, mas nunca revele a seção de segredos do Narrador. "
         f"Estilo escolhido: {ESTILOS_CRIACAO.get(estilo, ESTILOS_CRIACAO['detalhado'])} "
-        "REGRA DE OURO: o jogador pode escolher QUALQUER clã, linhagem, seita, Natureza, Disciplina ou Antecedente que "
+        f"REGRA DE OURO: o jogador pode escolher {sistema.CRIACAO_LIVRE} que "
         "exista no livro, mesmo fora das suas sugestões. Sugestões nunca são limites; se uma escolha for incomum para "
         "a crônica, avise numa frase e aceite. Se ele disser o que quer, siga, mesmo pulando perguntas. "
         "Quando o jogador aprovar a ficha: leia personagens/ficha-modelo.md e escreva a ficha em "
@@ -2740,6 +2571,13 @@ def encerrar_sessao_grupo(nome):
 
 # ---------------------------------------------------------------- servidor HTTP
 
+def pagina():
+    """interface.html com os textos do jogo (sistema.TEXTOS) no lugar das marcas %%CHAVE%%."""
+    html = PAGINA.read_text(encoding="utf-8")
+    html = re.sub(r"%%([A-Z0-9_]+)%%", lambda m: str(sistema.TEXTOS.get(m.group(1), m.group(0))), html)
+    return html.encode("utf-8")
+
+
 class Manipulador(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -2862,13 +2700,16 @@ class Manipulador(BaseHTTPRequestHandler):
         global pedido_inicial
         caminho, q = self.rota()
         if caminho in ("/", "/index.html"):
-            self.responder(200, PAGINA.read_bytes(), "text/html; charset=utf-8")
+            self.responder(200, pagina(), "text/html; charset=utf-8")
             return
         if caminho == "/criar-ficha.html":
             self.responder(200, (AQUI / "criar-ficha.html").read_bytes(), "text/html; charset=utf-8")
             return
-        if caminho == "/glossario.js":
-            self.responder(200, (AQUI / "glossario.js").read_bytes(), "text/javascript; charset=utf-8")
+        if caminho in ("/glossario.js", "/sistema.js"):
+            self.responder(200, (AQUI / caminho[1:]).read_bytes(), "text/javascript; charset=utf-8")
+            return
+        if caminho == "/sistema.css":
+            self.responder(200, (AQUI / "sistema.css").read_bytes(), "text/css; charset=utf-8")
             return
         if caminho == "/api/modo":
             self.responder(200, {"grupo": MODO_GRUPO})
@@ -3323,8 +3164,7 @@ def preparar_grupo(args):
     cfg = ler_config()
     mudou = False
     if not cfg.get("senha_grupo"):
-        cfg["senha_grupo"] = "-".join(secrets.choice(["noite", "sangue", "presa", "lua", "cripta", "corvo", "rosa",
-                                                      "vela", "sombra", "elisio", "ponte", "neblina"])
+        cfg["senha_grupo"] = "-".join(secrets.choice(sistema.PALAVRAS_SENHA)
                                       for _ in range(2)) + str(secrets.randbelow(90) + 10)
         mudou = True
     if not cfg.get("chave_anfitriao"):

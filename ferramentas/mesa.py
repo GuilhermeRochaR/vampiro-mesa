@@ -11,6 +11,7 @@ import json
 import pathlib
 import re
 import seguro  # gravação à prova de queda de energia
+import sistema  # o que é próprio do jogo (campo de tempo da cena)
 import shutil
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
@@ -48,7 +49,7 @@ def resumo(pasta_campanha):
     nome = campo(cron, "Nome da crônica") or "(sem nome)"
     cidade = campo(cron, "Cidade e época").split(".")[0]
     sessao = campo(est, "Sessão atual").split("(")[0].strip()
-    noite = campo(est, "Noite no jogo").split("(")[0].strip().rstrip(",")
+    noite = campo(est, sistema.CAMPO_TEMPO).split("(")[0].strip().rstrip(",")
     partes = [nome]
     if cidade:
         partes.append(cidade)

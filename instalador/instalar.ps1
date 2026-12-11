@@ -3,8 +3,10 @@
 param([string]$Modelos = "")
 
 $ErrorActionPreference = "Continue"
-$Host.UI.RawUI.WindowTitle = "Vampiro: A Mascara - configurando a mesa"
 $raiz = Split-Path -Parent $PSScriptRoot
+$nome = "Mesa de RPG"
+try { $nome = (Get-Content (Join-Path $raiz "ferramentas\atualizacao.json") -Raw | ConvertFrom-Json).nome } catch {}
+$Host.UI.RawUI.WindowTitle = "$nome - configurando a mesa"
 Set-Location $raiz
 $log = Join-Path $raiz "instalacao.log"
 Start-Transcript -Path $log -Append | Out-Null
@@ -24,7 +26,7 @@ function Achar-Python {
 }
 
 Write-Host ""
-Write-Host "  VAMPIRO: A MASCARA - configurando a mesa" -ForegroundColor Red
+Write-Host ("  " + $nome.ToUpper() + " - configurando a mesa") -ForegroundColor Red
 Write-Host "  (esta janela fecha sozinha no fim; pode demorar alguns minutos)"
 Write-Host ""
 

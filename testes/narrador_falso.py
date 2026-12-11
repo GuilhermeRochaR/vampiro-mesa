@@ -17,6 +17,8 @@ import sys
 import time
 
 CONTROLE = pathlib.Path(os.environ["FAKE_DIR"])
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import sistema_teste  # noqa: E402  a rolagem de jogador do sistema de jogo
 
 
 def sair(ev):
@@ -58,7 +60,7 @@ def main():
         sair({"type": "stream_event", "event": {"type": "content_block_delta",
                                                 "delta": {"type": "text_delta", "text": pedaco}}})
     if "[MODO GRUPO" in pedido:
-        ferramenta("toolu_dado1", f'{py} ferramentas/rolar.py teste 5 6 --jogador "Bia" --motivo "Percepção+Prontidão"')
+        ferramenta("toolu_dado1", f'{py} {sistema_teste.ROLAGEM_DO_JOGADOR}')
         if "COMBATE" in pedido:
             ferramenta("toolu_comb1", f'{py} ferramentas/combate.py turno "Bia=14" "Capanga=11 (Machucado)" "Caio=9"')
     sair({"type": "assistant", "message": {"id": "m3", "content": [{"type": "text", "text": "O que vocês fazem?"}]}})
