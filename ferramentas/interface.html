@@ -846,8 +846,8 @@ body.teclado #dica.folha { bottom: 12px; }
     <button type="button" id="duvidaResumo" title="O Narrador resume a história até aqui, só com o que o seu personagem sabe">📜 Resumo até aqui</button>
     <div id="duvidasLista"></div>
     <form id="formDuvida">
-      <textarea id="textoDuvida" rows="2" placeholder="Pergunte sobre regras, sua ficha, como algo funciona…"></textarea>
-      <div class="linha"><span class="nota">Conversa fora do jogo, separada da cena: o Narrador responde aqui sem mexer na história.</span>
+      <div class="campo-fala"><textarea id="textoDuvida" rows="2" placeholder="Pergunte sobre regras, sua ficha, a cena, como algo funciona…"></textarea><button class="mic" type="button" data-mic="#textoDuvida" hidden title="Falar em vez de digitar (toque de novo para parar)" aria-label="Falar">🎤</button></div>
+      <div class="linha"><span class="nota">Conversa fora do jogo, separada da cena: responde na hora sobre regras, sua ficha e o que você já viu da história, sem mexer nela.</span>
         <button type="submit" id="enviarDuvida">Perguntar</button></div>
     </form>
   </div>
@@ -3147,7 +3147,7 @@ document.querySelectorAll("button.mic").forEach(b => {
   b.hidden = !MIC.Rec;
   b.addEventListener("click", () => MIC.iniciar(b));
 });
-["#form", "#formCriacao"].forEach(f => $(f).addEventListener("submit", e => {
+["#form", "#formCriacao", "#formDuvida"].forEach(f => $(f).addEventListener("submit", e => {
   if (MIC.corrigindo) { e.preventDefault(); e.stopImmediatePropagation(); return; }   /* espera a correção terminar */
   if (MIC.rec) { MIC.enviando = true; MIC.parar(); }
 }, true));
