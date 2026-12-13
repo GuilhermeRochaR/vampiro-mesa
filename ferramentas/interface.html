@@ -636,9 +636,9 @@ body.sem-ilustra .ilustra { display: none; }
 
   /* rodada: uma linha só; toque abre quem já declarou e as ações */
   #rodada { margin-bottom: 8px; font-size: 14px; background: var(--painel2); border: 1px solid var(--linha); border-radius: 12px; padding: 7px 10px; }
-  #rodada .linha1 { flex-wrap: nowrap; gap: 8px; cursor: pointer; min-height: 32px; }
+  #rodada .linha1 { flex-wrap: wrap; gap: 6px 8px; cursor: pointer; min-height: 32px; }
   #rodada .titulo { font-size: 12px; white-space: nowrap; }
-  #rodada .status { font-size: 13px; line-height: 1.25; min-width: 0; }
+  #rodada .status { font-size: 13px; line-height: 1.25; min-width: 0; flex: 1 1 170px; }
   #rodada .meu { display: inline; color: #cfe3c1; font-size: 12.5px; white-space: nowrap; }
   #rodada .caret { display: inline-block; color: var(--suave); transition: transform .2s; flex: none; width: 18px; text-align: center; }
   #rodada.aberta .caret { transform: rotate(180deg); }
@@ -869,6 +869,7 @@ body.teclado #dica.folha { bottom: 12px; }
     <button type="button" class="menu-item so-anfitriao" data-alvo="#botaoCampanha"><span class="ic">📜</span><span>Campanha<small>Nova, guardar ou carregar</small></span></button>
     <button type="button" class="menu-item" data-alvo="#botaoConfig"><span class="ic">⚙</span><span>Configurações<small>Dados, Narrador, voz</small></span></button>
     <button type="button" class="menu-item so-anfitriao" data-alvo="#botaoCelular"><span class="ic">📱</span><span>Abrir em outro aparelho<small>Link do anfitrião (não compartilhe)</small></span></button>
+    <button type="button" class="menu-item so-grupo so-anfitriao" id="menuSolo"><span class="ic">🚪</span><span>Voltar a jogar sozinho<small>Encerra o grupo e mostra as campanhas solo</small></span></button>
     <button type="button" class="menu-item so-anfitriao" data-alvo="#botaoEncerrar"><span class="ic">🌅</span><span>Encerrar sessão<small>Resumo, experiência e onde parou</small></span></button>
     <div class="menu-titulo">TAMANHO DO TEXTO</div>
     <div class="tamanhos" id="tamanhos">
@@ -2573,9 +2574,11 @@ function desenharCronicas() {
   const novas = (GRUPO ? [["grupo", "✦ Nova crônica em grupo"]] : [["solo", "✦ Nova crônica solo"], ["grupo", "✦ Nova crônica em grupo"]])
     .map(([m, t]) => `<button type="button" class="grande ${m === "grupo" && !GRUPO ? "sec" : ""}" data-nova="${m}">${t}</button>`).join("");
   const regraGrupo = '<div class="nota">Em grupo, o Narrador só começa com pelo menos mais um jogador da crônica na mesa.</div>';
+  const botaoSolo = GRUPO ? `<div class="nota">As crônicas solo ficam na mesa solo.</div>
+    <button type="button" class="sec" id="cronSolo" style="width:100%">Voltar a jogar sozinho (encerra o grupo)</button>` : "";
   if (!cronicas.length) {
     corpo.innerHTML = `<div style="margin-top:18px">${novas}<div class="nota">Ainda não há crônicas${GRUPO ? " em grupo" : ""}.
-      O Narrador começa pela Sessão Zero: cidade, época, tom e limites, e depois os personagens.</div>${regraGrupo}</div>`;
+      O Narrador começa pela Sessão Zero: cidade, época, tom e limites, e depois os personagens.</div>${regraGrupo}${botaoSolo}</div>`;
   } else {
     const c = cronicas.find(x => x.id === cronSel) || cronicas[0];
     const sessao = s => (s || "").replace(/\s*\(.*$/, "");
@@ -2596,7 +2599,7 @@ function desenharCronicas() {
     corpo.innerHTML = `<div class="cron-grade"><div class="cron-lista">
         ${GRUPO ? secao("grupo", "EM GRUPO") : secao("solo", "SOLO") + secao("grupo", "EM GRUPO")}
         <div style="margin-top:8px">${novas}</div>
-        ${GRUPO ? '<div class="nota">As crônicas solo ficam na mesa solo.</div>' : ""}</div>
+        ${botaoSolo}</div>
       <div class="cron-det">
         <h3>${esc(c.nome)}</h3>
         <div class="sub">${esc([c.modo === "grupo" ? "Em grupo" : "Solo", c.cidade, c.sessao].filter(Boolean).join(" · "))}</div>
@@ -2620,6 +2623,7 @@ function desenharCronicas() {
     $("#cronContinuar").onclick = () => outroModo ? abrirMesaGrupo({ cronica: c.id })
       : confirmarCronica({ acao: "continuar", id: c.id });
   }
+  if ($("#cronSolo")) $("#cronSolo").onclick = () => voltarSolo($("#cronSolo"), e => { $("#cronicaErro").textContent = e; });
   corpo.querySelectorAll("[data-nova]").forEach(b => b.onclick = () => {
     if (cronicas.length && b.dataset.conf !== "1") {
       b.dataset.conf = "1"; b.textContent = "Clique de novo para começar (as outras ficam guardadas)"; return;
@@ -2657,6 +2661,7 @@ async function abrirCampanha() {
   $("#janelaCampanha").hidden = false; $("#campanhaErro").textContent = ""; confirmarNova = false;
   const c = await (await api("/api/campanhas")).json();
   const corpo = $("#campanhaCorpo");
+  const solos = GRUPO ? c.salvas.filter(s => s.modo === "solo").length : 0;
   corpo.innerHTML = `
     <div class="camp-atual ficha-op">${c.vazia ? "<i>Nenhuma campanha em andamento: a próxima mensagem começa a Sessão Zero.</i>"
                                        : `<div class="info"><b>Em jogo:</b> ${esc(c.atual)}</div>
@@ -2669,7 +2674,12 @@ async function abrirCampanha() {
       ${c.salvas.map(s => `<div class="ficha-op"><div class="info">${esc(s.resumo)}</div>
         <button type="button" data-carregar="${attr(s.id)}">Carregar</button>
         <button type="button" class="sec perigo" data-apagar="${attr(s.id)}" title="Apaga esta campanha, com as fichas dela (vai para a pasta lixeira)">Apagar</button></div>`).join("")}` : ""}
+    ${GRUPO ? `<h3 style="font-family:var(--titulo);color:var(--ouro);font-weight:500;font-size:14px;letter-spacing:.1em;margin:20px 0 4px">CAMPANHAS SOLO</h3>
+      <div class="nota" style="margin-top:0">${solos ? (solos === 1 ? "Há 1 campanha solo guardada." : `Há ${solos} campanhas solo guardadas.`) + " " : ""}As campanhas solo
+        ficam na mesa solo: encerre o grupo para jogar sozinho (o link dos amigos para de funcionar).</div>
+      <button type="button" class="sec" id="campSolo" style="width:100%">Voltar a jogar sozinho</button>` : ""}
     <div class="nota">Apagar manda a campanha (com as fichas dela) para a pasta <b>lixeira</b> da mesa: se apagar sem querer, dá para recuperar de lá.</div>`;
+  if ($("#campSolo")) $("#campSolo").onclick = () => voltarSolo($("#campSolo"), e => { $("#campanhaErro").textContent = e; });
   $("#campNova").onclick = () => {
     if (!c.vazia && !confirmarNova) {
       confirmarNova = true; $("#campNova").textContent = "Tem certeza? Clique de novo para guardar a atual e começar outra";
@@ -2804,13 +2814,25 @@ $("#botaoConvite").addEventListener("click", abrirConvite);
 $("#conviteFechar").addEventListener("click", () => { $("#janelaConvite").hidden = true; });
 $("#conviteCopiar").addEventListener("click", () => navigator.clipboard.writeText(textoConvite)
   .then(() => { $("#conviteStatus").textContent = "Copiado."; }, () => { $("#conviteStatus").textContent = "Selecione e copie à mão."; }));
-$("#encerrarGrupo").addEventListener("click", async () => {
-  const b = $("#encerrarGrupo");
-  if (b.dataset.conf !== "1") { b.dataset.conf = "1"; b.textContent = "Clique de novo para encerrar"; return; }
+/* encerrar o grupo e voltar à mesa solo (lá aparecem todas as crônicas, solo e em grupo). Dois toques: confirma. */
+async function voltarSolo(b, aviso) {
+  if (b.dataset.conf !== "1") {
+    b.dataset.conf = "1"; b.dataset.texto = b.innerHTML;
+    const t = b.querySelector("span:not(.ic)") || b;
+    t.textContent = TOQUE.matches ? "Toque de novo para encerrar o grupo" : "Clique de novo para encerrar o grupo";
+    return;
+  }
+  b.disabled = true;
   const r = await postar("/api/desativar-grupo", {});
-  if (r.erro) { $("#conviteStatus").textContent = r.erro; return; }
+  if (r.erro) { b.disabled = false; b.dataset.conf = ""; b.innerHTML = b.dataset.texto; aviso(r.erro); return; }
   location.href = "/";
-});
+}
+$("#encerrarGrupo").addEventListener("click", () => voltarSolo($("#encerrarGrupo"), e => { $("#conviteStatus").textContent = e; }));
+$("#menuSolo").addEventListener("click", () => voltarSolo($("#menuSolo"), e => alertaRodada(e)));
+$("#janelaMenu").addEventListener("click", e => {          /* ao fechar o menu, "Voltar a jogar sozinho" desarma */
+  if (e.target.closest("#menuSolo")) return;
+  const b = $("#menuSolo"); if (b.dataset.conf === "1") { b.dataset.conf = ""; b.innerHTML = b.dataset.texto; }
+}, true);
 
 /* ---------------- celular: barra de baixo (Cena · Ficha · Notas · Dúvidas), menu, toques ---------------- */
 const MOVEL = matchMedia("(max-width: 760px)");

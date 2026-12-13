@@ -1273,9 +1273,10 @@ def montar_pedido(num, acoes, recados=()):
     return "\n".join(linhas)
 
 
-def fechar_rodada():
+def fechar_rodada(sozinho=False):
+    """sozinho: fecha mesmo sem companhia (o anfitrião encerrando a sessão com ninguém mais na mesa)."""
     global timer_fechar, timer_prazo
-    falta = falta_companhia()
+    falta = "" if sozinho else falta_companhia()
     if falta:
         with cond:
             if timer_fechar:
@@ -2140,13 +2141,16 @@ def ativar_grupo(cronica="", nova=False):
     return cfg["chave_anfitriao"], ""
 
 
-def desativar_grupo():
-    """Volta ao modo solo: fecha o link público e tira todo mundo da mesa."""
+def desativar_grupo(manter_link=False):
+    """Volta ao modo solo: fecha o link público e tira todo mundo da mesa.
+    manter_link: o anfitrião pediu do celular (pelo link): o link continua, senão ele perderia a mesa."""
     global MODO_GRUPO, SESSAO, CHAT, cronica_escolhida
     if not trava.acquire(blocking=False):
         return "Espere o Narrador terminar de responder."
     try:
         p = tunel.get("proc")
+        if manter_link:
+            tunel["manter"] = True
         if tunel.get("manter"):
             pass                               # o anfitrião usa o celular: o link continua (a mesa solo pede a chave)
         elif p and p.poll() is None:
@@ -2796,7 +2800,7 @@ def encerrar_sessao_grupo(nome):
         if rodada["narrando"]:
             return "Espere o Narrador terminar esta rodada."
     declarar(nome, PEDIDO_FIM, False)
-    return fechar_rodada()
+    return fechar_rodada(sozinho=True)     # encerrar a sessão não depende de ter mais alguém na mesa
 
 
 # ---------------------------------------------------------------- servidor HTTP
@@ -3379,7 +3383,7 @@ class Manipulador(BaseHTTPRequestHandler):
             ligar_celular()
             self.responder(200, info_celular(nome))
         elif caminho == "/api/desativar-grupo":
-            erro = desativar_grupo()
+            erro = desativar_grupo(manter_link=self.remoto())
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True})
         else:
             self.responder(404, {"erro": "não encontrado"})
