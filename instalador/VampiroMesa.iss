@@ -6,6 +6,7 @@
 #endif
 
 [Setup]
+SetupIconFile=..\ferramentas\icone.ico
 AppId={{6E1B7F3A-58C2-4D0B-9C1E-7A6F0D2B9E41}
 AppName=Vampiro: A Máscara - Mesa
 AppVersion={#AppVersao}
@@ -42,11 +43,11 @@ Source: "{code:LivroPdf}"; DestDir: "{app}\regras"; DestName: "livro.pdf"; Flags
 Source: "{code:LivroTxt}"; DestDir: "{app}\regras"; DestName: "livro.txt"; Flags: external skipifsourcedoesntexist ignoreversion; Check: TemArquivo(1)
 
 [Icons]
-Name: "{userprograms}\Vampiro - A Máscara"; Filename: "{app}\Iniciar.bat"; WorkingDir: "{app}"; IconFilename: "{sys}\imageres.dll"; IconIndex: 76
+Name: "{userprograms}\Vampiro - A Máscara"; Filename: "{app}\Iniciar.bat"; WorkingDir: "{app}"; IconFilename: "{app}\ferramentas\icone.ico"
 Name: "{userprograms}\Vampiro - Entrar no Claude"; Filename: "{app}\Entrar no Claude.bat"; WorkingDir: "{app}"
 Name: "{userprograms}\Vampiro - Pasta da mesa"; Filename: "{app}"
 Name: "{userprograms}\Desinstalar Vampiro - Mesa"; Filename: "{uninstallexe}"
-Name: "{userdesktop}\Vampiro - A Máscara"; Filename: "{app}\Iniciar.bat"; WorkingDir: "{app}"; IconFilename: "{sys}\imageres.dll"; IconIndex: 76; Tasks: desktopicon
+Name: "{userdesktop}\Vampiro - A Máscara"; Filename: "{app}\Iniciar.bat"; WorkingDir: "{app}"; IconFilename: "{app}\ferramentas\icone.ico"; Tasks: desktopicon
 
 [Run]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\instalador\instalar.ps1"" -Modelos ""{code:ModelosEscolhidos}"""; WorkingDir: "{app}"; StatusMsg: "Configurando a mesa (Python, Git, Claude Code, pacotes)... acompanhe na janela azul."; Flags: waituntilterminated
