@@ -757,6 +757,202 @@ body.sem-ilustra .ilustra { display: none; }
 body.teclado #dica.folha { bottom: 12px; }
 .tocado { background: #c9a55c26; border-radius: 4px; }
 .dica-tit { display: block; font-family: var(--titulo); font-weight: 500; color: var(--ouro); font-size: 13px; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 4px; }
+
+/* ==================== ACABAMENTO ====================
+   Camada visual por cima de tudo acima: profundidade, filetes dourados, capitular, brilho nos botões, dados e caixas.
+   Só usa as variáveis de cor (--sangue, --ouro, --painel...): cada mesa continua com a paleta do seu sistema.css,
+   que vem depois e pode sobrepor qualquer coisa daqui. */
+:root {
+  --filete: color-mix(in srgb, var(--ouro) 34%, transparent);
+  --filete-forte: color-mix(in srgb, var(--ouro) 62%, transparent);
+  --brilho-acento: color-mix(in srgb, var(--sangue-vivo) 45%, transparent);
+  --sombra-funda: 0 1px 0 #ffffff08 inset, 0 10px 30px -12px #000, 0 2px 6px -2px #000c;
+  --grao: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+::selection { background: color-mix(in srgb, var(--sangue-vivo) 55%, transparent); color: #fff; }
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ouro) 22%, var(--linha)) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--ouro) 18%, var(--linha)); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--ouro) 40%, var(--linha)); }
+
+/* fundo: vinheta com um halo da cor do jogo e uma granulação de papel quase invisível */
+body { background:
+  radial-gradient(ellipse 70% 55% at 38% -8%, color-mix(in srgb, var(--sangue) 16%, transparent), transparent 70%),
+  radial-gradient(ellipse 90% 70% at 50% 120%, #000a, transparent 70%),
+  var(--fundo); text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 100; background-image: var(--grao);
+  opacity: .035; mix-blend-mode: overlay; }
+#mensagens { background: transparent; }
+
+/* topo: vidro escuro com filete dourado que some nas pontas */
+#topo { position: relative; background: linear-gradient(180deg, color-mix(in srgb, var(--painel) 94%, #fff 2%), color-mix(in srgb, var(--painel) 82%, transparent));
+  backdrop-filter: blur(10px) saturate(1.2); border-bottom-color: transparent; box-shadow: 0 8px 24px -16px #000; z-index: 3; }
+#topo::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--filete-forte) 20%, var(--filete-forte) 80%, transparent); }
+#topo h1 { font-weight: 700; background: linear-gradient(180deg, color-mix(in srgb, var(--ouro) 55%, #fff), var(--ouro) 55%, color-mix(in srgb, var(--ouro) 70%, #000));
+  -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 1px 0 #0008); }
+#topo h1::before { content: "◆"; font-size: .55em; vertical-align: .35em; margin-right: .6em; color: var(--sangue-vivo);
+  -webkit-text-fill-color: var(--sangue-vivo); filter: drop-shadow(0 0 6px var(--brilho-acento)); }
+
+/* botões: relevo suave, brilho na borda, transições */
+button { transition: background .18s, border-color .18s, color .18s, box-shadow .18s, transform .08s; }
+button:not(.sec):not(.mic):not(.cron-item):not(.menu-item):not(.estilo):not(#abas button):not(#navMovel button):not(.tamanhos button):not(.subabas button):not(#botaoMenu):not(#duvidaResumo) {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sangue-vivo) 88%, #fff 12%), var(--sangue) 92%);
+  border-color: color-mix(in srgb, var(--sangue-vivo) 70%, var(--ouro) 30%);
+  box-shadow: 0 1px 0 #ffffff2e inset, 0 -1px 0 #0005 inset, 0 6px 16px -8px var(--brilho-acento), 0 2px 4px #0007;
+  text-shadow: 0 1px 1px #0007; }
+button:not(.sec):not(.mic):not(.cron-item):not(.menu-item):not(.estilo):not(#abas button):not(#navMovel button):not(.tamanhos button):not(.subabas button):not(#botaoMenu):not(#duvidaResumo):hover:not(:disabled) {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sangue-vivo) 78%, #fff 22%), var(--sangue-vivo));
+  border-color: var(--filete-forte); box-shadow: 0 1px 0 #ffffff3a inset, 0 0 0 1px #0004, 0 8px 22px -6px var(--brilho-acento), 0 2px 4px #0007; }
+button:active:not(:disabled) { transform: translateY(1px); }
+button.sec { background: linear-gradient(180deg, #ffffff07, #ffffff00); box-shadow: 0 1px 0 #ffffff0a inset; }
+button.sec:hover { border-color: var(--filete-forte); color: var(--ouro); background: linear-gradient(180deg, #ffffff0d, #ffffff02);
+  box-shadow: 0 1px 0 #ffffff12 inset, 0 0 0 3px color-mix(in srgb, var(--ouro) 8%, transparent); }
+button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--filete-forte); outline-offset: 2px; }
+
+/* campos de escrever: fundo afundado e anel de foco */
+#texto, #textoCriacao, #textoDuvida, .nota-form textarea, .janela input[type=text], .janela input[type=password], .janela textarea,
+#config select, #config input[type=text], #config input[type=password] {
+  background: linear-gradient(180deg, #0000004d, #00000026), var(--fundo); box-shadow: 0 1px 2px #0008 inset, 0 1px 0 #ffffff06;
+  transition: border-color .18s, box-shadow .18s; }
+#texto:focus, #textoCriacao:focus, #textoDuvida:focus, .nota-form textarea:focus, .janela input:focus, .janela textarea:focus, #config select:focus, #config input:focus {
+  border-color: color-mix(in srgb, var(--sangue-vivo) 70%, var(--ouro)); box-shadow: 0 1px 2px #0008 inset, 0 0 0 3px color-mix(in srgb, var(--sangue-vivo) 18%, transparent); }
+#entrada { position: relative; background: linear-gradient(0deg, var(--painel), color-mix(in srgb, var(--painel) 80%, transparent)); border-top-color: transparent; }
+#entrada::before { content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--filete) 25%, var(--filete) 75%, transparent); }
+#mensagens { -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22px);
+          mask-image: linear-gradient(180deg, transparent 0, #000 22px); }
+
+/* narração: capitular, títulos com ornamento, citação e divisor de livro */
+.msg.narrador { line-height: 1.62; }
+.msg.narrador > div:last-child > p:first-child::first-letter {
+  float: left; font-family: var(--titulo); font-weight: 700; font-size: 3.05em; line-height: .82; margin: .08em .1em 0 0; padding-right: .02em;
+  color: var(--ouro); background: linear-gradient(180deg, color-mix(in srgb, var(--ouro) 60%, #fff), var(--ouro) 50%, color-mix(in srgb, var(--ouro) 65%, #000));
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 2px 3px #000a); }
+.msg.narrador.vazio > div:last-child > p:first-child::first-letter, #duvidasLista .msg.narrador p:first-child::first-letter,
+#criacaoLista .msg.narrador p:first-child::first-letter { all: unset; }
+.msg.narrador h1, .msg.narrador h2 { display: flex; align-items: center; gap: 14px; text-align: center; }
+.msg.narrador h1::before, .msg.narrador h1::after, .msg.narrador h2::before, .msg.narrador h2::after {
+  content: ""; flex: 1; height: 1px; min-width: 24px; background: linear-gradient(90deg, transparent, var(--filete-forte)); }
+.msg.narrador h1::after, .msg.narrador h2::after { background: linear-gradient(270deg, transparent, var(--filete-forte)); }
+.msg.narrador h1, .msg.narrador h2 { justify-content: center; }
+.msg.narrador hr { border: 0; height: 18px; margin: 1.1em 0; position: relative; overflow: visible;
+  background: linear-gradient(90deg, transparent, var(--filete) 30%, transparent 46%, transparent 54%, var(--filete) 70%, transparent) center / 100% 1px no-repeat; }
+.msg.narrador hr::after { content: "❖"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -52%); color: var(--ouro); font-size: 13px; opacity: .8; }
+.msg.narrador blockquote { position: relative; border-left: 0; padding: 10px 16px 10px 20px; font-style: italic; color: color-mix(in srgb, var(--texto) 80%, var(--suave));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--sangue) 12%, transparent), transparent 80%); border-radius: 0 10px 10px 0; }
+.msg.narrador blockquote::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; border-radius: 3px;
+  background: linear-gradient(180deg, var(--sangue-vivo), var(--ouro)); box-shadow: 0 0 10px var(--brilho-acento); }
+.msg.narrador strong { color: color-mix(in srgb, #fff 88%, var(--ouro)); }
+.msg.narrador em { color: color-mix(in srgb, var(--texto) 85%, var(--ouro)); }
+.msg.narrador table { border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px var(--linha); border-collapse: separate; border-spacing: 0; }
+.msg.narrador th { background: color-mix(in srgb, var(--ouro) 10%, var(--painel2)); color: var(--ouro); font-family: var(--titulo); font-weight: 500; letter-spacing: .04em; }
+.msg.narrador td, .msg.narrador th { border: 0; border-bottom: 1px solid var(--linha); }
+.msg { animation: entrar .35s ease-out both; }
+@keyframes entrar { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .msg { animation: none; } }
+
+/* fala do jogador: cartão com relevo e um toque da cor do jogo */
+.msg.jogador { background: linear-gradient(160deg, color-mix(in srgb, var(--jogador) 85%, #fff 4%), var(--jogador));
+  border-color: color-mix(in srgb, var(--sangue) 38%, var(--linha)); box-shadow: var(--sombra-funda); }
+.msg.jogador.privada { border-color: var(--filete-forte); }
+.chip { background: linear-gradient(180deg, #ffffff08, transparent), var(--painel2); border-color: color-mix(in srgb, var(--ouro) 16%, var(--linha)); }
+.msg.mesa { border-left: 2px solid var(--filete); background: linear-gradient(90deg, #ffffff05, transparent 70%); padding: 6px 10px; border-radius: 0 8px 8px 0; }
+.privado { background: linear-gradient(160deg, color-mix(in srgb, var(--ouro) 6%, var(--painel2)), var(--painel)); border-color: var(--filete); box-shadow: var(--sombra-funda); }
+
+/* dados: cartão com filete dourado no alto e dados com reflexo de gema */
+.rolagem { border-color: color-mix(in srgb, var(--ouro) 18%, var(--rol-borda, var(--linha)));
+  box-shadow: 0 1px 0 #ffffff0d inset, 0 14px 34px -18px #000, 0 2px 8px -4px #000c; overflow: hidden; }
+.rolagem::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--filete-forte), transparent); }
+.rolagem::after { content: ""; position: absolute; inset: 0; pointer-events: none; background-image: var(--grao); opacity: .05; mix-blend-mode: overlay; }
+.rol-tipo { font-weight: 700; }
+.rol-res { font-weight: 700; display: flex; align-items: baseline; gap: 2px; padding-top: 8px; border-top: 1px solid #ffffff0d; }
+.rol-res.sucesso { text-shadow: 0 0 14px color-mix(in srgb, currentColor 45%, transparent); }
+.d10 { position: relative; text-shadow: 0 1px 1px #0006; }
+.d10::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 60% 45% at 35% 22%, #ffffff55, #ffffff00 70%), linear-gradient(180deg, #ffffff00 55%, #00000040); }
+.d10w { filter: drop-shadow(0 4px 5px #000d) drop-shadow(0 1px 1px #000); }
+
+/* lateral: painel com profundidade e títulos de seção com filete */
+#ficha { background: linear-gradient(180deg, color-mix(in srgb, var(--painel) 96%, #fff 2%), var(--painel) 40%, color-mix(in srgb, var(--painel) 85%, #000));
+  border-left: 0; box-shadow: -1px 0 0 var(--linha), -18px 0 40px -30px #000; position: relative; }
+#ficha::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 1px; z-index: 1; pointer-events: none;
+  background: linear-gradient(180deg, transparent, var(--filete) 15%, var(--filete) 85%, transparent); }
+#ficha h2 { font-weight: 700; letter-spacing: .05em; text-shadow: 0 2px 10px #000; }
+#ficha h2 + .sub { color: color-mix(in srgb, var(--suave) 80%, var(--ouro)); }
+.bloco { border-top: 0; position: relative; }
+.bloco::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: linear-gradient(90deg, var(--linha), transparent); }
+.bloco > h3 { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.bloco > h3::before { content: "◆"; font-size: 7px; color: var(--sangue-vivo); filter: drop-shadow(0 0 4px var(--brilho-acento)); }
+.bloco > h3::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--filete), transparent); }
+.bloco > h3 .alternar { order: 2; margin-left: 4px; }
+.cena-card { background: linear-gradient(160deg, color-mix(in srgb, var(--ouro) 5%, var(--painel2)), var(--painel2));
+  border-color: color-mix(in srgb, var(--ouro) 18%, var(--linha)); box-shadow: 0 0 0 3px var(--painel) inset, 0 0 0 4px #ffffff06 inset, var(--sombra-funda); padding: 12px 14px; }
+.etq, .nota-card, .item-card, .cron-item, .cron-det, .camp-atual, .guia {
+  background: linear-gradient(170deg, #ffffff06, #ffffff00 60%), var(--painel2); box-shadow: var(--sombra-funda); transition: border-color .18s, box-shadow .18s, transform .18s; }
+.nota-card:hover, .item-card:hover, .cron-item:hover { border-color: color-mix(in srgb, var(--ouro) 30%, var(--linha)); }
+.cron-item.sel { background: linear-gradient(90deg, color-mix(in srgb, var(--ouro) 10%, transparent), transparent 70%), var(--painel2); }
+
+/* caixas dos vitais: pedras com brilho; a cor cheia continua a de cada mesa */
+.cx { border-radius: 4px; background: linear-gradient(180deg, #00000040, #ffffff05); box-shadow: 0 1px 2px #0008 inset; transition: background .25s, box-shadow .25s; }
+.cx.cheia { background-image: radial-gradient(ellipse 70% 55% at 35% 25%, #ffffff66, #ffffff00 70%), linear-gradient(180deg, #ffffff10, #00000040) !important; }
+.vit .cx.dano { background-image: linear-gradient(180deg, #ffffff18, #00000050); }
+.pontos { color: color-mix(in srgb, var(--texto) 80%, var(--ouro)); text-shadow: 0 0 6px color-mix(in srgb, var(--ouro) 25%, transparent); }
+.pontos .v { text-shadow: none; }
+
+/* abas da lateral */
+#abas { background: linear-gradient(180deg, color-mix(in srgb, var(--painel2) 90%, #fff 2%), var(--painel2)); border-bottom-color: transparent; position: relative; }
+#abas::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--filete), transparent); }
+#abas button { font-weight: 700; transition: color .2s; }
+#abas button.ativa { border-bottom-color: transparent; }
+#abas button.ativa::after { content: ""; position: absolute; left: 22%; right: 22%; bottom: 0; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--sangue-vivo), transparent); box-shadow: 0 0 10px var(--brilho-acento); }
+#abas .cont, .subabas .cont { box-shadow: 0 0 8px var(--brilho-acento); }
+.subabas button.ativa { border-color: var(--filete-forte); background: linear-gradient(180deg, color-mix(in srgb, var(--ouro) 8%, transparent), transparent), var(--painel2); }
+
+/* janelas: fundo desfocado, moldura com filete e cabeçalho dourado */
+.janela, #config { backdrop-filter: blur(6px) saturate(.9); background: radial-gradient(ellipse at center, #0009, #000d); }
+.janela .caixa, #config .caixa { position: relative;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--painel) 92%, #fff 3%), var(--painel) 30%), var(--painel);
+  border-color: color-mix(in srgb, var(--ouro) 22%, var(--linha));
+  box-shadow: 0 0 0 1px #000, 0 1px 0 #ffffff10 inset, 0 30px 80px -10px #000, 0 0 60px -20px var(--brilho-acento);
+  animation: abrirJanela .22s cubic-bezier(.2, .8, .3, 1); }
+@keyframes abrirJanela { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: none; } }
+.janela h2, #config h2 { font-weight: 700; padding-bottom: 12px; position: relative; }
+.janela h2::after, #config h2::after { content: ""; position: absolute; left: 0; bottom: 0; width: 120px; height: 1px;
+  background: linear-gradient(90deg, var(--filete-forte), transparent); }
+#janelaCronica h2::after { width: 220px; }
+.criacao-topo h2::after { display: none; }
+#config h3, .sec-jog { border-top: 0; position: relative; }
+#config h3::before, .sec-jog::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: linear-gradient(90deg, var(--filete), transparent); }
+.chave input:checked + .trilho { background: linear-gradient(180deg, var(--sangue-vivo), var(--sangue)); box-shadow: 0 0 10px var(--brilho-acento); }
+.chave .trilho { box-shadow: 0 1px 2px #0009 inset; }
+.chave .trilho::after { box-shadow: 0 1px 3px #000a; }
+#dica { background: linear-gradient(170deg, color-mix(in srgb, var(--painel2) 85%, #fff 4%), var(--painel2));
+  border-color: color-mix(in srgb, var(--ouro) 25%, var(--linha)); backdrop-filter: blur(8px); box-shadow: 0 14px 40px -6px #000, 0 0 0 1px #000; }
+
+/* combate e rodada */
+#combate { background: linear-gradient(160deg, color-mix(in srgb, var(--sangue) 18%, var(--painel)), var(--painel)); box-shadow: var(--sombra-funda); }
+#combate .lutador.vez { box-shadow: 0 0 0 1px var(--ouro) inset, 0 0 12px color-mix(in srgb, var(--ouro) 35%, transparent); }
+#rodada .pessoa, #combate .lutador { background: #ffffff05; }
+
+/* ilustração com moldura */
+.ilustra { border-color: color-mix(in srgb, var(--ouro) 22%, var(--linha)); box-shadow: 0 0 0 4px var(--painel), 0 0 0 5px var(--filete), 0 18px 40px -16px #000; border-radius: 4px; margin-top: 8px; }
+
+/* celular: barra de baixo e resumo com o mesmo acabamento */
+@media (max-width: 760px) {
+  #navMovel { background: linear-gradient(0deg, var(--painel), color-mix(in srgb, var(--painel) 85%, transparent)); backdrop-filter: blur(10px); border-top-color: transparent; position: relative; }
+  #navMovel::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--filete), transparent); }
+  #navMovel button.ativa::before { background: linear-gradient(90deg, transparent, var(--sangue-vivo), transparent); box-shadow: 0 0 10px var(--brilho-acento); height: 2px; }
+  #navMovel button.ativa svg { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ouro) 45%, transparent)); }
+  #hud { background: linear-gradient(180deg, var(--painel2), color-mix(in srgb, var(--painel2) 85%, transparent)); }
+  #hud .h { background: linear-gradient(180deg, #ffffff06, transparent), var(--fundo); }
+  #mensagens { -webkit-mask-image: none; mask-image: none; }
+  .msg.narrador > div:last-child > p:first-child::first-letter { font-size: 2.7em; }
+  .janela .caixa, #config .caixa { animation: subir .24s cubic-bezier(.2, .8, .3, 1); }
+}
 </style>
 <link rel="stylesheet" href="/sistema.css">
 </head>
