@@ -53,7 +53,7 @@ def com_pymupdf():
     doc = pymupdf.open(str(PDF))
     paginas = []
     for pag in doc:
-        largura = pag.rect.width
+        largura, altura = pag.rect.width, pag.rect.height
         blocos = []
         for b in pag.get_text("dict")["blocks"]:
             if b.get("type") != 0:
@@ -61,8 +61,10 @@ def com_pymupdf():
             linhas = [limpar("".join(s["text"] for s in l["spans"])) for l in b["lines"]]
             linhas = [l for l in linhas if l]
             if linhas:
-                x0, y0, x1, _ = b["bbox"]
-                blocos.append({"x0": x0, "y0": y0, "larg": x1 - x0, "linhas": linhas})
+                x0, y0, x1, y1 = b["bbox"]
+                # número sozinho só é número de página no alto ou no pé da página; no meio, é célula de tabela
+                margem = y1 < altura * 0.08 or y0 > altura * 0.9
+                blocos.append({"x0": x0, "y0": y0, "larg": x1 - x0, "linhas": linhas, "margem": margem})
         paginas.append((largura, blocos))
 
     # o que aparece em mais de 30% das páginas é cabeçalho, rodapé ou marca d'água
@@ -80,7 +82,8 @@ def com_pymupdf():
         blocos.sort(key=lambda b: (coluna(b), round(b["y0"])))
         paragrafos = []
         for b in blocos:
-            linhas = [l for l in b["linhas"] if chave(l) not in repetidas and not re.fullmatch(r"\d{1,3}", l)]
+            linhas = [l for l in b["linhas"] if chave(l) not in repetidas
+                      and not (b["margem"] and re.fullmatch(r"\d{1,3}", l))]
             p = juntar(linhas)
             if not p:
                 continue
