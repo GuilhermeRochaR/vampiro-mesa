@@ -162,11 +162,14 @@ class Tocador:
         self.clima_usado = None    # clima de onde vêm as faixas (após reserva)
         self.faixa = None
         self.trocando = False
+        self.pausado = False       # a página da mesa saiu da tela: a música para onde está e volta dali
 
     # chamado pelo áudio, em tempo real
     def callback(self, saida, frames, _tempo, _status):
         import numpy as np
         saida.fill(0)
+        if self.pausado:
+            return
         passo = 1.0 / (self.fade * TAXA)
         with self.trava:
             vivas = []
@@ -267,6 +270,9 @@ def servidor(clima_inicial):
                         resposta = tocador.mudar(pedido["clima"])
                     elif cmd == "parar":
                         resposta = tocador.silenciar()
+                    elif cmd == "pausar":
+                        tocador.pausado = bool(pedido.get("sim"))
+                        resposta = "Pausada." if tocador.pausado else "Tocando."
                     elif cmd == "volume":
                         tocador.volume = float(pedido["volume"])
                         resposta = f"Volume: {tocador.volume:.2f}"

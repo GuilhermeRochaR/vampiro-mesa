@@ -211,6 +211,21 @@ details .txt { white-space: pre-wrap; font-size: 14.5px; color: var(--suave); ma
   padding: 8px 10px; font-family: var(--mono); font-size: 12px; color: var(--suave); white-space: pre-wrap;
   max-height: 150px; overflow-y: auto; }
 #versaoMesa { color: var(--fraco); font-size: 12.5px; margin-top: 14px; font-family: var(--mono); }
+/* configurações em seções que abrem e fecham */
+#config .cfg-grupo { font-family: var(--titulo); letter-spacing: .14em; font-size: 12px; color: var(--fraco); margin: 18px 0 6px; }
+#config .cfg-grupo:first-of-type { margin-top: 0; }
+.cfg-sec { border: 1px solid var(--linha); border-radius: 10px; margin: 0 0 8px; background: #ffffff03; }
+.cfg-sec > summary { list-style: none; display: flex; gap: 12px; align-items: center; padding: 11px 14px; color: var(--texto); font-size: 16px; }
+.cfg-sec > summary::-webkit-details-marker { display: none; }
+.cfg-sec > summary::after { content: "▾"; margin-left: auto; color: var(--fraco); transition: transform .2s; }
+.cfg-sec[open] > summary::after { transform: rotate(180deg); }
+.cfg-sec > summary .ic { width: 24px; text-align: center; font-size: 18px; flex: none; }
+.cfg-sec > summary small { display: block; color: var(--fraco); font-size: 13px; line-height: 1.3; }
+.cfg-sec[open] > summary { border-bottom: 1px solid var(--linha); }
+.cfg-sec > :not(summary) { margin-left: 14px; margin-right: 14px; }
+.cfg-sec > :last-child { margin-bottom: 12px; }
+.cfg-sec > .chave:last-child, .cfg-sec > .volume:last-child { border-bottom: 0; }
+.volume .mini { height: 30px; padding: 0 12px; font-size: 12.5px; }
 
 /* ---------- modo grupo ---------- */
 [hidden] { display: none !important; }
@@ -250,8 +265,18 @@ body.grupo:not(.anfitriao) .so-anfitriao { display: none !important; }
 .opcoes-envio input { accent-color: var(--sangue); }
 #opcTeste { margin-top: 6px; gap: 14px; font-size: 13.5px; }
 #opcTeste label.marcado { color: var(--ouro); }
+#barraEnvio { display: contents; }
+#barraEnvio .ic { font-style: normal; }
+/* sua vez de agir: a caixa de texto chama a atenção */
+@keyframes chamar { 0%, 100% { box-shadow: 0 0 0 0 #c9a55c00; } 50% { box-shadow: 0 0 0 4px #c9a55c66, 0 0 22px #c9a55c55; } }
+body.sua-vez #texto { border-color: var(--ouro) !important; animation: chamar 1.3s ease-in-out infinite; }
+body.sua-vez #texto::placeholder { color: var(--ouro); opacity: 1; }
+body.sua-vez #rodada { border-color: var(--ouro); }
 #rodada .acao .opc { color: var(--ouro); font-size: 12.5px; margin-left: 4px; }
 #rodada .prazo { font-family: var(--mono); color: var(--ouro); }
+#rodada .acao i.nada { color: var(--fraco); }
+#btNada { flex: none; }
+body.sua-vez #btNada { border-color: var(--ouro); color: var(--ouro); }
 .msg.aviso { color: #ffb4a8; background: #2a1212; border: 1px solid #5c2020; border-radius: 6px; padding: 8px 12px; font-size: 14.5px; margin: 4px 0 14px; }
 #combate { margin-bottom: 10px; border: 1px solid #5c2020; border-radius: 8px; padding: 6px 10px; background: #1c0f0f; }
 #combate .titulo { font-family: var(--titulo); letter-spacing: .1em; color: var(--sangue-vivo); font-size: 13px; margin-right: 8px; }
@@ -617,7 +642,7 @@ body.sem-ilustra .ilustra { display: none; }
   /* área de escrever: modo (ação/mesa/privada) em pílulas acima do campo; Enter quebra a linha, o botão envia */
   #entrada { grid-area: entrada; padding: 8px 0 10px; }
   #entrada .coluna { display: flex; flex-direction: column; padding: 0 10px; }
-  #rodada { order: 0; } .opcoes-envio { order: 1; } #sugPrivada { order: 2; } #form { order: 3; }
+  #rodada { order: 0; } #barraEnvio { order: 1; } #opcCochicho { order: 2; } #sugPrivada { order: 2; } #form { order: 3; }
   #entrada .dica, .longo { display: none; }
   #form { gap: 8px; }
   #texto { min-height: 42px; max-height: 32vh; padding: 9px 12px; font-size: 16px; border-radius: 12px; }
@@ -626,8 +651,15 @@ body.sem-ilustra .ilustra { display: none; }
   .campo-fala > button.mic { width: 34px; height: 34px; right: 4px; bottom: 4px; font-size: 17px; }
   #textoCriacao { min-height: 42px; padding: 9px 12px; }
   #formCriacao > button { height: 42px; }
-  .opcoes-envio { gap: 6px; margin: 0 0 8px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .opcoes-envio label { flex: none; min-height: 34px; padding: 0 13px; border: 1px solid var(--linha); border-radius: 17px;
+  /* uma linha só de pílulas: as desmarcadas mostram só o ícone; somem enquanto você só lê a cena */
+  #barraEnvio { display: flex; gap: 6px; margin: 0 0 7px; overflow-x: auto; scrollbar-width: none; }
+  #barraEnvio::-webkit-scrollbar { display: none; }
+  #barraEnvio .opcoes-envio { display: contents; }
+  body.grupo #opcTeste::before { content: ""; flex: none; width: 1px; margin: 5px 2px; background: var(--linha); }
+  #barraEnvio label:not(:has(input:checked)) .rot { display: none; }
+  #barraEnvio .ic { font-size: 16px; }
+  body:not(.compondo) #barraEnvio, body:not(.compondo) #opcCochicho, body:not(.compondo) #sugPrivada { display: none; }
+  .opcoes-envio label { flex: none; min-height: 32px; padding: 0 11px; border: 1px solid var(--linha); border-radius: 16px;
     white-space: nowrap; font-size: 14px; color: var(--suave); }
   .opcoes-envio input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
   .opcoes-envio label:has(input:checked) { background: var(--jogador); border-color: var(--sangue); color: var(--texto); }
@@ -635,10 +667,12 @@ body.sem-ilustra .ilustra { display: none; }
   #sugPrivada { margin: -2px 2px 8px; font-size: 13px; }
 
   /* rodada: uma linha só; toque abre quem já declarou e as ações */
-  #rodada { margin-bottom: 8px; font-size: 14px; background: var(--painel2); border: 1px solid var(--linha); border-radius: 12px; padding: 7px 10px; }
-  #rodada .linha1 { flex-wrap: wrap; gap: 6px 8px; cursor: pointer; min-height: 32px; }
-  #rodada .titulo { font-size: 12px; white-space: nowrap; }
-  #rodada .status { font-size: 13px; line-height: 1.25; min-width: 0; flex: 1 1 170px; }
+  #rodada { margin-bottom: 7px; font-size: 14px; background: var(--painel2); border: 1px solid var(--linha); border-radius: 12px; padding: 4px 10px; }
+  #rodada .linha1 { flex-wrap: nowrap; gap: 8px; cursor: pointer; min-height: 30px; }
+  #rodada .titulo { font-size: 11.5px; white-space: nowrap; }
+  #rodada .status { font-size: 13px; line-height: 1.25; min-width: 0; flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #rodada.aberta .status { white-space: normal; }
+  #rodada button { height: 30px !important; padding: 0 10px; font-size: 12px; }
   #rodada .meu { display: inline; color: #cfe3c1; font-size: 12.5px; white-space: nowrap; }
   #rodada .caret { display: inline-block; color: var(--suave); transition: transform .2s; flex: none; width: 18px; text-align: center; }
   #rodada.aberta .caret { transform: rotate(180deg); }
@@ -734,7 +768,7 @@ body.sem-ilustra .ilustra { display: none; }
   #botaoTrilha { width: 40px; height: 40px; border: 0; background: transparent; flex: none; }
   .ilustra { margin: 0 -14px 16px; border-radius: 0; border-left: 0; border-right: 0; max-height: 46vh; }
   .msg.cochicho { max-width: 92%; }
-  #opcCochicho { margin: -2px 2px 8px; order: 1; }
+  #opcCochicho { margin: -2px 2px 8px; }
   #opcCochicho select { font-size: 16px; max-width: 60vw; }
   .item-card .meta a { padding: 6px 8px; border-radius: 8px; }
   .item-card input, .item-card textarea, .item-form input, .item-form textarea { font-size: 16px; }
@@ -986,15 +1020,17 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
         <button id="enviar" type="submit">Enviar</button>
         <button id="parar" class="sec" type="button" hidden>Parar</button>
       </form>
+      <div id="barraEnvio">
       <div class="opcoes-envio so-grupo">
-        <label><input type="radio" name="tipoEnvio" value="acao" checked> ⚔ Ação<span class="longo">para o Narrador</span></label>
-        <label><input type="radio" name="tipoEnvio" value="mesa"> 💬 Conversa da mesa<span class="longo">(o Narrador não lê)</span></label>
-        <label title="Mensagem secreta para outro jogador: os outros não veem"><input type="radio" name="tipoEnvio" value="cochicho"> 🤫 Cochicho<span class="longo">(só para um jogador)</span></label>
+        <label title="Ação do seu personagem, que todos leem"><input type="radio" name="tipoEnvio" value="acao" checked> ⚔ Ação<span class="longo">para o Narrador</span></label>
+        <label title="Conversa entre os jogadores: o Narrador não lê"><input type="radio" name="tipoEnvio" value="mesa"> 💬 Conversa da mesa<span class="longo">(o Narrador não lê)</span></label>
+        <label id="rotCochicho" title="Mensagem secreta para outro jogador: os outros não veem"><input type="radio" name="tipoEnvio" value="cochicho"> 🤫 Cochicho<span class="longo">(só para um jogador)</span></label>
         <label id="rotPrivada" title="Só você e o Narrador veem. Você pode declarar uma ação pública e uma privada na mesma rodada."><input type="checkbox" id="privada"> 🔒 Ação privada<span class="longo">(só você e o Narrador)</span></label>
       </div>
       <div id="opcTeste" class="opcoes-envio">
         <label title="%%OPC1_DICA%%"><input type="checkbox" id="usaFdv"> %%OPC1_ROTULO%%<span class="longo">se precisar rolar</span></label>
         <label title="%%OPC2_DICA%%"><input type="checkbox" id="usaEsp"> %%OPC2_ROTULO%%<span class="longo">%%OPC2_LONGO%%</span></label>
+      </div>
       </div>
       <div id="opcCochicho" class="so-grupo" hidden>
         <span>Para</span><select id="cochichoPara"></select>
@@ -1063,7 +1099,7 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
     <button type="button" class="menu-item so-grupo so-anfitriao" data-alvo="#botaoConvite"><span class="ic">✉</span><span>Convidar amigos<small>Link e senha da mesa</small></span></button>
     <button type="button" class="menu-item so-solo" data-alvo="#botaoGrupo"><span class="ic">👥</span><span>Jogar em grupo<small>Abre a mesa para os amigos entrarem</small></span></button>
     <button type="button" class="menu-item so-anfitriao" data-alvo="#botaoCampanha"><span class="ic">📜</span><span>Campanha<small>Nova, guardar ou carregar</small></span></button>
-    <button type="button" class="menu-item" data-alvo="#botaoConfig"><span class="ic">⚙</span><span>Configurações<small>Dados, Narrador, voz</small></span></button>
+    <button type="button" class="menu-item" data-alvo="#botaoConfig"><span class="ic">⚙</span><span>Configurações<small>Avisos, som, dados, Narrador</small></span></button>
     <button type="button" class="menu-item so-anfitriao" data-alvo="#botaoCelular"><span class="ic">📱</span><span>Abrir em outro aparelho<small>Link do anfitrião (não compartilhe)</small></span></button>
     <button type="button" class="menu-item so-grupo so-anfitriao" id="menuSolo"><span class="ic">🚪</span><span>Voltar a jogar sozinho<small>Encerra o grupo e mostra as campanhas solo</small></span></button>
     <button type="button" class="menu-item so-anfitriao" data-alvo="#botaoEncerrar"><span class="ic">🌅</span><span>Encerrar sessão<small>Resumo, experiência e onde parou</small></span></button>
@@ -1074,11 +1110,6 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
       <button type="button" class="sec" data-t="3" style="font-size:20px" aria-label="Texto grande">A</button>
       <button type="button" class="sec" data-t="4" style="font-size:23px" aria-label="Texto enorme">A</button>
     </div>
-    <div class="menu-titulo">NESTE APARELHO</div>
-    <label class="chave" id="rotTela"><input type="checkbox" id="prefTela"><span class="trilho"></span>
-      <span class="txt">Manter a tela acesa<small>A tela não apaga enquanto a mesa estiver aberta.</small></span></label>
-    <label class="chave" id="rotVibrar"><input type="checkbox" id="prefVibrar"><span class="trilho"></span>
-      <span class="txt">Vibrar<small>Quando os dados caem e quando o Narrador termina de responder.</small></span></label>
     <div class="acoes"><button class="sec" type="button" id="menuFechar">Fechar</button></div>
   </div>
 </div>
@@ -1193,154 +1224,92 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
 <div id="config" hidden>
   <form class="caixa" id="formConfig">
     <h2>CONFIGURAÇÕES</h2>
-    <div class="nota" style="margin:0 0 2px;font-family:var(--titulo);letter-spacing:.14em;font-size:12px">NESTE APARELHO</div>
-    <label class="chave"><input type="checkbox" id="cfgTrilha"><span class="trilho"></span>
-      <span class="txt">Trilha sonora
-        <small>Toca aqui a música que o Narrador escolhe para a cena (troca sozinha quando o clima muda). Cada aparelho liga, desliga e ajusta o volume do seu jeito.</small></span></label>
-    <div class="volume"><span>Volume</span><input type="range" id="cfgVolume" min="0" max="100" step="1"><span id="cfgVolumeNum"></span></div>
-    <label class="chave"><input type="checkbox" id="cfgOuvirVoz"><span class="trilho"></span>
-      <span class="txt">Ouvir a voz do Narrador
-        <small>Quando o anfitrião liga a voz pela internet, ela toca aqui. Desligue para jogar em silêncio neste aparelho.</small></span></label>
-    <label class="chave"><input type="checkbox" id="cfgVerIlustra"><span class="trilho"></span>
-      <span class="txt">Mostrar ilustrações<small>As imagens em preto e branco que aparecem na narração.</small></span></label>
-    <div id="blocoCorrecao">
-    <label class="chave"><input type="checkbox" id="cfgCorrPont"><span class="trilho"></span>
-      <span class="txt">Corrigir transcrição
-        <small>Quando você fala pelo 🎤 e toca nele de novo para parar, o Claude acerta a pontuação e as palavras que o reconhecimento de voz trocou, pelo contexto da cena. Depois é só conferir e, se quiser, ajustar à mão.</small></span></label>
-    <label class="chave"><input type="checkbox" id="cfgCorrNomes"><span class="trilho"></span>
-      <span class="txt">Corrigir nomes próprios na transcrição
-        <small>Nomes de pessoas, PNJs, lugares e coisas do jogo (inclusive em outras línguas) voltam à grafia certa, pelo que já apareceu na cena.</small></span></label>
-    <label class="chave"><input type="checkbox" id="cfgCorrConciso"><span class="trilho"></span>
-      <span class="txt">Deixar texto mais conciso
-        <small>Faz tudo isso (pontuação, palavras e nomes) e ainda enxuga o texto: tira repetições e hesitações, sem mudar o que você quis dizer. Ligada, ela substitui as duas opções acima.</small></span></label>
-    </div>
-    <label class="chave"><input type="checkbox" id="cfgRolarSozinho"><span class="trilho"></span>
-      <span class="txt">Rolar meus dados sozinho
-        <small>Desligado: quando o Narrador pede um teste do seu personagem, os dados esperam você tocar em <b>Rolar os dados</b>. Ligado: eles caem sozinhos. Rolagens de NPC sempre caem sozinhas.</small></span></label>
+    <div class="cfg-grupo">NESTE APARELHO</div>
+
+    <details class="cfg-sec" open>
+      <summary><span class="ic">🔔</span><span>Avisos<small>Sons e alertas que puxam a sua atenção de volta</small></span></summary>
+      <label class="chave"><input type="checkbox" id="cfgSomVez"><span class="trilho"></span>
+        <span class="txt">Sua vez de agir<small>Som e a caixa de texto piscando quando o Narrador termina e falta a sua ação.</small></span></label>
+      <label class="chave so-grupo"><input type="checkbox" id="cfgSomDeclarou"><span class="trilho"></span>
+        <span class="txt">Alguém declarou a ação<small>Um toque curto a cada jogador que declara.</small></span></label>
+      <label class="chave so-grupo"><input type="checkbox" id="cfgSomTodos"><span class="trilho"></span>
+        <span class="txt">Todos declararam<small>Um som diferente quando a rodada fecha.</small></span></label>
+      <div class="volume"><span>Volume</span><input type="range" id="cfgSomVol" min="0" max="100" step="1"><button type="button" class="sec mini" id="cfgSomTestar">Ouvir</button></div>
+      <label class="chave" id="rotVibrar"><input type="checkbox" id="prefVibrar"><span class="trilho"></span>
+        <span class="txt">Vibrar<small>Junto com os avisos e quando os dados caem.</small></span></label>
+      <label class="chave" id="rotTela"><input type="checkbox" id="prefTela"><span class="trilho"></span>
+        <span class="txt">Manter a tela acesa<small>A tela não apaga com a mesa aberta.</small></span></label>
+    </details>
+
+    <details class="cfg-sec">
+      <summary><span class="ic">♫</span><span>Som da mesa<small>Trilha sonora e voz do Narrador</small></span></summary>
+      <label class="chave"><input type="checkbox" id="cfgTrilha"><span class="trilho"></span>
+        <span class="txt">Trilha sonora<small>A música que o Narrador escolhe para a cena.</small></span></label>
+      <div class="volume"><span>Volume</span><input type="range" id="cfgVolume" min="0" max="100" step="1"><span id="cfgVolumeNum"></span></div>
+      <label class="chave"><input type="checkbox" id="cfgOuvirVoz"><span class="trilho"></span>
+        <span class="txt">Ouvir a voz do Narrador<small>Quando o anfitrião liga a voz pela internet.</small></span></label>
+    </details>
+
+    <details class="cfg-sec">
+      <summary><span class="ic">✎</span><span>Jogo<small>Dados, ilustrações e o 🎤</small></span></summary>
+      <label class="chave"><input type="checkbox" id="cfgRolarSozinho"><span class="trilho"></span>
+        <span class="txt">Rolar meus dados sozinho<small>Desligado: os dados esperam você tocar em <b>Rolar os dados</b>.</small></span></label>
+      <label class="chave"><input type="checkbox" id="cfgVerIlustra"><span class="trilho"></span>
+        <span class="txt">Mostrar ilustrações<small>As imagens que aparecem na narração.</small></span></label>
+      <label class="chave" id="blocoCorrecao"><input type="checkbox" id="cfgCorrConciso"><span class="trilho"></span>
+        <span class="txt">Deixar resposta mais concisa<small>Quando você fala pelo 🎤, o Claude acerta pontuação, palavras e nomes e enxuga repetições e hesitações, sem mudar o que você quis dizer.</small></span></label>
+    </details>
+
     <div class="so-anfitriao">
-    <div class="nota" style="margin:18px 0 2px;font-family:var(--titulo);letter-spacing:.14em;font-size:12px">NA MESA TODA (ANFITRIÃO)</div>
-    <label class="chave"><input type="checkbox" id="cfgIlustra"><span class="trilho"></span>
-      <span class="txt">Ilustrações geradas
-        <small>Uma ilustração em preto e branco junto com a narração, %%ILUSTRA_CLIMA%%. Pollinations: a descrição da cena (em inglês) vai para esse serviço; de graça, no máximo uma imagem a cada 45 segundos.</small></span></label>
-    <div class="sub-cfg" id="blocoIlustra">
-      <label class="campo">Quem desenha
-        <select id="cfgGerador">
-          <option value="pollinations">Pollinations: IA de imagem, pela internet (mais realista)</option>
-          <option value="claude">O próprio Narrador (Claude) desenha: nada sai para fora</option>
+    <div class="cfg-grupo">NA MESA TODA (ANFITRIÃO)</div>
+
+    <details class="cfg-sec">
+      <summary><span class="ic">🧠</span><span>Narrador<small>Qual IA narra, modelo e esforço</small></span></summary>
+      <label class="campo">Narrador
+        <select id="cfgProvedor">
+          <option value="claude">Claude (sua assinatura)</option>
+          <option value="deepseek">DeepSeek (API paga por uso, bem barata)</option>
         </select></label>
-      <div id="blocoPollinations">
-        <label class="campo">Chave do Pollinations (opcional, para imagens sem espera)
-          <input type="password" id="cfgChaveImg" autocomplete="off" placeholder="deixe em branco para usar de graça"></label>
-      </div>
-      <div id="blocoDesenho">
-        <label class="campo">Estilo do desenho
-          <select id="cfgEstiloDesenho">
-            <option value="pontilhismo">Pontilhismo (pontos de tinta)</option>
-            <option value="quadradinhos">Quadradinhos (planilha preenchida)</option>
-            <option value="caracteres">Caracteres de teclado</option>
-            <option value="traco">Traço de tinta (o desenho como saiu)</option>
+      <div id="blocoClaude">
+        <label class="campo">Modelo
+          <select id="cfgModeloClaude">
+            <option value="sonnet">Sonnet (recomendado: ótimo e econômico)</option>
+            <option value="opus">Opus (o melhor, gasta bem mais)</option>
+            <option value="haiku">Haiku (o mais econômico, mais simples)</option>
+            <option value="">Padrão do Claude Code</option>
           </select></label>
-        <div class="nota">O Narrador desenha a cena em formas vetoriais e cada aparelho transforma no estilo escolhido. Gasta mais
-          limite do seu plano e deixa a resposta uns segundos mais lenta (o desenho é escrito junto com a narração).</div>
+        <label class="campo">Esforço
+          <select id="cfgEsforco">
+            <option value="low">Baixo (rápido e econômico)</option>
+            <option value="medium">Médio (recomendado)</option>
+            <option value="high">Alto (cenas importantes, regras difíceis)</option>
+            <option value="xhigh">Muito alto</option>
+            <option value="max">Máximo</option>
+            <option value="">Padrão do Claude Code</option>
+          </select></label>
+        <div class="nota">Mais esforço: o Narrador pensa mais antes de narrar e gasta mais limite.</div>
       </div>
-      <label class="campo">Quando
-        <select id="cfgFreqImg">
-          <option value="sempre">Em toda resposta do Narrador</option>
-          <option value="cenas">Só em cenas novas e momentos marcantes</option>
-        </select></label>
-    </div>
-    <label class="chave"><input type="checkbox" id="cfgTrilhaPC"><span class="trilho"></span>
-      <span class="txt">Tocar a trilha também no PC
-        <small>Desligue quando você estiver jogando de outro lugar (pelo celular): a música toca só nos aparelhos.</small></span></label>
-    <label class="chave"><input type="checkbox" id="cfgVoz"><span class="trilho"></span>
-      <span class="txt">Voz do Narrador
-        <small>O Narrador lê a narração e as falas dos personagens em voz alta.</small></span></label>
-    <div id="blocoVoz">
-      <label class="campo">De onde vem a voz
-        <select id="cfgVozProvedor">
-          <option value="openai">Internet: OpenAI (recomendado: ótima e barata)</option>
-          <option value="elevenlabs">Internet: ElevenLabs (a mais natural, mais cara)</option>
-          <option value="local">Deste PC: IA local (sem internet, mais robótica)</option>
-        </select></label>
-      <div id="blocoVozNuvem">
-        <div class="nota">Pela internet, a voz toca no navegador de cada jogador (no celular também), sem chamada no Discord.
-          Cada jogador liga ou desliga em "Ouvir a voz do Narrador". O serviço cobra por texto falado, na conta da chave.</div>
-        <div id="blocoVozOpenai">
-          <label class="campo">Chave da OpenAI
-            <input type="password" id="cfgChaveOpenai" autocomplete="off" placeholder="sk-..."></label>
-          <div class="nota" id="notaChaveOpenai"></div>
-        </div>
-        <div id="blocoVozEleven" hidden>
-          <label class="campo">Chave da ElevenLabs
-            <input type="password" id="cfgChaveEleven" autocomplete="off" placeholder="sk_..."></label>
-          <div class="nota" id="notaChaveEleven"></div>
-          <label class="campo">Modelo
-            <select id="cfgModeloEleven">
-              <option value="eleven_multilingual_v2">Multilingual v2 (estável, recomendado)</option>
-              <option value="eleven_v3">v3 (mais expressivo: sussurros, risadas, suspiros)</option>
-              <option value="eleven_flash_v2_5">Flash v2.5 (mais rápido e barato)</option>
-            </select></label>
-        </div>
-        <label class="campo">Voz do Narrador
-          <select id="cfgVozNarrador"></select></label>
-        <div class="nota" id="notaVozNarrador">Os NPCs ganham vozes diferentes sozinhos (masculinas ou femininas), sempre a mesma para cada um.</div>
+      <div id="blocoDeepseek" hidden>
+        <label class="campo">Modelo
+          <input type="text" id="cfgModeloDeepseek" list="modelosDeepseek" placeholder="deepseek-chat">
+          <datalist id="modelosDeepseek">
+            <option value="deepseek-chat">
+            <option value="deepseek-reasoner">
+          </datalist></label>
+        <div class="nota">deepseek-chat: rápido e barato. deepseek-reasoner: pensa mais (mais lento).</div>
+        <label class="campo">Chave da API
+          <input type="password" id="cfgChave" autocomplete="off" placeholder="sk-..."></label>
+        <div class="nota" id="notaChave"></div>
       </div>
-      <div class="nota" id="blocoVozLocal" hidden>Roda no seu PC e toca só nele (no grupo, compartilhe o áudio numa chamada).
-        Precisa do modelo de voz (abaixo, em Modelos de IA local).</div>
-    </div>
-    <label class="chave"><input type="checkbox" id="cfgMic"><span class="trilho"></span>
-      <span class="txt">Microfone no PC com Whisper (F9)
-        <small>Abre uma janelinha: aperte F9 para falar e F9 de novo para enviar. Precisa do Whisper (abaixo).
-          Mais simples: o botão 🎤 ao lado da caixa de texto, que funciona no Chrome e no Edge (no celular também).</small></span></label>
-    <div style="height:14px"></div>
-    <label class="marcar"><input type="checkbox" id="cfgNova">
-      <span>Iniciar nova conversa a cada inicialização
-        <div class="nota">Economiza limite: o Narrador recomeça lendo os arquivos da campanha, sem arrastar o histórico inteiro. O chat antigo fica arquivado em campanha/.</div>
-      </span></label>
+      <label class="chave"><input type="checkbox" id="cfgNova"><span class="trilho"></span>
+        <span class="txt">Nova conversa a cada inicialização<small>Economiza limite: o Narrador recomeça lendo os arquivos da campanha. O chat antigo fica arquivado.</small></span></label>
+    </details>
 
-    <label class="campo">Narrador
-      <select id="cfgProvedor">
-        <option value="claude">Claude (sua assinatura)</option>
-        <option value="deepseek">DeepSeek (API paga por uso, bem barata)</option>
-      </select></label>
-
-    <div id="blocoClaude">
-      <label class="campo">Modelo
-        <select id="cfgModeloClaude">
-          <option value="sonnet">Sonnet (recomendado: ótimo e econômico)</option>
-          <option value="opus">Opus (o melhor, gasta bem mais)</option>
-          <option value="haiku">Haiku (o mais econômico, mais simples)</option>
-          <option value="">Padrão do Claude Code</option>
-        </select></label>
-      <label class="campo">Esforço
-        <select id="cfgEsforco">
-          <option value="low">Baixo (rápido e econômico)</option>
-          <option value="medium">Médio (recomendado)</option>
-          <option value="high">Alto (cenas importantes, regras difíceis)</option>
-          <option value="xhigh">Muito alto</option>
-          <option value="max">Máximo</option>
-          <option value="">Padrão do Claude Code</option>
-        </select></label>
-      <div class="nota">Quanto mais esforço, mais o modelo pensa antes de narrar, e mais limite gasta.</div>
-    </div>
-
-    <div id="blocoDeepseek" hidden>
-      <label class="campo">Modelo
-        <input type="text" id="cfgModeloDeepseek" list="modelosDeepseek" placeholder="deepseek-chat">
-        <datalist id="modelosDeepseek">
-          <option value="deepseek-chat">
-          <option value="deepseek-reasoner">
-        </datalist></label>
-      <div class="nota">deepseek-chat: rápido e barato. deepseek-reasoner: pensa mais antes de responder (mais lento).</div>
-      <label class="campo">Chave da API
-        <input type="password" id="cfgChave" autocomplete="off" placeholder="sk-..."></label>
-      <div class="nota" id="notaChave"></div>
-    </div>
-
-    <div class="so-grupo">
-      <label class="campo">Senha da mesa (modo grupo)
+    <details class="cfg-sec so-grupo">
+      <summary><span class="ic">👥</span><span>Grupo<small>Senha da mesa e prazo da rodada</small></span></summary>
+      <label class="campo">Senha da mesa
         <input type="text" id="cfgSenha" autocomplete="off" minlength="4"></label>
-      <div class="nota">É o que os amigos digitam para entrar. Mudar não derruba quem já entrou.</div>
+      <div class="nota">O que os amigos digitam para entrar. Mudar não derruba quem já entrou.</div>
       <label class="campo">Prazo da rodada
         <select id="cfgPrazo">
           <option value="0">sem prazo (espera todos declararem)</option>
@@ -1350,14 +1319,90 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
           <option value="300">5 minutos depois da primeira ação</option>
           <option value="600">10 minutos depois da primeira ação</option>
         </select></label>
-      <div class="nota">Com prazo, a rodada fecha sozinha mesmo que alguém não tenha declarado (o personagem dele fica parado na cena).</div>
-    </div>
+      <div class="nota">Com prazo, a rodada fecha sozinha; quem não declarou fica parado na cena.</div>
+    </details>
 
-    <h3>MODELOS DE IA LOCAL</h3>
-    <div class="nota">Voz do Narrador e microfone rodam no seu PC. Baixe uma vez; depois funcionam sem internet.
-      O download continua mesmo se você fechar esta janela.</div>
-    <div id="modelos"><div class="nota">Verificando…</div></div>
-    <div id="modelosLog"></div>
+    <details class="cfg-sec">
+      <summary><span class="ic">🖼</span><span>Ilustrações<small>Imagens geradas junto com a narração</small></span></summary>
+      <label class="chave"><input type="checkbox" id="cfgIlustra"><span class="trilho"></span>
+        <span class="txt">Ilustrações geradas<small>Uma ilustração em preto e branco, %%ILUSTRA_CLIMA%%.</small></span></label>
+      <div class="sub-cfg" id="blocoIlustra">
+        <label class="campo">Quem desenha
+          <select id="cfgGerador">
+            <option value="pollinations">Pollinations: IA de imagem, pela internet (mais realista)</option>
+            <option value="claude">O próprio Narrador (Claude) desenha: nada sai para fora</option>
+          </select></label>
+        <div id="blocoPollinations">
+          <div class="nota">A descrição da cena (em inglês) vai para o Pollinations. De graça: uma imagem a cada 45 s, no máximo.</div>
+          <label class="campo">Chave do Pollinations (opcional, sem espera)
+            <input type="password" id="cfgChaveImg" autocomplete="off" placeholder="deixe em branco para usar de graça"></label>
+        </div>
+        <div id="blocoDesenho">
+          <label class="campo">Estilo do desenho
+            <select id="cfgEstiloDesenho">
+              <option value="pontilhismo">Pontilhismo (pontos de tinta)</option>
+              <option value="quadradinhos">Quadradinhos (planilha preenchida)</option>
+              <option value="caracteres">Caracteres de teclado</option>
+              <option value="traco">Traço de tinta (o desenho como saiu)</option>
+            </select></label>
+          <div class="nota">Gasta mais limite e deixa a resposta uns segundos mais lenta.</div>
+        </div>
+        <label class="campo">Quando
+          <select id="cfgFreqImg">
+            <option value="sempre">Em toda resposta do Narrador</option>
+            <option value="cenas">Só em cenas novas e momentos marcantes</option>
+          </select></label>
+      </div>
+    </details>
+
+    <details class="cfg-sec">
+      <summary><span class="ic">🗣</span><span>Voz e trilha<small>Voz do Narrador e música no PC</small></span></summary>
+      <label class="chave"><input type="checkbox" id="cfgVoz"><span class="trilho"></span>
+        <span class="txt">Voz do Narrador<small>Lê a narração e as falas dos personagens em voz alta.</small></span></label>
+      <div id="blocoVoz">
+        <label class="campo">De onde vem a voz
+          <select id="cfgVozProvedor">
+            <option value="openai">Internet: OpenAI (recomendado: ótima e barata)</option>
+            <option value="elevenlabs">Internet: ElevenLabs (a mais natural, mais cara)</option>
+            <option value="local">Deste PC: IA local (sem internet, mais robótica)</option>
+          </select></label>
+        <div id="blocoVozNuvem">
+          <div class="nota">Toca no navegador de cada jogador (no celular também). O serviço cobra por texto falado, na conta da chave.</div>
+          <div id="blocoVozOpenai">
+            <label class="campo">Chave da OpenAI
+              <input type="password" id="cfgChaveOpenai" autocomplete="off" placeholder="sk-..."></label>
+            <div class="nota" id="notaChaveOpenai"></div>
+          </div>
+          <div id="blocoVozEleven" hidden>
+            <label class="campo">Chave da ElevenLabs
+              <input type="password" id="cfgChaveEleven" autocomplete="off" placeholder="sk_..."></label>
+            <div class="nota" id="notaChaveEleven"></div>
+            <label class="campo">Modelo
+              <select id="cfgModeloEleven">
+                <option value="eleven_multilingual_v2">Multilingual v2 (estável, recomendado)</option>
+                <option value="eleven_v3">v3 (mais expressivo: sussurros, risadas, suspiros)</option>
+                <option value="eleven_flash_v2_5">Flash v2.5 (mais rápido e barato)</option>
+              </select></label>
+          </div>
+          <label class="campo">Voz do Narrador
+            <select id="cfgVozNarrador"></select></label>
+          <div class="nota" id="notaVozNarrador">Os NPCs ganham vozes próprias sozinhos, sempre a mesma para cada um.</div>
+        </div>
+        <div class="nota" id="blocoVozLocal" hidden>Roda e toca só no seu PC (no grupo, compartilhe o áudio numa chamada).
+          Precisa do modelo de voz (em Modelos de IA local).</div>
+      </div>
+      <label class="chave"><input type="checkbox" id="cfgTrilhaPC"><span class="trilho"></span>
+        <span class="txt">Tocar a trilha também no PC<small>Desligue quando jogar de outro lugar (pelo celular).</small></span></label>
+    </details>
+
+    <details class="cfg-sec">
+      <summary><span class="ic">💾</span><span>Modelos de IA local<small>Voz e microfone offline, no seu PC</small></span></summary>
+      <label class="chave"><input type="checkbox" id="cfgMic"><span class="trilho"></span>
+        <span class="txt">Microfone no PC com Whisper (F9)<small>F9 para falar, F9 de novo para enviar. Mais simples: o botão 🎤 ao lado da caixa de texto (Chrome e Edge).</small></span></label>
+      <div class="nota">Baixe uma vez; depois funcionam sem internet. O download continua mesmo se você fechar esta janela.</div>
+      <div id="modelos"><div class="nota">Verificando…</div></div>
+      <div id="modelosLog"></div>
+    </details>
     <div id="versaoMesa"></div>
     </div>
 
@@ -2483,6 +2528,7 @@ setInterval(() => {                         /* contagem do prazo da rodada (conf
   const seg = Math.max(0, Math.round((prazoFim - Date.now()) / 1000));
   s.textContent = Math.floor(seg / 60) + ":" + String(seg % 60).padStart(2, "0");
 }, 500);
+const NADA = "— nada a declarar —";       /* o mesmo texto do servidor (botão "Nada a declarar") */
 function renderRodada(r) {
   const el = $("#rodada");
   const on = r.jogadores.filter(p => p.online);
@@ -2496,24 +2542,27 @@ function renderRodada(r) {
   minhas = {};
   r.acoes.filter(a => EU && a.nome === EU.nome).forEach(a => { minhas[a.privado ? "privada" : "publica"] = a; });
   const declarei = !!(minhas.publica || minhas.privada);
+  AVISO.rodada(r, declarei);
   el.innerHTML = `<div class="linha1"><span class="titulo">RODADA ${r.numero}</span><span class="status">${esc(status)}${prazoFim ? ' · fecha em <span class="prazo"></span>' : ""}</span>
-      ${declarei ? '<span class="meu">✓ sua ação</span>' : ""}
+      ${declarei ? `<span class="meu">✓ ${minhas.publica && minhas.publica.texto === NADA && !minhas.privada ? "você passou" : "sua ação"}</span>` : ""}
+      ${!declarei && EU ? '<button type="button" class="sec" id="btNada" title="Passar a vez: seu personagem não faz nada de novo nesta rodada, e a rodada não fica esperando por você">Nada a declarar</button>' : ""}
       ${EU && EU.anfitriao && !r.narrando && r.acoes.length ? '<button type="button" id="btFechar">Fechar rodada</button>' : ""}
       ${EU && EU.anfitriao && r.narrando ? '<button type="button" class="sec" id="btParar">Parar o Narrador</button>' : ""}
       <span class="caret" aria-hidden="true">▾</span></div>
     <div class="pessoas">${r.jogadores.map(p => `<span class="pessoa ${p.declarou ? "ok" : ""} ${p.online ? "" : "fora"}"
       title="${p.online ? "" : "fora da mesa"}">${p.declarou ? "✓ " : ""}${esc(p.nome)}${p.personagem ? " · " + esc(p.personagem) : ""}${p.anfitriao ? " ★" : ""}</span>`).join("")}</div>
     ${r.acoes.length ? `<div class="acoes">${r.acoes.map(a => `<div class="acao"><b>${esc(a.nome)}${a.personagem ? " (" + esc(a.personagem) + ")" : ""}:</b>
-      ${a.privado && !a.texto ? "🔒 ação privada" : (a.privado ? "🔒 " : "") + esc(a.texto)}${a.fdv ? '<span class="opc" title="%%OPC1_TITULO%%">%%OPC1_ICONE%%</span>' : ""}${a.esp ? '<span class="opc" title="%%OPC2_TITULO%%">%%OPC2_ICONE%%</span>' : ""}
+      ${a.privado && !a.texto ? "🔒 ação privada" : !a.privado && a.texto === NADA ? '<i class="nada">nada a declarar</i>' : (a.privado ? "🔒 " : "") + esc(a.texto)}${a.fdv ? '<span class="opc" title="%%OPC1_TITULO%%">%%OPC1_ICONE%%</span>' : ""}${a.esp ? '<span class="opc" title="%%OPC2_TITULO%%">%%OPC2_ICONE%%</span>' : ""}
       ${EU && a.nome === EU.nome ? `<a data-acao="editar" data-priv="${a.privado ? 1 : 0}">editar</a><a data-acao="retirar" data-priv="${a.privado ? 1 : 0}">retirar</a>` : ""}</div>`).join("")}</div>` : ""}`;
   el.querySelector(".linha1").onclick = e => { if (!e.target.closest("button")) el.classList.toggle("aberta"); };
   montarCochicho(r.jogadores);
   const f = $("#btFechar"); if (f) f.onclick = async () => { const j = await (await api("/api/fechar-rodada", { method: "POST", body: "{}" })).json(); if (j.erro) alertaRodada(j.erro); };
+  const nada = $("#btNada"); if (nada) nada.onclick = () => { AVISO.limpar(); postar("/api/declarar", { nada: true }); };
   const p = $("#btParar"); if (p) p.onclick = () => api("/api/parar", { method: "POST", body: "{}" });
   el.querySelectorAll("[data-acao]").forEach(a => a.onclick = () => {
     const priv = a.dataset.priv === "1";
     if (a.dataset.acao === "retirar") postar("/api/declarar", { texto: "", privado: priv });
-    else { const x = minhas[priv ? "privada" : "publica"]; campo.value = x ? x.texto : ""; $("#privada").checked = priv;
+    else { const x = minhas[priv ? "privada" : "publica"]; campo.value = x && x.texto !== NADA ? x.texto : ""; $("#privada").checked = priv;
       $("#usaFdv").checked = !!(x && x.fdv); $("#usaEsp").checked = !!(x && x.esp); marcarOpcTeste(); tipoEnvio("acao"); ajustar(); campo.focus(); rotuloEnviar();
       el.classList.remove("aberta"); }
   });
@@ -2525,11 +2574,18 @@ function rotuloEnviar() {
   const t = tipoEnvio();
   $("#enviar").textContent = t === "mesa" ? "Falar" : t === "cochicho" ? "Cochichar"
     : (minhas[$("#privada").checked ? "privada" : "publica"] ? "Substituir" : "Declarar");
+  if (t === "acao" && !document.body.classList.contains("sua-vez"))
+    campo.placeholder = $("#privada").checked ? "🔒 Ação privada (só o Narrador lê)…"
+      : MOVEL.matches ? "O que você faz?" : "O que o seu personagem faz nesta rodada?";
 }
 /* cochicho: a lista de para quem (os outros jogadores na mesa) */
 let JOGADORES_MESA = [];
 function montarCochicho(jogs) {
   JOGADORES_MESA = (jogs || []).filter(p => !EU || p.nome !== EU.nome);
+  /* com dois jogadores, a conversa da mesa já basta: o cochicho só aparece a partir de três */
+  const poucos = JOGADORES_MESA.filter(p => p.online).length < 2;
+  $("#rotCochicho").hidden = poucos;
+  if (poucos && document.querySelector("input[name=tipoEnvio]:checked").value === "cochicho") tipoEnvio("acao");
   const sel = $("#cochichoPara"), antes = sel.value;
   const chave = JSON.stringify(JOGADORES_MESA.map(p => [p.nome, p.personagem, p.online]));
   if (sel.dataset.k === chave) return;
@@ -3075,7 +3131,11 @@ function novidade() {
   if (MOVEL.matches && vista !== "Cena") $("#navCena .ponto").hidden = false;
   if (document.hidden) document.title = "● " + TITULO;
 }
-function narracaoTerminou() { if (!document.hidden) vibrar([35, 70, 35]); }
+function narracaoTerminou() {
+  if (!document.hidden) vibrar([35, 70, 35]);
+  if (GRUPO) AVISO.esperaVez = true;      /* a rodada nova chega logo depois: lá se vê se falta a sua ação */
+  else AVISO.vez();
+}
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { document.title = TITULO; manterTela(); } });
 caixaMsgs.addEventListener("scroll", () => { if (!$("#novidades").hidden && noFim()) $("#novidades").hidden = true; }, { passive: true });
 $("#novidades").addEventListener("click", () => rolar(true));
@@ -3136,6 +3196,96 @@ $("#prefTela").addEventListener("change", e => {
 });
 $("#prefVibrar").addEventListener("change", e => { PREF.vibrar = e.target.checked; salvarPref(); if (PREF.vibrar) vibrar(30); });
 document.addEventListener("click", manterTela, { once: true });   // alguns navegadores só deixam depois do primeiro toque
+
+/* avisos (neste aparelho): sua vez de agir, alguém declarou, todos declararam. Sons gerados aqui mesmo, sem arquivos */
+const AVISO = {
+  ctx: null, ant: null, esperaVez: false, pisca: null, prazo: null, holder: "",
+  ligado(k) { return PREF[k] !== false; },
+  preparar() {
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!this.ctx && C) { try { this.ctx = new C(); } catch (e) {} }
+    if (this.ctx && this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+  },
+  /* notas: [frequência, início (s), duração (s)]; cada uma com um harmônico suave, como um sino */
+  tocar(notas) {
+    if (document.hidden) return;                       /* fora da tela: sem som (o título da aba ainda chama) */
+    this.preparar(); const c = this.ctx; if (!c) return;
+    const vol = Math.max(0, Math.min(100, PREF.somVol ?? 60)) / 100 * .3; if (!vol) return;
+    const t0 = c.currentTime + .03;
+    notas.forEach(([f, ini, dur]) => [[f, 1], [f * 2.01, .25]].forEach(([fr, peso]) => {
+      const o = c.createOscillator(), g = c.createGain(), t = t0 + ini;
+      o.type = "sine"; o.frequency.value = fr;
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol * peso, t + .012);
+      g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + .05);
+    }));
+  },
+  somDeclarou() { this.tocar([[1046.5, 0, .45]]); },
+  somTodos() { this.tocar([[523.25, 0, .7], [659.25, .13, .7], [783.99, .26, .7], [1046.5, .39, 1.1]]); },
+  somVez() { this.tocar([[587.33, 0, .35], [880, .2, .9]]); },
+  /* chamado a cada atualização da rodada (modo grupo) */
+  rodada(r, declarei) {
+    const quem = new Set(r.jogadores.filter(p => p.declarou).map(p => p.nome));
+    const ant = this.ant; this.ant = { numero: r.numero, quem, auto: !!r.auto };
+    if (declarei) this.limpar();
+    if (this.esperaVez && !r.narrando) { this.esperaVez = false; if (!declarei) this.vez(); }
+    if (!ant || ant.numero !== r.numero) return;          /* primeira carga ou rodada nova: nada a avisar */
+    if (r.auto && !ant.auto) { if (this.ligado("somTodos")) { this.somTodos(); vibrar([30, 60, 30, 60, 30]); } return; }
+    const novos = [...quem].filter(n => !ant.quem.has(n) && (!EU || n !== EU.nome));
+    if (novos.length && this.ligado("somDeclarou")) { this.somDeclarou(); vibrar(25); }
+  },
+  /* sua vez: som, a caixa de texto piscando e o título da aba chamando */
+  vez() {
+    if (!this.ligado("somVez")) return;
+    this.somVez();
+    if (!document.body.classList.contains("sua-vez")) this.holder = campo.placeholder;
+    document.body.classList.add("sua-vez"); campo.placeholder = "⚔ Sua vez! O que você faz?";
+    clearTimeout(this.prazo); this.prazo = setTimeout(() => this.limpar(), 90000);
+    clearInterval(this.pisca);
+    if (document.hidden) { let i = 0; this.pisca = setInterval(() => { document.title = i++ % 2 ? TITULO : "⚔ Sua vez!"; }, 1000); }
+  },
+  limpar() {
+    clearInterval(this.pisca); clearTimeout(this.prazo); this.pisca = null;
+    if (document.body.classList.contains("sua-vez")) {
+      document.body.classList.remove("sua-vez"); campo.placeholder = this.holder || campo.placeholder;
+      if (GRUPO) rotuloEnviar();
+    }
+  },
+};
+document.addEventListener("pointerdown", () => AVISO.preparar(), { capture: true, passive: true });  /* o som só destrava com um toque */
+campo.addEventListener("focus", () => AVISO.limpar());
+campo.addEventListener("input", () => AVISO.limpar());
+document.addEventListener("visibilitychange", () => { if (!document.hidden && AVISO.pisca) { clearInterval(AVISO.pisca); AVISO.pisca = null; document.title = TITULO; } });
+[["#cfgSomVez", "somVez"], ["#cfgSomDeclarou", "somDeclarou"], ["#cfgSomTodos", "somTodos"]].forEach(([id, k]) => {
+  $(id).checked = AVISO.ligado(k);
+  $(id).addEventListener("change", e => { PREF[k] = e.target.checked; salvarPref(); if (e.target.checked) AVISO[k](); });
+});
+$("#cfgSomVol").value = PREF.somVol ?? 60;
+$("#cfgSomVol").addEventListener("input", e => { PREF.somVol = +e.target.value; salvarPref(); });
+$("#cfgSomVol").addEventListener("change", () => AVISO.somDeclarou());
+$("#cfgSomTestar").addEventListener("click", () => { AVISO.somVez(); setTimeout(() => AVISO.somDeclarou(), 1300); setTimeout(() => AVISO.somTodos(), 2300); });
+
+/* celular: as pílulas (ação, mesa, cochicho, privada, testes) mostram só o ícone quando desmarcadas, e somem
+   enquanto você só lê a cena; voltam ao tocar na caixa de texto */
+document.querySelectorAll("#barraEnvio label").forEach(l => {
+  const n = [...l.childNodes].find(x => x.nodeType === 3 && x.textContent.trim());
+  const m = n && n.textContent.trim().match(/^(\S+)\s+(.+)$/u);
+  if (!m) return;
+  const ic = document.createElement("span"), rot = document.createElement("span");
+  ic.className = "ic"; ic.textContent = m[1]; rot.className = "rot"; rot.textContent = m[2];
+  n.replaceWith(ic, rot);
+});
+let tocandoEntrada = false, focadoAntes = false;
+$("#entrada").addEventListener("pointerdown", () => { tocandoEntrada = true; focadoAntes = document.activeElement === campo; });
+document.addEventListener("pointerup", () => setTimeout(() => { tocandoEntrada = false; }, 400));
+$("#entrada").addEventListener("focusin", () => document.body.classList.add("compondo"));
+$("#entrada").addEventListener("focusout", () => setTimeout(() => {
+  if (tocandoEntrada || $("#entrada").contains(document.activeElement) || campo.value.trim()) return;
+  document.body.classList.remove("compondo");
+}, 200));
+$("#barraEnvio").addEventListener("click", e => {    /* escolher o modo não fecha o teclado de quem já estava escrevendo */
+  if (e.target.closest("label") && focadoAntes && MOVEL.matches) setTimeout(() => campo.focus(), 0);
+});
 
 /* explicações no toque: um toque num termo (narração, ficha, cena do topo) abre a explicação embaixo; outro toque fecha */
 let alvoDica = null;
@@ -3207,12 +3357,15 @@ const VOZ = {
     this.tocar();
   },
   tocar() {
+    if (document.hidden) return;                       /* fora da tela: espera voltar */
     if (this.tocando || !this.ligada() || !this.el || this.idx >= this.partes.length) return;
     this.tocando = true;
     this.el.src = this.partes[this.idx];
     this.el.play().catch(() => { this.tocando = false; this.mostrarAviso("Toque na página para ouvir a voz do Narrador."); });
   },
-  parar() { if (this.el) { try { this.el.pause(); } catch (e) {} } this.tocando = false; },
+  parar() { if (this.el) { try { this.el.pause(); } catch (e) {} } this.tocando = false; this.fora = false; },
+  pausarFora() { if (this.el && this.tocando && !this.el.paused) { this.el.pause(); this.fora = true; } },
+  voltarFora() { if (this.fora) { this.fora = false; this.el.play().catch(() => {}); } else this.tocar(); },
   ligar(sim) { PREF.voz = sim; salvarPref(); if (sim) { this.preparar(); this.tocar(); } else { this.parar(); this.idx = this.partes.length; } },
   mostrarAviso(txt) {
     if (!this.aviso) {
@@ -3330,11 +3483,11 @@ const MIC = {
     this.rec = rec; this.botao = botao; botao.classList.add("ouvindo"); vibrar(20);
   },
   parar() { if (this.rec) { try { this.rec.stop(); } catch (e) {} } },
-  /* "Corrigir transcrição" (⚙): o Claude ajeita o que foi ditado (pontuação, palavras, nomes; ou deixa conciso) */
+  /* "Deixar resposta mais concisa" (⚙): o Claude ajeita o que foi ditado (pontuação, palavras, nomes) e enxuga */
   corrigindo: false,
   async corrigirFala(botao, alvo, base, dito) {
-    const op = { pontuacao: !!PREF.corrPont, nomes: !!PREF.corrNomes, conciso: !!PREF.corrConciso };
-    if (!op.pontuacao && !op.nomes && !op.conciso) return;
+    if (PREF.conciso === false) return;
+    const op = { conciso: true };
     const cru = alvo.value;
     this.corrigindo = true; alvo.readOnly = true; botao.disabled = true; botao.classList.add("corrigindo"); botao.textContent = "✎";
     try {
@@ -3351,16 +3504,12 @@ const MIC = {
     }
   },
 };
-/* opções da correção (neste aparelho). "Mais conciso" já faz as outras duas: com ela ligada, elas ficam travadas e marcadas */
+/* "Deixar resposta mais concisa" (neste aparelho): ligada por padrão; já acerta pontuação, palavras e nomes */
 function mostrarCorrecao() {
-  const c = !!PREF.corrConciso;
-  $("#cfgCorrConciso").checked = c;
-  $("#cfgCorrPont").checked = c || !!PREF.corrPont; $("#cfgCorrNomes").checked = c || !!PREF.corrNomes;
-  $("#cfgCorrPont").disabled = $("#cfgCorrNomes").disabled = c;
+  $("#cfgCorrConciso").checked = PREF.conciso !== false;
   $("#blocoCorrecao").hidden = !MIC.Rec;
 }
-[["#cfgCorrPont", "corrPont"], ["#cfgCorrNomes", "corrNomes"], ["#cfgCorrConciso", "corrConciso"]].forEach(([id, k]) =>
-  $(id).addEventListener("change", e => { PREF[k] = e.target.checked; salvarPref(); mostrarCorrecao(); }));
+$("#cfgCorrConciso").addEventListener("change", e => { PREF.conciso = e.target.checked; salvarPref(); });
 document.querySelectorAll("button.mic").forEach(b => {
   b.hidden = !MIC.Rec;
   b.addEventListener("click", () => MIC.iniciar(b));
@@ -3375,7 +3524,21 @@ const TRILHA = {
   /* aberta no próprio PC da mesa: quem toca é o tocador do PC (trilha.py), não o navegador. O botão, a chave e o
      volume daqui ligam, desligam e ajustam esse tocador (a opção "Tocar a trilha também no PC") */
   pc: null, volPC: 18, _tv: null,
-  doPC(c) { this.pc = c.trilha_no_pc !== false; this.volPC = Math.round((+c.trilha_volume || 0) * 100); this.atualizar(); },
+  doPC(c) {
+    this.pc = c.trilha_no_pc !== false; this.volPC = Math.round((+c.trilha_volume || 0) * 100); this.atualizar();
+    /* a página pode ter fechado fora da tela, com o tocador do PC pausado: ao abrir, ele volta */
+    if (!this.pcVisto) { this.pcVisto = true; if (!document.hidden) postar("/api/trilha-pausa", { pausar: false }).catch(() => {}); }
+  },
+  pausarFora() {
+    this.els.forEach((a, i) => { if (!a.paused) { a.fora = i === this.atual; a.pause(); } });
+    if (NO_PC && this.pc) postar("/api/trilha-pausa", { pausar: true }).catch(() => {});
+  },
+  voltarFora() {
+    if (NO_PC && this.pc !== null) { postar("/api/trilha-pausa", { pausar: false }).catch(() => {}); return; }
+    if (this.ctx && this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+    this.els.forEach(a => { if (a.fora) { a.fora = false; a.play().catch(() => {}); } });
+    this.atualizar();
+  },
   ligada() { return NO_PC && this.pc !== null ? this.pc : !!PREF.trilha; },
   vol() { return Math.max(0, Math.min(100, +PREF.trilhaVol || 0)) / 100; },
   temMusica() { return !!(this.estado && this.estado.faixas && this.estado.faixas.length); },
@@ -3417,6 +3580,7 @@ const TRILHA = {
     if (chave === this.chave || !this.destravado) return;
     this.chave = chave;
     if (!chave) { this.silenciar(); return; }
+    if (document.hidden) { this.chave = ""; return; }  /* clima novo fora da tela: começa quando a página voltar */
     this.fila = [...this.estado.faixas].sort(() => Math.random() - .5); this.pos = 0;
     this.tocar(this.fila[0]);
   },
@@ -3475,6 +3639,15 @@ GESTOS_SOM.forEach(ev => document.addEventListener(ev, e => {
   else if (TRILHA.ctx && TRILHA.ctx.state === "suspended") TRILHA.ctx.resume().catch(() => {});   /* o celular suspendeu o som (tela apagada, outra aba) */
 }, { capture: true, passive: true }));
 $("#cfgTrilha").addEventListener("change", e => TRILHA.ligar(e.target.checked));
+/* fora da tela (outra aba, navegador minimizado, outro aplicativo no celular): trilha, voz e avisos ficam mudos
+   e voltam de onde pararam quando a mesa volta a ser a tela principal */
+let SOM_FORA = false;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden === SOM_FORA) return;
+  SOM_FORA = document.hidden;
+  if (SOM_FORA) { TRILHA.pausarFora(); VOZ.pausarFora(); }
+  else { TRILHA.voltarFora(); VOZ.voltarFora(); }
+});
 $("#cfgTrilhaPC").addEventListener("change", e => { if (NO_PC && TRILHA.pc !== null) { TRILHA.pc = e.target.checked; $("#cfgTrilha").checked = e.target.checked; TRILHA.atualizar(); } });
 $("#cfgVolume").addEventListener("input", e => { PREF.trilhaVol = +e.target.value; $("#cfgVolumeNum").textContent = PREF.trilhaVol + "%"; TRILHA.volume(); salvarPref(); });
 function aplicarIlustra() { document.body.classList.toggle("sem-ilustra", !PREF.ilustra); }

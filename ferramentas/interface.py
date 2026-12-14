@@ -1161,6 +1161,9 @@ def restaurar_rodada():
     ajustar_prazo()
 
 
+NADA_A_DECLARAR = "— nada a declarar —"   # botão "Nada a declarar": o jogador passa a vez e a rodada não fica esperando por ele
+
+
 def declarar(nome, texto, privado, fdv=False, esp=False):
     """Declara (ou, com texto vazio, retira) a ação pública ou a privada de `nome` nesta rodada.
     fdv/esp: se a ação pedir um teste, o jogador já disse se gasta Força de Vontade e se a especialização vale
@@ -1260,6 +1263,10 @@ def montar_pedido(num, acoes, recados=()):
     for n, a, privado in acoes_da_rodada(acoes):
         quem = f"{n} ({a['personagem']})" if a["personagem"] else n
         priv = " [PRIVADA: só o Narrador e este jogador sabem]" if privado else ""
+        if not privado and a["publica"] == NADA_A_DECLARAR:
+            linhas.append(f"- {quem}: nada a declarar nesta rodada (passou a vez: o personagem segue na cena, reagindo "
+                          "naturalmente, sem ação nova; não decida nada importante por ele)")
+            continue
         linhas.append(f"- {quem}{priv}: {a['privada'] if privado else a['publica']}{texto_opcoes(a, privado)}")
     faltou = [n for n, j in jogadores.items() if online(j) and n not in acoes]
     if faltou:
@@ -2472,7 +2479,7 @@ def perguntar_duvida(nome, texto, escrever):
 
 # ------------------------------------------------ correção da transcrição do microfone 🎤
 # O reconhecimento de voz do navegador devolve o texto cru: sem pontuação, com palavras e nomes trocados. Se o jogador
-# ligou "Corrigir transcrição" (⚙, neste aparelho), a página manda o que ele ditou e um Claude rápido devolve corrigido,
+# ligou "Deixar resposta mais concisa" (⚙, neste aparelho; vem ligada), a página manda o que ele ditou e um Claude rápido devolve corrigido,
 # usando como contexto só o que aquele jogador pode ver: as últimas mensagens da cena (sem as partes privadas dos
 # outros), as notas e os itens dele, o local e os nomes dos personagens. Nunca os arquivos com segredos do Narrador.
 
@@ -3084,6 +3091,10 @@ class Manipulador(BaseHTTPRequestHandler):
         if caminho == "/api/modelos":
             self.responder(200, baixar_modelo(str(corpo.get("componente", ""))))
             return
+        if caminho == "/api/trilha-pausa":       # a página do PC saiu da tela (outra aba, minimizada): pausa o tocador
+            trilha.enviar({"cmd": "pausar", "sim": bool(corpo.get("pausar"))}, espera=1.0)
+            self.responder(200, {"ok": True})
+            return
         if caminho == "/api/config":
             trocou, aviso = salvar_config(corpo)
             self.responder(200, {"ok": True, "trocou_provedor": trocou, "aviso": aviso, "config": config_publica()})
@@ -3269,8 +3280,11 @@ class Manipulador(BaseHTTPRequestHandler):
             return
         anfitriao = jogadores[nome].get("anfitriao")
         if caminho == "/api/declarar":
-            declarar(nome, str(corpo.get("texto") or ""), bool(corpo.get("privado")),
-                     bool(corpo.get("fdv")), bool(corpo.get("esp")))
+            if corpo.get("nada"):
+                declarar(nome, NADA_A_DECLARAR, False)
+            else:
+                declarar(nome, str(corpo.get("texto") or ""), bool(corpo.get("privado")),
+                         bool(corpo.get("fdv")), bool(corpo.get("esp")))
             self.responder(200, {"ok": True})
         elif caminho == "/api/mesa":
             texto = str(corpo.get("texto") or "").strip()
@@ -3339,6 +3353,9 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder(200, {"ok": True})
         elif caminho == "/api/modelos":
             self.responder(200, baixar_modelo(str(corpo.get("componente", ""))))
+        elif caminho == "/api/trilha-pausa":
+            trilha.enviar({"cmd": "pausar", "sim": bool(corpo.get("pausar"))}, espera=1.0)
+            self.responder(200, {"ok": True})
         elif caminho == "/api/config":
             trocou, aviso = salvar_config(corpo)
             self.responder(200, {"ok": True, "trocou_provedor": trocou, "aviso": aviso, "config": config_publica()})

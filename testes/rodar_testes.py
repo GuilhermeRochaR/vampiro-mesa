@@ -416,6 +416,22 @@ def testes_grupo(pasta, env):
             else "Caio acende um cigarro.\n"
         check(sem in pedido, "sem caixinha marcada: o Narrador recebe a ação como veio", pedido)
 
+        secao("Nada a declarar")
+        esperar(lambda: not rodada(srv, T)[0].get("narrando"), 20)
+        n0 = rodada(srv, T)[0]["numero"]
+        srv.req("POST", "/api/declarar", {"texto": "ACAO-ANA-SOZINHA"}, token=T["Ana"])
+        srv.req("POST", "/api/declarar", {"nada": True}, token=T["Bia"])
+        r0 = rodada(srv, T)[0]
+        check(not r0.get("narrando") and any(p["nome"] == "Bia" and p["declarou"] for p in r0["jogadores"]),
+              "quem toca em 'Nada a declarar' já conta como quem declarou", r0)
+        srv.req("POST", "/api/declarar", {"nada": True}, token=T["Caio"])
+        check(esperar(lambda: rodada(srv, T)[0].get("narrando") or rodada(srv, T)[0]["numero"] != n0, 20),
+              "com os outros passando a vez, a rodada fecha sozinha (sem o anfitrião)")
+        esperar(lambda: not rodada(srv, T)[0].get("narrando"), 20)
+        pedido = ultimo_pedido(controle)
+        check("ACAO-ANA-SOZINHA" in pedido and pedido.count("nada a declarar nesta rodada") == 2
+              and "Não declararam" not in pedido, "o Narrador sabe quem passou a vez", pedido)
+
         secao("Painel de combate")
         srv.req("POST", "/api/declarar", {"texto": "COMBATE! Ataco o capanga."}, token=T["Ana"])
         srv.req("POST", "/api/declarar", {"texto": "Eu também."}, token=T["Bia"])
