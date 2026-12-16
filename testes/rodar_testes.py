@@ -15,6 +15,7 @@ Sai com código 0 se tudo passou, 1 se algo falhou.
 import json
 import os
 import pathlib
+import re
 import shutil
 import socket
 import subprocess
@@ -58,7 +59,7 @@ def montar_mesa():
     pasta = pathlib.Path(tempfile.mkdtemp(prefix=f"{sistema.ID}-teste-"))
     (pasta / "ferramentas").mkdir()
     for f in (RAIZ / "ferramentas").iterdir():
-        if f.is_file() and f.suffix in (".py", ".html", ".js", ".css") or f.name == "vozes.json":
+        if f.is_file() and f.suffix in (".py", ".html", ".js", ".css"):
             shutil.copy2(f, pasta / "ferramentas" / f.name)
     shutil.copytree(RAIZ / "modelos", pasta / "modelos")
     shutil.copy2(RAIZ / "CLAUDE.md", pasta / "CLAUDE.md")
@@ -71,7 +72,7 @@ def montar_mesa():
     (camp / "cronica.md").write_text("# Crônica de teste\n\nRecife, 2026. Campanha inventada para os testes.\n",
                                      encoding="utf-8")
     (camp / "estado-atual.md").write_text(
-        "# Estado atual\n\n- Sessão atual: 1\n- Voz: DESLIGADA\n- Trilha sonora: DESLIGADA\n"
+        "# Estado atual\n\n- Sessão atual: 1\n- Trilha sonora: DESLIGADA\n"
         f"- {sistema.CAMPO_TEMPO}: sexta, 1/1/2027, 22h\n- Local: Cais do Apolo\n- Quem está em cena: todos\n",
         encoding="utf-8")
     for nome in ("npcs.md", "locais.md", "pontas-soltas.md"):
@@ -80,7 +81,7 @@ def montar_mesa():
     for s in (".sessao-grupo", ".sessao-interface"):
         (camp / s).write_text("NOVA", encoding="utf-8")                   # nunca retoma uma conversa de verdade
     config = {"provedor": "claude", "modelo_claude": "sonnet", "esforco": "medium", "senha_grupo": SENHA,
-              "chave_anfitriao": CHAVE, "voz_narrador": False, "microfone": False, "ilustracoes": False,
+              "chave_anfitriao": CHAVE, "ilustracoes": False,
               "trilha_no_pc": False, "nova_conversa_ao_iniciar": False, "prazo_rodada": 0}
     (pasta / "ferramentas" / "config-interface.json").write_text(json.dumps(config), encoding="utf-8")
     return pasta
@@ -100,7 +101,9 @@ def preparar_narrador_falso(pasta):
         sh.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{falso}" "$@"\n', encoding="utf-8")
         sh.chmod(0o755)
     env = dict(os.environ, PATH=str(bino) + os.pathsep + os.environ.get("PATH", ""), FAKE_DIR=str(controle),
-               PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
+               PYTHONIOENCODING="utf-8", PYTHONUTF8="1", MESA_SEM_IMAGENS_LOCAL="1")
+    for k in ("OPENAI_API_KEY", "DEEPSEEK_API_KEY"):
+        env.pop(k, None)                  # nenhuma chave de verdade nos testes (nem para os serviços falsos)
     achado = shutil.which("claude", path=env["PATH"])
     if not achado or pathlib.Path(achado).parent.resolve() != bino.resolve():
         raise SystemExit(f"PARANDO: o `claude` encontrado seria {achado}, não o Narrador falso. "
@@ -367,6 +370,14 @@ def testes_grupo(pasta, env):
         check(st == 400, "um personagem por jogador: a Bia não cria outro com o dela vivo", r)
         st, e = srv.req("GET", "/api/estado", token=T["Bia"])
         check(e.get("ficha") and e["ficha"]["nome"] == "Teste Bia", "o painel mostra a ficha da Bia")
+        st, v = srv.req("POST", "/api/visual", {"arquivo": "teste-ana.md", "acao": "salvar", "descricao": "careca"}, token=T["Bia"])
+        check(st == 403, "a Bia não mexe no visual do personagem da Ana", v)
+        st, v = srv.req("POST", "/api/visual", {"arquivo": "teste-bia.md", "acao": "salvar",
+                                                "descricao": "Olhos verdes e jaqueta jeans."}, token=T["Bia"])
+        check(st == 200 and v.get("pode_editar") and "jaqueta" in v.get("descricao", ""), "a Bia descreve a aparência do dela", v)
+        st, v = srv.req("GET", "/api/visual?arquivo=teste-bia.md", token=T["Caio"])
+        check(st == 200 and not v.get("pode_editar") and "jaqueta" in v.get("descricao", ""),
+              "os outros veem o visual, mas não mexem")
 
         ouv = {n: Ouvinte(srv, t) for n, t in T.items()}
         time.sleep(1)
@@ -610,6 +621,8 @@ def testes_grupo(pasta, env):
 
 def testes_solo(pasta, env):
     controle = pathlib.Path(env["FAKE_DIR"])
+    api = ApiOpenAIFalsa()                                     # OpenAI falsa (imagens)
+    env = dict(env, MESA_OPENAI_URL=api.url)
     srv = Servidor(pasta, env, grupo=False).abrir()
     try:
         secao("Mesa solo")
@@ -679,17 +692,70 @@ def testes_solo(pasta, env):
               "e o painel passa a mostrar o personagem novo", (marca, e.get("ficha")))
         check(srv.req("POST", "/api/criacao-recomecar", {}, headers=M)[0] == 200
               and not srv.req("GET", "/api/criacao")[1].get("mensagens"), "recomeçar apaga a conversa da criação")
+        check("Descrição visual" in ultimo_pedido(controle) or "aparência física" in
+              (controle / "pedidos.log").read_text(encoding="utf-8"), "na criação, o Narrador oferece descrever a aparência")
+
+        secao("🎨 Visual do personagem e ilustrações pela OpenAI (falsa)")
+        cfg_arq = pasta / "ferramentas" / "config-interface.json"
+        cfg = json.loads(cfg_arq.read_text(encoding="utf-8"))
+        cfg.pop("chave_openai", None)                          # sem chave, para o teste a seguir
+        cfg_arq.write_text(json.dumps(cfg), encoding="utf-8")
+        arq = "criada-solo.md"
+        nome_pers = (srv.req("GET", "/api/estado")[1].get("ficha") or {}).get("nome", "")
+        st, v = srv.req("POST", "/api/visual", {"arquivo": arq, "acao": "retrato", "descricao": "cabelo ruivo"}, headers=M)
+        check(st == 400 and "chave da OpenAI" in v.get("erro", ""), "sem a chave da OpenAI, o retrato não sai (e diz o porquê)", v)
+        check(srv.req("POST", "/api/visual", {"arquivo": arq, "acao": "salvar"})[0] == 403,
+              "outro site aberto no navegador não mexe no visual")
+        st, r = srv.req("POST", "/api/config", {"ilustracoes": True, "gerador_imagens": "openai", "chave_openai_img": "sk-teste",
+                                                "qualidade_imagens": "low"}, headers=M)
+        check(st == 200 and r["config"].get("tem_chave_openai") and "sk-teste" not in txt(r), "a OpenAI vira o gerador de imagens", r)
+        desc = "Mulher de 30 anos, cabelo ruivo curto, cicatriz no queixo, casaco de couro verde."
+        st, v = srv.req("POST", "/api/visual", {"arquivo": arq, "acao": "retrato", "descricao": desc}, headers=M)
+        check(st == 200 and v.get("gerando") == "retrato", "o jogador descreve a aparência e pede o retrato", v)
+        check(f"## Descrição visual\n\n{desc}" in (pasta / "personagens" / arq).read_text(encoding="utf-8"),
+              "a descrição entra na ficha (o Narrador lê)")
+        vis = lambda: srv.req("GET", "/api/visual?arquivo=" + arq, headers=M)[1]
+        check(esperar(lambda: vis().get("retrato") and not vis().get("gerando"), 20), "o retrato fica pronto", vis())
+        ger = [x for x in api.pedidos if x["caminho"].endswith("/images/generations")]
+        check(len(ger) >= 2 and ger[0]["corpo"]["model"] == "gpt-image-2.6-flare" and ger[-1]["corpo"]["model"] != "gpt-image-2.6-flare"
+              and ger[-1]["corpo"]["size"] == "1024x1536" and desc in ger[-1]["corpo"]["prompt"]
+              and ger[-1]["corpo"]["quality"] == "low",
+              "sem acesso ao modelo mais novo, a mesa tenta o seguinte; retrato em pé, com a descrição", [g["corpo"] for g in ger])
+        primeiro = vis()["retrato"]
+        with urllib.request.urlopen(srv.base + primeiro, timeout=10) as resp:
+            check(resp.read().startswith(b"\xff\xd8"), "o retrato é servido como imagem")
+        srv.req("POST", "/api/visual", {"arquivo": arq, "acao": "retrato"}, headers=M)
+        check(esperar(lambda: vis().get("retrato") not in ("", primeiro) and not vis().get("gerando"), 20)
+              and srv.req("GET", primeiro)[0] == 404, "não gostou: gera outro (o anterior é apagado)", vis())
+        srv.req("POST", "/api/visual", {"arquivo": arq, "acao": "conceito"}, headers=M)
+        check(esperar(lambda: vis().get("conceito") and not vis().get("gerando"), 20), "confirmado: a arte do personagem fica pronta", vis())
+        ed = [x for x in api.pedidos if x["caminho"].endswith("/images/edits")]
+        corpo = ed[-1]["corpo"]["multipart"] if ed else b""
+        check(b'name="image[]"' in corpo and b"JPEGFALSO" in corpo and b"turnaround" in corpo and b'name="quality"\r\n\r\nhigh' in corpo,
+              "a arte do personagem parte do retrato confirmado (vários ângulos e expressões)", corpo[:400])
+        (controle / "extra.txt").write_text(f"[ilustração: {nome_pers} stands under a broken streetlamp in the rain]", encoding="utf-8")
+        evs = enviar("Olho em volta.")
+        (controle / "extra.txt").unlink()
+        check("arte de referência" in ultimo_pedido(controle), "o Narrador sabe usar o nome dos personagens nas ilustrações")
+        m = re.search(r"⟦img:([0-9a-f]{12})⟧", txt(evs))
+        est = lambda: srv.req("GET", f"/imagens/{m.group(1)}.estado")[1] if m else {}
+        check(m and esperar(lambda: est().get("pronta"), 20) and est().get("tipo") == "jpg",
+              "a ilustração da cena sai pela OpenAI", (est(), txt(evs)[-300:]))
+        pag = srv.req("GET", "/")[1]
+        check(f'class="tom-{sistema.TOM_IMAGEM}"' in pag and "%%TOM" not in pag,
+              f"as ilustrações aparecem no tom da mesa ({sistema.TOM_IMAGEM})")
+        ed = [x for x in api.pedidos if x["caminho"].endswith("/images/edits")]
+        corpo = ed[-1]["corpo"]["multipart"] if ed else b""
+        check(f"image 1 is {nome_pers}".encode() in corpo and b"streetlamp" in corpo,
+              "o personagem que aparece na cena vai com a arte dele como referência", corpo[:600])
     finally:
         srv.derrubar()
 
 
-# ---------------------------------------------------------------- voz do Narrador pela internet
+# ---------------------------------------------------------------- OpenAI falsa (imagens)
 
-class ApiVozFalsa:
-    """Imita a OpenAI (/audio/speech) e a ElevenLabs (/voices, /text-to-speech): devolve um "MP3" com a voz no nome."""
-    VOZES = [{"voice_id": "eleM1", "name": "Rafael", "labels": {"gender": "male"}},
-             {"voice_id": "eleF1", "name": "Luiza", "labels": {"gender": "female"}},
-             {"voice_id": "eleM2", "name": "Otávio", "labels": {"gender": "male"}}]
+class ApiOpenAIFalsa:
+    """Imita a API de imagens da OpenAI (/images/generations e /images/edits): devolve um "JPEG" com o caminho dentro."""
 
     def __init__(self):
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -707,133 +773,70 @@ class ApiVozFalsa:
                 self.end_headers()
                 self.wfile.write(corpo)
 
-            def do_GET(self):
-                if self.path.endswith("/voices") and self.headers.get("xi-api-key") == "xi-teste":
-                    self.responder(200, json.dumps({"voices": api.VOZES}).encode())
-                else:
-                    self.responder(401, b'{"detail":"invalid api key"}')
-
             def do_POST(self):
-                corpo = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
-                chave = self.headers.get("Authorization", "").replace("Bearer ", "") or self.headers.get("xi-api-key", "")
+                bruto = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                if "/images/edits" in self.path:                  # multipart: guarda o corpo cru
+                    corpo = {"multipart": bruto}
+                else:
+                    corpo = json.loads(bruto or b"{}")
+                chave = self.headers.get("Authorization", "").replace("Bearer ", "")
                 api.pedidos.append({"caminho": self.path, "corpo": corpo, "chave": chave})
-                if chave not in ("sk-teste", "xi-teste"):
+                if chave != "sk-teste":
                     self.responder(401, b'{"error":{"message":"Incorrect API key"}}')
                     return
-                voz = corpo.get("voice") or self.path.split("/text-to-speech/")[-1].split("?")[0]
-                self.responder(200, b"ID3FALSO-" + voz.encode(), "audio/mpeg")
+                if "/images/" in self.path:
+                    import base64  # noqa: PLC0415
+                    modelo = corpo.get("model") if isinstance(corpo.get("model"), str) else ""
+                    if modelo == "gpt-image-2.6-flare":           # a conta "não tem" o mais novo: a mesa tenta o próximo
+                        self.responder(400, b'{"error":{"message":"The model gpt-image-2.6-flare does not exist or you do not have access to it."}}')
+                        return
+                    jpeg = b"\xff\xd8\xff\xe0JPEGFALSO" + self.path.encode() + b"\0" * 3000
+                    self.responder(200, json.dumps({"data": [{"b64_json": base64.b64encode(jpeg).decode()}]}).encode())
+                    return
+                self.responder(404, b'{"error":{"message":"not found"}}')
 
         self.srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.url = f"http://127.0.0.1:{self.srv.server_address[1]}/v1"
 
 
-def testes_voz(pasta, env):
-    api = ApiVozFalsa()
-    env = dict(env, MESA_OPENAI_URL=api.url, MESA_ELEVENLABS_URL=api.url)
-    (pasta / "ferramentas" / "vozes.json").write_text(json.dumps({
-        "_motor": "kokoro", "narrador": {"voz": "pm_alex"}, "padrao_npc": {"voz": "pm_santa"},
-        "padrao_npc_feminina": {"voz": "pf_dora"}, "Irmã Celeste": {"voz": "pf_dora"}}), encoding="utf-8")
-    (pasta / "campanha" / "fala.txt").write_text(
-        "[narrador|tenso] A porta range. (pausa) Lá dentro, só o cheiro de cobre.\n"
-        "[Irmã Celeste|sussurro] \"Não acenda a luz.\"\n[Vargas|frio] \"Você chegou tarde.\"\n", encoding="utf-8")
+def testes_config_openai(pasta, env):
     srv = Servidor(pasta, env, grupo=True).abrir()
     aparelhos = {}
-
-    def falar(*args):
-        return subprocess.run([sys.executable, str(pasta / "ferramentas" / "falar.py"), *args], cwd=str(pasta),
-                              env=env, capture_output=True, text=True, encoding="utf-8", timeout=60)
-
-    def fala(quem="Bia"):
-        return (srv.req("GET", "/api/estado", token=T[quem])[1] or {}).get("fala")
-
+    cfg_arq = pasta / "ferramentas" / "config-interface.json"
     try:
         T = {"Ana": entrar(srv, "Ana", aparelhos, anfitriao=True), "Bia": entrar(srv, "Bia", aparelhos)}
-        secao("Voz do Narrador pela internet (OpenAI e ElevenLabs falsas)")
-        st, r = srv.req("POST", "/api/config", {"voz_narrador": True, "voz_provedor": "openai",
-                                                "chave_openai": "sk-teste", "voz_openai_narrador": "onyx"}, token=T["Ana"])
-        check(st == 200, "a anfitriã liga a voz pela OpenAI e cola a chave", r)
-        st, cfg = srv.req("GET", "/api/config", token=T["Ana"])
-        check("sk-teste" not in txt(cfg) and cfg.get("tem_chave_openai") is True and cfg.get("voz_provedor") == "openai",
-              "a chave nunca vai para a página (só o aviso de que existe)", cfg)
-        check("sk-teste" not in txt(srv.req("GET", "/api/config", token=T["Bia"])[1]), "convidado também não vê a chave")
-        check(srv.req("POST", "/api/config", {"voz_provedor": "local"}, token=T["Bia"])[0] == 403,
-              "convidado não troca o motor da voz")
-        st, v = srv.req("GET", "/api/vozes-nuvem?provedor=openai", token=T["Ana"])
-        check(st == 200 and any(x["id"] == "onyx" for x in v.get("vozes", [])), "a anfitriã vê as vozes da OpenAI", v)
-        check(srv.req("GET", "/api/vozes-nuvem?provedor=openai", token=T["Bia"])[0] == 403,
-              "convidado não lista as vozes")
-
-        r = falar()
-        check(r.returncode == 0 and "internet" in r.stdout, "falar.py manda a fala para a internet, sem esperar", r.stdout + r.stderr)
-        check(esperar(lambda: (fala() or {}).get("completa"), 30), "a fala fica pronta", fala())
-        f = fala()
-        check(len(f.get("partes", [])) == 3 and not f.get("erro"), "cada trecho vira uma parte que os aparelhos tocam em ordem", f)
-        fa = fala("Ana")
-        check(fa and fa["id"] == f["id"], "a anfitriã e a convidada recebem a mesma fala")
-        pedidos = [p for p in api.pedidos if p["caminho"].endswith("/audio/speech")]
-        por_texto = {p["corpo"]["input"]: p["corpo"] for p in pedidos}
-        narr = next((c for i, c in por_texto.items() if i.startswith("A porta")), {})
-        cel = next((c for i, c in por_texto.items() if "acenda" in i), {})
-        var = next((c for i, c in por_texto.items() if "tarde" in i), {})
-        check(narr.get("voice") == "onyx" and "(pausa)" not in narr.get("input", "") and "…" in narr.get("input", ""),
-              "o Narrador fala com a voz escolhida; (pausa) vira reticências e não é lida", narr)
-        check("português do Brasil" in narr.get("instructions", "") and "tenso" in narr.get("instructions", ""),
-              "a emoção do trecho vai como instrução de interpretação", narr.get("instructions"))
-        check(cel.get("voice") in ("coral", "nova", "shimmer", "sage", "alloy") and "sussurr" in cel.get("instructions", ""),
-              "NPC feminina ganha voz feminina, sussurrando", cel)
-        check(var.get("voice") in ("ash", "echo", "verse", "ballad", "fable"), "NPC sem voz definida ganha uma masculina, diferente da do Narrador", var)
-        st, audio = 0, b""
-        try:
-            with urllib.request.urlopen(srv.base + f["partes"][0], timeout=10) as resp:
-                st, audio = resp.status, resp.read()
-        except OSError as e:
-            audio = str(e).encode()
-        check(st == 200 and audio.startswith(b"ID3FALSO"), "o áudio é servido aos aparelhos", audio[:60])
-        check(srv.req("GET", "/fala/..%2f..%2fferramentas%2fconfig-interface.json")[0] in (401, 404)
-              and srv.req("GET", "/fala/" + "0" * 24 + ".mp3")[0] == 404, "só os áudios da fala são servidos")
-
-        r = falar()
-        esperar(lambda: (fala() or {}).get("completa"), 30)
-        g = fala()
-        check(g["id"] != f["id"], "uma fala nova substitui a anterior em todos os aparelhos")
-        falar("--parar")
-        h = fala()
-        check(h and h["id"] != g["id"] and not h["partes"], "falar.py --parar cala a voz nos aparelhos", h)
-
-        secao("Voz pela ElevenLabs")
-        srv.req("POST", "/api/config", {"voz_provedor": "elevenlabs", "chave_elevenlabs": "xi-teste",
-                                        "modelo_eleven": "eleven_v3"}, token=T["Ana"])
-        st, v = srv.req("GET", "/api/vozes-nuvem?provedor=elevenlabs", token=T["Ana"])
-        check([x["id"] for x in v.get("vozes", [])] == ["eleM1", "eleF1", "eleM2"], "a anfitriã vê as vozes da conta dela", v)
-        antes = len(api.pedidos)
-        r = falar()
-        check(esperar(lambda: (fala() or {}).get("completa") and len(fala()["partes"]) == 3, 30), "a fala fica pronta",
-              [fala(), r.stdout, r.stderr[-1500:], api.pedidos[antes:]])
-        el = {p["corpo"]["text"]: p for p in api.pedidos[antes:] if "/text-to-speech/" in p["caminho"]}
-        cel = next((p for i, p in el.items() if "acenda" in i), {})
-        narr = next((p for i, p in el.items() if "porta" in i), {})
-        check(narr and "/text-to-speech/eleM1" in narr["caminho"] and narr["chave"] == "xi-teste"
-              and narr["corpo"]["model_id"] == "eleven_v3",
-              "sem voz escolhida, o Narrador usa a primeira masculina da conta, no modelo escolhido", narr)
-        check(cel and "/text-to-speech/eleF1" in cel["caminho"] and cel["corpo"]["text"].startswith("[whispers]"),
-              "NPC feminina usa a voz feminina; no v3, o sussurro vira marca de emoção", cel)
-
-        secao("Erros da voz")
-        srv.req("POST", "/api/config", {"voz_provedor": "openai", "chave_openai": "chave-ruim"}, token=T["Ana"])
-        falar()
-        check(esperar(lambda: "chave" in ((fala() or {}).get("erro") or ""), 30),
-              "chave recusada: os aparelhos recebem o aviso em português", fala())
-        srv.req("POST", "/api/config", {"voz_narrador": False}, token=T["Ana"])
-        check(fala() is None, "voz desligada: nada toca nos aparelhos")
-        r = falar()
-        check("DESLIGADA" in r.stdout, "e falar.py avisa o Narrador para não escrever mais fala.txt", r.stdout)
+        secao("Chave da OpenAI (imagens) e a voz do Narrador, que saiu da mesa")
+        cfg = json.loads(cfg_arq.read_text(encoding="utf-8"))
+        cfg.update(voz_narrador=True, voz_provedor="elevenlabs", chave_elevenlabs="xi-velha")   # config de antes
+        cfg_arq.write_text(json.dumps(cfg), encoding="utf-8")
+        st, r = srv.req("POST", "/api/config", {"chave_openai_img": "sk-teste"}, token=T["Ana"])
+        check(st == 200, "a anfitriã cola a chave da OpenAI em ⚙ → Ilustrações", r)
+        pub = srv.req("GET", "/api/config", token=T["Ana"])[1]
+        check("sk-teste" not in txt(pub) and pub.get("tem_chave_openai") is True, "a página só sabe que a chave existe", pub)
+        salvo = json.loads(cfg_arq.read_text(encoding="utf-8"))
+        check(salvo.get("chave_openai") == "sk-teste" and not any(k.startswith("voz_") or "eleven" in k for k in salvo),
+              "a chave fica guardada e as opções antigas da voz somem da configuração", salvo)
+        check(srv.req("POST", "/api/config", {"chave_openai_img": "sk-outra"}, token=T["Bia"])[0] == 403,
+              "convidado não troca a chave")
+        pag = srv.req("GET", "/")[1]
+        check("cfgVoz" not in pag and "VOZ." not in pag and "cfgMic\"" not in pag, "a página não tem mais a voz do Narrador nem o microfone F9")
+        for nome in ("falar.py", "voz_nuvem.py", "voz_servidor.py", "voz_marcas.py", "microfone.py", "preferencias.py"):
+            check(not (pasta / "ferramentas" / nome).exists(), f"{nome} saiu da mesa")
+        check(pub.get("gerador_imagens") == "pollinations", "sem o modelo offline instalado, quem desenha é o Pollinations", pub)
+        secao("Botão 🎤: Whisper do PC por padrão")
+        check(pub.get("microfone_pc") is True and "cfgMicPC" in pag, "por padrão o 🎤 transcreve no PC do anfitrião", pub)
+        check(srv.req("POST", "/api/config", {"microfone_pc": False}, token=T["Ana"])[0] == 200, "a anfitriã troca para o navegador")
+        st, r = srv.req("POST", "/api/transcritor", {"preparar": True}, token=T["Bia"])
+        check(st == 200 and r.get("disponivel") is False, "aí o 🎤 de todos usa o reconhecimento do navegador", r)
+        srv.req("POST", "/api/config", {"microfone_pc": True}, token=T["Ana"])
     finally:
         srv.derrubar()
-        api.srv.shutdown()
-        # os próximos testes do grupo começam com a mesa como nova: ninguém entrou, voz desligada
-        for f in (pasta / "ferramentas" / "jogadores-grupo.json", pasta / "campanha" / "fala-nuvem.json"):
-            f.unlink(missing_ok=True)
+        cfg = json.loads(cfg_arq.read_text(encoding="utf-8"))
+        cfg.pop("chave_openai", None)
+        cfg.pop("microfone_pc", None)
+        cfg_arq.write_text(json.dumps(cfg), encoding="utf-8")
+        (pasta / "ferramentas" / "jogadores-grupo.json").unlink(missing_ok=True)
 
 
 # ---------------------------------------------------------------- página
@@ -877,7 +880,8 @@ console.log(erros.join('\n'));
     check(r.returncode == 0 and not r.stdout.strip(), "glossario.js, sistema.js e a página não repetem nomes globais",
           r.stdout + r.stderr)
     html = (ferr / "interface.html").read_text(encoding="utf-8")
-    faltam = sorted(set(re.findall(r"%%([A-Z0-9_]+)%%", html)) - set(sistema.TEXTOS))
+    do_motor = {"TOM_IMAGEM", "TOM_TEXTO"}                      # o motor preenche (vêm do TOM_IMAGEM do sistema.py)
+    faltam = sorted(set(re.findall(r"%%([A-Z0-9_]+)%%", html)) - set(sistema.TEXTOS) - do_motor)
     check(not faltam, "todos os textos da página existem no sistema.py", faltam)
 
     secao("Ficha e dados desenhados como na interface (sistema.js)")
@@ -1026,7 +1030,7 @@ def main():
     try:
         env, _ = preparar_narrador_falso(pasta)
         for etapa in (lambda: testes_de_unidade(pasta, env), testes_pagina, testes_ficha,
-                      lambda: testes_voz(pasta, env), lambda: testes_grupo(pasta, env),
+                      lambda: testes_config_openai(pasta, env), lambda: testes_grupo(pasta, env),
                       lambda: testes_solo(montar_solo(pasta), env)):
             try:
                 etapa()

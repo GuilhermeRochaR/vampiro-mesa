@@ -31,9 +31,8 @@ pt.WelcomeLabel2=Isto vai instalar a Mesa de Vampiro: A Máscara no seu computad
 
 [Tasks]
 Name: "modelos"; Description: "Baixar agora os modelos de IA local (pode levar bastante tempo)"; GroupDescription: "Modelos de IA local — se preferir, baixe depois pela engrenagem (⚙) da mesa:"; Flags: unchecked
-Name: "modelos\kokoro"; Description: "Voz do Narrador — Kokoro (~1 GB, roda em qualquer PC)"
 Name: "modelos\whisper"; Description: "Microfone — Whisper (~1 a 3 GB, fale em vez de digitar)"
-Name: "modelos\chatterbox"; Description: "Voz natural — Chatterbox (~6 GB, só com placa de vídeo NVIDIA)"; Flags: unchecked
+Name: "modelos\imagens"; Description: "Imagens offline — FLUX.2 klein (baixa ~16 GB; só com placa NVIDIA de 8 GB ou mais)"; Flags: unchecked
 Name: "desktopicon"; Description: "Criar atalho na Área de Trabalho"; GroupDescription: "Atalhos:"
 
 [Files]
@@ -93,7 +92,6 @@ end;
 function ModelosEscolhidos(Param: String): String;
 begin
   Result := '';
-  if WizardIsTaskSelected('modelos\kokoro') then Result := Result + 'kokoro,';
   if WizardIsTaskSelected('modelos\whisper') then Result := Result + 'whisper,';
-  if WizardIsTaskSelected('modelos\chatterbox') then Result := Result + 'chatterbox,';
+  if WizardIsTaskSelected('modelos\imagens') then Result := Result + 'imagens,';
 end;

@@ -23,7 +23,7 @@ Funciona com a assinatura do Claude (pelo Claude Code) ou com uma chave da DeepS
 
 1. Baixe o **[VampiroMesa-Instalador.exe](https://github.com/GuilhermeRochaR/vampiro-mesa/releases/download/instalador/VampiroMesa-Instalador.exe)**.
 2. Rode. Se aparecer *"O Windows protegeu o computador"*, clique em **Mais informações → Executar assim mesmo**.
-3. Escolha se quer baixar agora os modelos de IA local (voz e microfone) ou depois, pela engrenagem ⚙ da mesa.
+3. Escolha se quer baixar agora os modelos de IA local (microfone e imagens offline) ou depois, pela engrenagem ⚙ da mesa.
 4. No fim, entre na sua conta do Claude (ou use uma chave da DeepSeek nas configurações).
 5. Abra pelo atalho **Vampiro - A Máscara**. A mesa se atualiza sozinha toda vez que é aberta.
 

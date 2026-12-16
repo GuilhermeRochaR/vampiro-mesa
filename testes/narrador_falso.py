@@ -7,6 +7,7 @@ Escreve a mesma saída do Claude Code (`-p --output-format stream-json`): uma na
 O comportamento muda com arquivos na pasta de controle (variável FAKE_DIR):
   erro.txt     o "Claude" falha: escreve o conteúdo em stderr e sai com código 1
   lento.flag   demora 30 s antes de responder (para simular queda de energia no meio da narração)
+  extra.txt    acrescenta o conteúdo no fim da narração (ex.: uma marca [ilustração: ...])
 Na criação de personagem conversando (prompt "CRIAÇÃO DE PERSONAGEM"), repete a mensagem do jogador e, com
 "APROVO nome=...; jogador=...; arquivo=...", escreve a ficha em personagens/ e responde [ficha pronta: arquivo].
 Cada pedido recebido vai para FAKE_DIR/pedidos.log.
@@ -77,6 +78,10 @@ def main():
                    "vado]\nDe volta ao público: alguém bate à porta."]:
         sair({"type": "stream_event", "event": {"type": "content_block_delta",
                                                 "delta": {"type": "text_delta", "text": pedaco}}})
+    extra = CONTROLE / "extra.txt"
+    if extra.exists():
+        sair({"type": "stream_event", "event": {"type": "content_block_delta",
+                                                "delta": {"type": "text_delta", "text": "\n\n" + extra.read_text(encoding="utf-8")}}})
     if "[MODO GRUPO" in pedido:
         ferramenta("toolu_dado1", f'{py} {sistema_teste.ROLAGEM_DO_JOGADOR}')
         if "COMBATE" in pedido:

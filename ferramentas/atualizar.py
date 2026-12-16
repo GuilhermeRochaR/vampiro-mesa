@@ -9,7 +9,7 @@ Como funciona:
   1. Pergunta à API do GitHub qual é o último commit do ramo (sem precisar de git nem de conta).
   2. Se for diferente do instalado, baixa o .zip desse commit e copia os arquivos por cima.
   3. Os dados do jogador nunca são tocados: campanha/, campanhas-salvas/, personagens/ (fichas),
-     o livro, vozes.json, config-interface.json, regras-da-casa.md e as músicas da trilha.
+     o livro, config-interface.json, regras-da-casa.md e as músicas da trilha.
   4. Arquivos que saíram do repositório são apagados (só os que vieram de uma atualização).
   5. Se a lista de pacotes base mudou, instala os pacotes novos.
 
@@ -42,11 +42,10 @@ REQ_BASE = AQUI / "requisitos" / "base.txt"
 PROTEGIDOS = (
     "campanha/", "campanhas-salvas/", ".instalacao/", ".claude/settings.local.json",
     "regras/livro.pdf", "regras/livro.txt", "regras/regras-da-casa.md",
-    "ferramentas/vozes.json", "ferramentas/config-interface.json", "ferramentas/.venv-chatterbox/",
+    "ferramentas/config-interface.json",
 )
 # Arquivos do jogador que nascem de um modelo quando faltam: destino -> origem.
 SEMENTES = {
-    "ferramentas/vozes.json": "modelos/campanha-em-branco/vozes.json",
     "regras/regras-da-casa.md": "modelos/regras-da-casa.md",
 }
 
@@ -77,7 +76,7 @@ def hash_arquivo(arq):
 # ---------------------------------------------------------------- arquivos do jogador
 
 def semear():
-    """Cria o que o jogador precisa e ainda não tem (campanha em branco, vozes, regras da casa)."""
+    """Cria o que o jogador precisa e ainda não tem (campanha em branco, regras da casa)."""
     (RAIZ / "personagens").mkdir(exist_ok=True)
     camp = RAIZ / "campanha"
     if not (camp / "cronica.md").exists() and MODELO.exists():

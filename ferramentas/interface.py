@@ -19,7 +19,7 @@ inicialização) ficam em ferramentas/config-interface.json (tem a chave da Deep
 
 Campanha e personagem pela página: botões "Campanha" (nova, guardar, carregar)
 e "Personagem" (assistente de criação, que envia a ficha direto para a mesa). "Jogar em grupo" passa a mesa
-aberta para o modo grupo sem reiniciar. Voz do Narrador e microfone começam desligados (⚙ liga; preferencias.py).
+aberta para o modo grupo sem reiniciar. O 🎤 transcreve no PC (Whisper) ou no navegador (⚙).
 
 Modo grupo: o anfitrião roda o servidor; os amigos entram pelo navegador com a senha da mesa
 (o túnel do Cloudflare dá um link https público). Cada um declara a ação da rodada; quando todos
@@ -59,14 +59,14 @@ CONFIG = AQUI / "config-interface.json"
 JOGADORES_GRUPO = AQUI / "jogadores-grupo.json"   # modo grupo: nome -> aparelho de quem o usa (fica fora das campanhas)
 sys.path.insert(0, str(AQUI))
 import mesa            # noqa: E402  guardar / carregar / zerar campanha
-import preferencias    # noqa: E402  voz do Narrador e microfone
-import voz_nuvem       # noqa: E402  voz do Narrador pela internet (OpenAI/ElevenLabs), tocada nos navegadores
 import anotar          # noqa: E402  aba Notas (campanha/anotacoes.json)
 import itens           # noqa: E402  aba Notas → Itens (campanha/itens.json)
 import trilha          # noqa: E402  trilha sonora: o clima atual também toca nos aparelhos
 import seguro          # noqa: E402  gravação à prova de queda de energia
 import combate         # noqa: E402  painel de combate (campanha/combate.json)
 import transcrever     # noqa: E402  🎤: o áudio de cada aparelho é transcrito pelo Whisper neste PC
+import imagens_openai  # noqa: E402  ilustrações e visual dos personagens pela OpenAI (GPT Image)
+import imagens_local   # noqa: E402  as mesmas imagens offline, na placa de vídeo (FLUX.2 klein)
 import sistema         # noqa: E402  o que é próprio do jogo (Vampiro, Lobisomem, Cthulhu): ficha, textos
 PORTA = PORTA or sistema.PORTA
 MARCA_NOVA = "NOVA"        # conteúdo de SESSAO que pede uma conversa nova na próxima mensagem
@@ -81,16 +81,12 @@ CONFIG_PADRAO = {
     "chave_deepseek": "",
     "senha_grupo": "",                 # modo grupo: senha que os amigos digitam para entrar
     "chave_anfitriao": "",             # modo grupo: chave secreta do link do anfitrião (gerada sozinha)
-    "voz_narrador": False,             # voz do Narrador (TTS): começa desligada
-    "voz_provedor": "openai",          # "openai" ou "elevenlabs" (internet, toca nos navegadores) ou "local" (PC)
-    "voz_openai_narrador": "onyx",     # voz do Narrador na OpenAI
-    "voz_eleven_narrador": "",         # voz do Narrador na ElevenLabs ("" = a primeira masculina da conta)
-    "modelo_eleven": "eleven_multilingual_v2",
-    "chave_openai": "",
-    "chave_elevenlabs": "",
-    "microfone": False,                # microfone com Whisper (F9): começa desligado
+    "chave_openai": "",                # imagens pela OpenAI
+    "microfone_pc": True,              # botão 🎤: transcreve com o Whisper deste PC (False = reconhecimento do navegador)
     "ilustracoes": False,              # ilustrações na narração: começam desligadas
-    "gerador_imagens": "pollinations", # "pollinations" (IA de imagem pela internet) ou "claude" (o Narrador desenha)
+    "gerador_imagens": "",             # "local" (FLUX.2 na placa), "pollinations" (grátis), "openai" (GPT Image, pago) ou "claude";
+                                       # vazio = o padrão: offline se o modelo estiver instalado, senão Pollinations
+    "qualidade_imagens": "medium",     # OpenAI: low, medium ou high (custo por imagem sobe junto)
     "estilo_desenho": "pontilhismo",   # desenho do Claude: traco, pontilhismo, quadradinhos ou caracteres
     "frequencia_imagens": "sempre",    # "sempre" (toda resposta narrativa) ou "cenas" (só cenas novas e momentos marcantes)
     "trilha_no_pc": True,              # a trilha toca no PC (trilha.py); nos aparelhos, cada um liga a sua
@@ -111,7 +107,17 @@ def ler_config():
         cfg.update(json.loads(CONFIG.read_text(encoding="utf-8")))
     except (OSError, ValueError):
         pass
+    if not cfg.get("gerador_imagens"):
+        cfg["gerador_imagens"] = gerador_padrao()
     return cfg
+
+
+def gerador_padrao():
+    """Quem desenha, se o anfitrião não escolheu: a placa de vídeo (FLUX.2 klein), se o modelo estiver instalado."""
+    try:
+        return "local" if imagens_local.disponivel() else "pollinations"
+    except Exception:
+        return "pollinations"
 
 
 def config_publica():
@@ -122,7 +128,7 @@ def config_publica():
     cfg["tem_chave_imagens"] = bool(cfg.pop("chave_imagens", ""))
     cfg["tem_chave_deepseek"] = bool(chave)
     cfg["tem_chave_openai"] = bool(cfg.pop("chave_openai", "") or os.environ.get("OPENAI_API_KEY", ""))
-    cfg["tem_chave_elevenlabs"] = bool(cfg.pop("chave_elevenlabs", "") or os.environ.get("ELEVENLABS_API_KEY", ""))
+    cfg.pop("chave_elevenlabs", None)
     cfg["trilha_volume"] = float(trilha.ler_config().get("volume", 0.18))   # volume do tocador do PC
     return cfg
 
@@ -131,10 +137,12 @@ def salvar_config(novo):
     """Grava as configurações. Devolve (trocou_provedor, aviso)."""
     cfg = ler_config()
     antes = cfg["provedor"]
-    voz_antes, mic_antes = bool(cfg.get("voz_narrador")), bool(cfg.get("microfone"))
+    for velha in ("voz_narrador", "voz_provedor", "voz_openai_narrador", "voz_eleven_narrador", "modelo_eleven",
+                  "chave_elevenlabs", "microfone"):   # a voz do Narrador e o microfone F9 saíram da mesa
+        cfg.pop(velha, None)
     pc_antes = cfg.get("trilha_no_pc") is not False
     img_antes = (bool(cfg.get("ilustracoes")), cfg.get("gerador_imagens") or "pollinations", cfg.get("frequencia_imagens"))
-    for k in ("voz_narrador", "microfone", "ilustracoes", "trilha_no_pc"):
+    for k in ("microfone_pc", "ilustracoes", "trilha_no_pc"):
         if k in novo:
             cfg[k] = bool(novo[k])
     if novo.get("provedor") in ("claude", "deepseek"):
@@ -162,25 +170,20 @@ def salvar_config(novo):
             trilha.enviar({"cmd": "volume", "volume": vol}, espera=1.0)
         except (TypeError, ValueError, OSError):
             pass
-    if novo.get("gerador_imagens") in ("pollinations", "claude"):
+    if novo.get("gerador_imagens") in ("pollinations", "claude", "openai", "local"):
         cfg["gerador_imagens"] = novo["gerador_imagens"]
+    if novo.get("qualidade_imagens") in imagens_openai.QUALIDADES:
+        cfg["qualidade_imagens"] = novo["qualidade_imagens"]
     if novo.get("estilo_desenho") in ESTILOS_DESENHO:
         cfg["estilo_desenho"] = novo["estilo_desenho"]
     if novo.get("frequencia_imagens") in ("sempre", "cenas"):
         cfg["frequencia_imagens"] = novo["frequencia_imagens"]
     if (novo.get("chave_deepseek") or "").strip():
         cfg["chave_deepseek"] = novo["chave_deepseek"].strip()
-    prov_voz_antes = cfg.get("voz_provedor") or "openai"
-    if novo.get("voz_provedor") in voz_nuvem.PROVEDORES:
-        cfg["voz_provedor"] = novo["voz_provedor"]
-    for k in ("chave_openai", "chave_elevenlabs"):
-        if str(novo.get(k) or "").strip():
-            cfg[k] = re.sub(r"[^\w.\-]", "", str(novo[k]))[:300]
-    for k in ("voz_openai_narrador", "voz_eleven_narrador"):
-        if k in novo:
-            cfg[k] = re.sub(r"[^\w\-]", "", str(novo[k] or ""))[:60]
-    if novo.get("modelo_eleven") in voz_nuvem.MODELOS_ELEVEN:
-        cfg["modelo_eleven"] = novo["modelo_eleven"]
+    if str(novo.get("chave_openai_img") or "").strip():        # a chave da OpenAI colada em ⚙ → Ilustrações
+        novo = dict(novo, chave_openai=novo["chave_openai_img"])
+    if str(novo.get("chave_openai") or "").strip():
+        cfg["chave_openai"] = re.sub(r"[^\w.\-]", "", str(novo["chave_openai"]))[:300]
     senha = str(novo.get("senha_grupo") or "").strip()
     if len(senha) >= 4:
         cfg["senha_grupo"] = senha[:60]
@@ -189,15 +192,6 @@ def salvar_config(novo):
         # a conversa de um provedor não pode ser retomada pelo outro: a próxima mensagem começa do zero
         seguro.gravar(SESSAO, MARCA_NOVA)
     aviso = ""
-    if cfg["voz_narrador"] and voz_antes and (cfg.get("voz_provedor") or "openai") != prov_voz_antes:
-        preferencias.ligar_voz(False)       # trocou o motor com a voz ligada: fecha o antigo e abre o novo
-        preferencias.ligar_voz(True)
-    if cfg["voz_narrador"] != voz_antes:
-        preferencias.ligar_voz(cfg["voz_narrador"])
-        avisos_narrador.append(
-            "a voz do Narrador foi LIGADA nas configurações: siga a seção \"Voz\" do CLAUDE.md a cada resposta."
-            if cfg["voz_narrador"] else
-            "a voz do Narrador foi DESLIGADA nas configurações: não escreva fala.txt nem rode falar.py.")
     img_agora = (bool(cfg.get("ilustracoes")), cfg.get("gerador_imagens") or "pollinations", cfg.get("frequencia_imagens"))
     if img_agora != img_antes:
         if not img_agora[0]:
@@ -205,11 +199,13 @@ def salvar_config(novo):
         elif img_agora[1] == "claude":
             avisos_narrador.append("as ilustrações agora são DESENHADAS POR VOCÊ em SVG, entre [desenho] e [/desenho] "
                                    "(veja o prompt de sistema). Não use mais [ilustração: ...]: essa marca foi desligada.")
+        elif img_agora[1] in ("openai", "local"):
+            avisos_narrador.append("as ilustrações agora são feitas por uma IA de imagem com referências: use só [ilustração: descrição em "
+                                   "inglês] e, quando um personagem dos jogadores aparecer, escreva o nome dele como "
+                                   "está na ficha (a mesa usa a arte dele como referência). Não desenhe SVG nem use [desenho].")
         else:
             avisos_narrador.append("as ilustrações agora são feitas pelo Pollinations: use só [ilustração: descrição "
                                    "em inglês]. Não desenhe mais SVG nem use [desenho].")
-    if cfg["microfone"] != mic_antes:
-        aviso = preferencias.ligar_microfone(cfg["microfone"])
     if cfg["trilha_no_pc"] != pc_antes:
         if not cfg["trilha_no_pc"]:
             trilha.enviar({"cmd": "parar"}, espera=2.0)       # para a música do PC na hora
@@ -304,7 +300,7 @@ def ler_cena():
 
 def versao(ficha=None):
     arqs = [ficha or ficha_atual(), CAMPANHA / "estado-atual.md", anotar.ARQUIVO, itens.ARQUIVO, trilha.ESTADO,
-            combate.ARQUIVO, voz_nuvem.ESTADO]
+            combate.ARQUIVO]
     if combate.ARQUIVO.exists():           # em combate, o painel mostra a vitalidade de todos: qualquer ficha conta
         arqs += [f for f in PERSONAGENS.glob("*.md") if f.name != "ficha-modelo.md"]
     return str(sum(a.stat().st_mtime_ns for a in arqs if a and a.exists()))   # texto: número grande demais p/ JS
@@ -370,8 +366,6 @@ def resumo_ferramenta(nome, entrada):
     if "rolar.py" in cmd:
         m = re.search(r'--motivo\s+"([^"]*)"', cmd)
         return "dados", (m.group(1) if m else "rolagem")
-    if "falar.py" in cmd:
-        return "voz", "voz do Narrador"
     if "trilha.py" in cmd:
         return "musica", "trilha: " + cmd.split("trilha.py", 1)[1].strip()
     if "anotar.py" in cmd:
@@ -497,6 +491,10 @@ def comando_claude(sessao_nova, arq_sessao=None):
 
 POLLINATIONS = "https://image.pollinations.ai/prompt/"
 ESTILO_IMAGEM = sistema.ESTILO_IMAGEM
+TOM_IMAGEM = getattr(sistema, "TOM_IMAGEM", "cor")      # como a página mostra as ilustrações (pb, sepia, cor)
+TOM_IMAGEM = TOM_IMAGEM if TOM_IMAGEM in ("pb", "sepia", "cor") else "cor"
+TOM_TEXTO = {"pb": "Uma ilustração em preto e branco", "sepia": "Uma ilustração em tons de sépia",
+             "cor": "Uma ilustração colorida"}
 ESTILOS_DESENHO = ("traco", "pontilhismo", "quadradinhos", "caracteres")
 
 
@@ -507,7 +505,7 @@ def prompt_ilustracao(cfg):
               "só quando a narração abrir uma cena ou um lugar novo, ou mostrar um momento marcante "
               "(uma revelação, um monstro, um rosto importante); no resto das respostas, nenhuma")
     comum = ("Mostre só o que os personagens veem; nada de nomes próprios, texto escrito ou segredos. Dentro de um "
-             "bloco [privado: Nome], a ilustração só aparece para aquele jogador. Não ponha isso no fala.txt.")
+             "bloco [privado: Nome], a ilustração só aparece para aquele jogador.")
     if cfg.get("gerador_imagens") == "claude":
         return (
             f"Ilustrações LIGADAS nesta mesa, desenhadas por você: {quando}, desenhe a cena em SVG, no começo ou no "
@@ -522,10 +520,22 @@ def prompt_ilustracao(cfg):
             "A mesa transforma o desenho no estilo escolhido pelo anfitrião (pontilhismo, quadradinhos, caracteres). "
             "IMPORTANTE: a marca [ilustração: ...] está DESLIGADA nesta mesa, mesmo que você a tenha usado antes nesta "
             "conversa; escrita agora, ela simplesmente some. Ilustre só com [desenho]. " + comum)
+    if cfg.get("gerador_imagens") in ("openai", "local"):
+        return (
+            f"Ilustrações LIGADAS nesta mesa: {quando}, escreva UMA marca, numa linha sozinha, no começo ou no fim da "
+            "narração (onde ficar melhor): [ilustração: descrição da cena em inglês, 20 a 60 palavras: lugar, quem "
+            "aparece e o que está fazendo, expressões, luz, enquadramento]. Quando um personagem dos jogadores "
+            "aparecer, escreva o nome dele exatamente como está na ficha: a mesa manda a arte de referência dele junto, "
+            "para o rosto, o corpo e a roupa saírem iguais em todas as imagens. Os outros personagens você descreve "
+            "pela aparência, sempre do mesmo jeito de uma cena para outra (idade, cabelo, roupa). A seção "
+            "\"Descrição visual\" da ficha diz como cada personagem dos jogadores é. Mostre só o que os personagens "
+            "veem; nada de texto escrito nem segredos. Dentro de um bloco [privado: Nome], a ilustração só aparece "
+            "para aquele jogador. Não desenhe SVG nem use [desenho], mesmo que tenha "
+            "usado antes nesta conversa.")
     return (
         f"Ilustrações LIGADAS nesta mesa: {quando}, escreva UMA marca, numa linha sozinha, no começo ou no fim da "
         "narração (onde ficar melhor): [ilustração: descrição da cena em inglês, 15 a 40 palavras: lugar, quem "
-        "aparece, luz, enquadramento]. A mesa troca a marca por uma ilustração em preto e branco. Não desenhe SVG "
+        "aparece, luz, enquadramento]. A mesa troca a marca por uma ilustração. Não desenhe SVG "
         "nem use [desenho], mesmo que tenha usado antes nesta conversa. " + comum)
 
 
@@ -594,9 +604,93 @@ ultima_imagem = [0.0]
 ESPACO_GRATIS = 46
 
 
+def referencias_cena(descricao):
+    """As folhas de concept art dos personagens dos jogadores citados pelo nome na descrição (até 4)."""
+    saida = []
+    for d in visuais():
+        nome, arq = d.get("nome") or "", VISUAL / f"{d.get('conceito') or d.get('retrato') or 'nada'}.jpg"
+        if not nome or not arq.exists():
+            continue
+        partes = [nome] + [p for p in re.split(r"[\s,]+", nome) if len(p) >= 3]
+        if any(re.search(r"(?<!\w)" + re.escape(normalizar(p)) + r"(?!\w)", normalizar(descricao)) for p in partes):
+            saida.append((nome, arq.read_bytes()))
+    return saida[:4]
+
+
+vagas_openai = threading.Semaphore(2)     # no máximo 2 imagens da OpenAI ao mesmo tempo
+ERROS_IMAGEM = (imagens_openai.ErroImagem, imagens_local.ErroImagem)
+
+
+def motor_imagens(cfg=None, visual=False):
+    """O módulo que gera as imagens: imagens_local (offline) ou imagens_openai. No visual dos personagens, com o
+    Pollinations ou o desenho do Claude escolhidos, vai pela OpenAI se houver chave; senão, offline se instalado."""
+    cfg = cfg or ler_config()
+    g = cfg.get("gerador_imagens")
+    if g == "local" or (visual and g not in ("openai",) and not imagens_openai.chave(cfg) and imagens_local.disponivel()):
+        return imagens_local
+    return imagens_openai
+
+
+def motor_pronto(cfg=None, visual=False):
+    """(pronto, explicação se não estiver)."""
+    cfg = cfg or ler_config()
+    m = motor_imagens(cfg, visual)
+    if m is imagens_local:
+        return (True, "") if imagens_local.disponivel() else (
+            False, "As imagens offline ainda não foram baixadas: o anfitrião instala em ⚙ → Modelos de IA local.")
+    return (True, "") if imagens_openai.chave(cfg) else (
+        False, "Para gerar imagens, o anfitrião precisa colar a chave da OpenAI em ⚙ → Ilustrações "
+               "(ou escolher as imagens offline).")
+
+
+def gerar_imagem_ia(ident, descricao):
+    """Ilustração da cena pela OpenAI ou offline (FLUX.2), com a arte dos personagens que aparecem como referência."""
+    def rodar():
+        pasta = CAMPANHA / "imagens"
+        cfg = ler_config()
+        try:
+            pasta.mkdir(exist_ok=True)
+            refs = referencias_cena(descricao)
+            prompt = (f"Illustration of a tabletop roleplaying game scene: {descricao.strip().rstrip('.')}. "
+                      f"Art style: {ESTILO_IMAGEM}.")
+            if refs:
+                prompt += (" The attached reference images are character design sheets: "
+                           + "; ".join(f"image {i + 1} is {n}" for i, (n, _) in enumerate(refs))
+                           + ". Draw these characters exactly as in their sheets (same face, hair, body, skin, "
+                             "clothing and accessories), in the poses and expressions the scene asks for. Do not "
+                             "copy the sheet layout: this is one single scene.")
+            prompt += " No text, captions, letters, labels or watermarks anywhere in the image."
+            with vagas_openai:
+                dados = motor_imagens(cfg).gerar(prompt, "1536x1024", cfg.get("qualidade_imagens") or "medium",
+                                                 [r for _, r in refs], cfg)
+            tmp = pasta / f"{ident}.tmp"
+            tmp.write_bytes(dados)
+            os.replace(tmp, pasta / f"{ident}.jpg")
+        except Exception as e:
+            log_imagem(f"ilustração {ident}: {e}")
+            try:
+                seguro.gravar(pasta / f"{ident}.erro", str(e)[:300])
+            except OSError:
+                pass
+    threading.Thread(target=rodar, daemon=True).start()
+
+
+def log_imagem(msg):
+    try:
+        with open(AQUI / "imagens.log", "a", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + msg + "\n")
+    except OSError:
+        pass
+
+
 def gerar_imagem(ident, descricao):
     """Baixa a ilustração em segundo plano: campanha/imagens/<id>.jpg (ou <id>.erro, se não der).
-    Sem chave, espera o intervalo do plano gratuito; com a chave do Pollinations (⚙), vai direto."""
+    Sem chave, espera o intervalo do plano gratuito; com a chave do Pollinations (⚙), vai direto.
+    Com a OpenAI escolhida em ⚙, vai por ela (gerar_imagem_openai)."""
+    if ler_config().get("gerador_imagens") in ("openai", "local"):
+        gerar_imagem_ia(ident, descricao)
+        return
+
     def rodar():
         pasta = CAMPANHA / "imagens"
         try:
@@ -645,6 +739,193 @@ def gerar_imagem(ident, descricao):
         except OSError:
             pass
     threading.Thread(target=rodar, daemon=True).start()
+
+
+# ---------------------------------------------------------------- visual dos personagens
+# Cada jogador pode descrever a aparência do personagem (opcional), gerar um retrato (e outro, até gostar) e, ao
+# confirmar, uma folha de concept art (corpo em vários ângulos e o rosto em várias expressões). A folha vai como
+# referência nas ilustrações da cena em que o personagem aparece (OpenAI). Tudo fica em campanha/visual/
+# (vai junto quando a campanha é guardada): <ficha>.json com a descrição e os nomes das imagens <hex>.jpg.
+
+VISUAL = CAMPANHA / "visual"
+SECAO_VISUAL = "Descrição visual"
+trava_visual = threading.Lock()
+
+
+def _arq_visual(arquivo):
+    return VISUAL / (pathlib.Path(arquivo).stem + ".json")
+
+
+def visual_ler(arquivo):
+    try:
+        d = json.loads(_arq_visual(arquivo).read_text(encoding="utf-8"))
+        d = d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        d = {}
+    if d.get("gerando") and time.time() - float(d.get("desde") or 0) > 600:
+        d["gerando"] = ""                       # a mesa fechou no meio de uma geração
+    return d
+
+
+def visual_gravar(arquivo, d):
+    VISUAL.mkdir(parents=True, exist_ok=True)
+    seguro.gravar(_arq_visual(arquivo), json.dumps(d, ensure_ascii=False, indent=1))
+
+
+def visuais():
+    """Todos os visuais desta campanha (para achar a arte de quem aparece numa cena)."""
+    saida = []
+    for f in sorted(VISUAL.glob("*.json")) if VISUAL.exists() else []:
+        if (PERSONAGENS / (f.stem + ".md")).exists():
+            saida.append(visual_ler(f.stem + ".md"))
+    return saida
+
+
+def descricao_da_ficha(arquivo):
+    try:
+        md = (PERSONAGENS / arquivo).read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    m = re.search(r"^##\s*" + SECAO_VISUAL + r"\s*\n(.*?)(?=^##\s|\Z)", md, re.M | re.S)
+    return m.group(1).strip() if m else ""
+
+
+def escrever_descricao_na_ficha(arquivo, texto):
+    """A descrição também fica na ficha: o Narrador a lê para descrever o personagem do mesmo jeito."""
+    arq = PERSONAGENS / arquivo
+    try:
+        md = arq.read_text(encoding="utf-8")
+    except OSError:
+        return
+    padrao = re.compile(r"\n*^##\s*" + SECAO_VISUAL + r"\s*\n.*?(?=^##\s|\Z)", re.M | re.S)
+    novo = padrao.sub("\n\n", md).rstrip() + "\n"
+    if texto:
+        novo += f"\n## {SECAO_VISUAL}\n\n{texto}\n"
+    if novo != md:
+        seguro.gravar(arq, novo)
+
+
+def pode_mexer_visual(nome, arquivo):
+    if not MODO_GRUPO or not nome:
+        return True                              # solo: quem abriu a mesa (o anfitrião)
+    if (jogadores.get(nome) or {}).get("anfitriao"):
+        return True
+    return e_dono(ler_donos().get(arquivo, ""), nome)
+
+
+def visual_publico(nome, arquivo):
+    d = visual_ler(arquivo)
+    url = lambda k: f"/visual/{d[k]}.jpg" if d.get(k) and (VISUAL / f"{d[k]}.jpg").exists() else ""
+    return {"arquivo": arquivo, "descricao": d.get("descricao") or descricao_da_ficha(arquivo),
+            "retrato": url("retrato"), "conceito": url("conceito"), "gerando": d.get("gerando") or "",
+            "erro": d.get("erro") or "", "pode_editar": pode_mexer_visual(nome, arquivo),
+            "tem_chave": motor_pronto(visual=True)[0], "falta": motor_pronto(visual=True)[1]}
+
+
+def _prompt_retrato(dados_ficha, descricao):
+    cab = dict((dados_ficha or {}).get("cabecalho", []))
+    quem = ", ".join(x for x in ((dados_ficha or {}).get("nome", ""), cab.get(sistema.CAMPO_DESTAQUE, "")) if x)
+    return (f"Character portrait for a tabletop roleplaying game: {quem}. Waist-up, facing the viewer at a slight "
+            f"three-quarter angle, neutral pose, simple plain background. Appearance, as described by the player "
+            f"(in Portuguese): {descricao}. Art style: {ESTILO_IMAGEM}. "
+            "No text, letters, labels or watermarks.")
+
+
+def _prompt_conceito(descricao):
+    return ("Character design reference sheet (concept art turnaround) of the exact same character shown in the "
+            "reference image: same face, hair, skin, body, clothing and accessories. Plain light neutral background. "
+            "Top row: four full-body views of the character standing: front, three-quarter, side profile and back. "
+            "Bottom row: six head-and-shoulders close-ups with different facial expressions: neutral, smiling, angry, "
+            "surprised, sad and determined. Consistent proportions and outfit in every view. "
+            f"Appearance notes from the player (in Portuguese): {descricao}. Art style: {ESTILO_IMAGEM}. "
+            "No text, labels, letters, arrows or watermarks.")
+
+
+def _gerar_visual(arquivo, tipo):
+    """Em segundo plano: retrato (outro, se já houver) ou a folha de concept art a partir do retrato."""
+    def rodar():
+        cfg = ler_config()
+        d = visual_ler(arquivo)
+        try:
+            desc = d.get("descricao") or ""
+            motor = motor_imagens(cfg, visual=True)
+            if tipo == "retrato":
+                with vagas_openai:
+                    img = motor.gerar(_prompt_retrato(ler_ficha(PERSONAGENS / arquivo), desc), "1024x1536",
+                                               cfg.get("qualidade_imagens") or "medium", (), cfg)
+            else:
+                ref = (VISUAL / f"{d.get('retrato')}.jpg").read_bytes()
+                with vagas_openai:
+                    img = motor.gerar(_prompt_conceito(desc), "1536x1024", "high", [ref], cfg)
+            ident = secrets.token_hex(8)
+            seguro.gravar(VISUAL / f"{ident}.jpg", img)
+            with trava_visual:
+                d = visual_ler(arquivo)
+                velhos = [d.get("conceito")] + ([d.get("retrato")] if tipo == "retrato" else [])
+                d[tipo] = ident
+                if tipo == "retrato":
+                    d["conceito"] = ""           # aparência nova: a folha antiga não serve mais
+                d.update(gerando="", erro="")
+                visual_gravar(arquivo, d)
+            for v in velhos:
+                if v:
+                    try:
+                        (VISUAL / f"{v}.jpg").unlink()
+                    except OSError:
+                        pass
+        except Exception as e:
+            log_imagem(f"visual {arquivo} ({tipo}): {e}")
+            with trava_visual:
+                d = visual_ler(arquivo)
+                d.update(gerando="", erro=str(e) if isinstance(e, ERROS_IMAGEM)
+                         else "Não consegui gerar a imagem. Tente de novo.")
+                visual_gravar(arquivo, d)
+    threading.Thread(target=rodar, daemon=True).start()
+
+
+def mexer_visual(nome, corpo):
+    """(código, resposta) para POST /api/visual. acao: salvar | retrato | conceito | apagar."""
+    arquivo = pathlib.Path(str(corpo.get("arquivo") or "nada")).name
+    if not arquivo.endswith(".md") or arquivo == "ficha-modelo.md" or not (PERSONAGENS / arquivo).exists():
+        return 400, {"erro": "Ficha não encontrada."}
+    if not pode_mexer_visual(nome, arquivo):
+        return 403, {"erro": "Só quem joga com este personagem (ou o anfitrião) mexe no visual dele."}
+    acao = corpo.get("acao")
+    with trava_visual:
+        d = visual_ler(arquivo)
+        if "descricao" in corpo:
+            desc = re.sub(r"\s+\n", "\n", str(corpo.get("descricao") or "")).strip()[:1500]
+            if desc != (d.get("descricao") or ""):
+                d["descricao"] = desc
+                escrever_descricao_na_ficha(arquivo, desc)
+        elif not d.get("descricao"):
+            d["descricao"] = descricao_da_ficha(arquivo)
+        if acao == "apagar":
+            for k in ("retrato", "conceito"):
+                if d.get(k):
+                    try:
+                        (VISUAL / f"{d[k]}.jpg").unlink()
+                    except OSError:
+                        pass
+            d = {"descricao": d.get("descricao") or ""}
+        elif acao in ("retrato", "conceito"):
+            if d.get("gerando"):
+                return 409, {"erro": "Ainda estou gerando a imagem anterior. Espere ela ficar pronta."}
+            pronto, falta = motor_pronto(visual=True)
+            if not pronto:
+                return 400, {"erro": falta}
+            if acao == "retrato" and len(d.get("descricao") or "") < 10:
+                return 400, {"erro": "Descreva a aparência do personagem primeiro (algumas frases bastam)."}
+            if acao == "conceito" and not (d.get("retrato") and (VISUAL / f"{d['retrato']}.jpg").exists()):
+                return 400, {"erro": "Gere o retrato primeiro."}
+            d.update(gerando=acao, desde=time.time(), erro="")
+        elif acao != "salvar":
+            return 400, {"erro": "Ação desconhecida."}
+        d["nome"] = (ler_ficha(PERSONAGENS / arquivo) or {}).get("nome", pathlib.Path(arquivo).stem)
+        visual_gravar(arquivo, d)
+    if acao in ("retrato", "conceito"):
+        _gerar_visual(arquivo, acao)
+    return 200, visual_publico(nome, arquivo)
 
 
 class FiltroIlustracao:
@@ -1992,7 +2273,6 @@ def trocar_campanha(acao, ident="", apagar_atual=False):
         for nome_arq, dados in soltas.items():
             if not (PERSONAGENS / nome_arq).exists():
                 seguro.gravar((PERSONAGENS / nome_arq), dados)
-        preferencias.anotar_voz_no_estado(preferencias.voz_ligada())
         avisos_narrador.clear()
         if MODO_GRUPO:
             with cond:
@@ -2645,16 +2925,6 @@ def corrigir_transcricao(nome, corpo):
 
 # ------------------------------------------------ trilha sonora nos aparelhos
 
-def vozes_nuvem(prov):
-    """Vozes do serviço de voz pela internet, para o seletor da voz do Narrador. (código, corpo)"""
-    if prov not in ("openai", "elevenlabs"):
-        return 400, {"erro": "serviço de voz desconhecido"}
-    try:
-        return 200, {"vozes": voz_nuvem.lista_vozes(prov, ler_config())}
-    except voz_nuvem.ErroVoz as e:
-        return 200, {"vozes": [], "erro": str(e)}
-
-
 def estado_trilha():
     """O clima que o Narrador pediu (trilha.py anota) e as faixas dele, para cada aparelho tocar a sua."""
     try:
@@ -2690,6 +2960,10 @@ def prompt_criacao(nome, estilo):
         f"REGRA DE OURO: o jogador pode escolher {sistema.CRIACAO_LIVRE} que "
         "exista no livro, mesmo fora das suas sugestões. Sugestões nunca são limites; se uma escolha for incomum para "
         "a crônica, avise numa frase e aceite. Se ele disser o que quer, siga, mesmo pulando perguntas. "
+        "Antes de fechar, pergunte UMA vez, deixando claro que é opcional, se ele quer descrever a aparência física "
+        "do personagem (rosto, cabelo, idade, corpo, roupas, marcas). Se descrever, ponha na ficha, no fim, uma seção "
+        "\"## Descrição visual\" com essa descrição em português, num parágrafo; se não quiser, siga sem ela. Diga "
+        "que depois, no painel da ficha (🎨 Visual do personagem), ele pode gerar o retrato e a arte do personagem. "
         "Quando o jogador aprovar a ficha: leia personagens/ficha-modelo.md e escreva a ficha em "
         "personagens/<nome-do-personagem-sem-acentos>.md nesse formato, com \"Jogador: "
         f"{nome or '(o jogador)'}\", confira todas as somas e custos, e só então escreva numa linha sozinha: "
@@ -2816,6 +3090,7 @@ def encerrar_sessao_grupo(nome):
 def pagina():
     """interface.html com os textos do jogo (sistema.TEXTOS) no lugar das marcas %%CHAVE%%."""
     html = PAGINA.read_text(encoding="utf-8")
+    html = html.replace("%%TOM_IMAGEM%%", TOM_IMAGEM).replace("%%TOM_TEXTO%%", TOM_TEXTO[TOM_IMAGEM])
     html = re.sub(r"%%([A-Z0-9_]+)%%", lambda m: str(sistema.TEXTOS.get(m.group(1), m.group(0))), html)
     return html.encode("utf-8")
 
@@ -2883,7 +3158,8 @@ class Manipulador(BaseHTTPRequestHandler):
             base = CAMPANHA / "imagens" / m.group(1)
             jpg, svg = base.with_suffix(".jpg"), base.with_suffix(".svg")
             if m.group(2) == "estado":
-                self.responder(200, {"pronta": jpg.exists() or svg.exists(), "tipo": "svg" if svg.exists() else "jpg",
+                self.responder(200, {"pronta": jpg.exists() or svg.exists(),
+                                     "tipo": "svg" if svg.exists() else "cor" if base.with_suffix(".cor").exists() else "jpg",
                                      "erro": base.with_suffix(".erro").exists()})
             elif m.group(2) == "jpg" and jpg.exists():
                 self.responder(200, jpg.read_bytes(), "image/jpeg", cache=True)
@@ -2892,13 +3168,13 @@ class Manipulador(BaseHTTPRequestHandler):
             else:
                 self.responder(404, {"erro": "ainda não"})
             return True
-        m = re.fullmatch(r"/fala/([0-9a-f]{24})\.mp3", caminho)
+        m = re.fullmatch(r"/visual/([0-9a-f]{16})\.jpg", caminho)       # retrato e concept art dos personagens
         if m:
-            arq = voz_nuvem.arquivo(m.group(1))
-            if arq:
-                self.servir_audio(arq)
+            arq = VISUAL / f"{m.group(1)}.jpg"
+            if arq.exists():
+                self.responder(200, arq.read_bytes(), "image/jpeg", cache=True)
             else:
-                self.responder(404, {"erro": "fala não encontrada"})
+                self.responder(404, {"erro": "imagem não encontrada"})
             return True
         if caminho.startswith("/trilha/"):
             arq = faixa_pedida(caminho)
@@ -2978,8 +3254,11 @@ class Manipulador(BaseHTTPRequestHandler):
             else:
                 self.responder(200, {"versao": v, "ficha": ler_ficha(), "cena": ler_cena(),
                                      "notas": notas_visiveis(None), "itens": itens_visiveis(None),
-                                     "trilha": estado_trilha(), "combate": ler_combate(),
-                                     "fala": voz_nuvem.estado_publico() if ler_config().get("voz_narrador") else None})
+                                     "trilha": estado_trilha(), "combate": ler_combate()})
+        elif caminho == "/api/visual":
+            arq = pathlib.Path(q.get("arquivo") or "nada").name
+            self.responder(200 if (PERSONAGENS / arq).exists() and arq.endswith(".md") else 404,
+                           visual_publico(None, arq) if (PERSONAGENS / arq).exists() else {"erro": "Ficha não encontrada."})
         elif caminho == "/api/criacao":
             self.responder(200, {"mensagens": ler_jsonl(arquivos_criacao(None)[1]),
                                  "ocupado": self.trava_canal("criacao", None).locked()})
@@ -3001,8 +3280,6 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder(200, config_publica())
         elif caminho == "/api/modelos":
             self.responder(200, modelos_status())
-        elif caminho == "/api/vozes-nuvem":
-            self.responder(*vozes_nuvem(q.get("provedor", "")))
         elif caminho == "/api/duvidas":
             self.responder(200, {"mensagens": ler_duvidas(None), "ocupado": self.trava_canal("duvida", None).locked()})
         else:
@@ -3024,8 +3301,11 @@ class Manipulador(BaseHTTPRequestHandler):
             else:
                 self.responder(200, {"versao": v, "ficha": ler_ficha(arq) if arq else None, "cena": ler_cena(),
                                      "notas": notas_visiveis(nome), "itens": itens_visiveis(nome),
-                                     "trilha": estado_trilha(), "combate": ler_combate(),
-                                     "fala": voz_nuvem.estado_publico() if ler_config().get("voz_narrador") else None})
+                                     "trilha": estado_trilha(), "combate": ler_combate()})
+        elif caminho == "/api/visual":
+            arq = pathlib.Path(q.get("arquivo") or "nada").name
+            self.responder(200 if (PERSONAGENS / arq).exists() and arq.endswith(".md") else 404,
+                           visual_publico(nome, arq) if (PERSONAGENS / arq).exists() else {"erro": "Ficha não encontrada."})
         elif caminho == "/api/historico":
             self.responder(200, historico_grupo(nome))
         elif caminho == "/api/eventos":
@@ -3064,8 +3344,6 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder(200, r)
         elif caminho == "/api/modelos" and anfitriao:
             self.responder(200, modelos_status())
-        elif caminho == "/api/vozes-nuvem" and anfitriao:
-            self.responder(*vozes_nuvem(q.get("provedor", "")))
         elif caminho == "/api/jogadores" and anfitriao:
             self.responder(200, {"jogadores": listar_jogadores()})
         else:
@@ -3149,6 +3427,9 @@ class Manipulador(BaseHTTPRequestHandler):
             return
         if caminho == "/api/corrigir-transcricao":
             self.responder(*corrigir_transcricao(None, corpo))
+            return
+        if caminho == "/api/visual":
+            self.responder(*mexer_visual(None, corpo))
             return
         if caminho == "/api/criacao":
             self.fluxo_criacao(None, corpo)
@@ -3291,15 +3572,11 @@ class Manipulador(BaseHTTPRequestHandler):
                 return
         if caminho == "/api/transcritor":
             corpo = self.ler_corpo()
+            if ler_config().get("microfone_pc") is False:   # o anfitrião escolheu o reconhecimento do navegador
+                self.responder(200, dict(transcrever.estado(), disponivel=False))
+                return
             if corpo.get("preparar"):
                 transcrever.preparar()
-                if not self.remoto():     # quem fala no PC: cala a narração que toca nas caixas de som (o microfone a ouviria)
-                    try:
-                        subprocess.Popen([sys.executable, str(AQUI / "falar.py"), "--parar"],
-                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                         creationflags=0x08000000 if os.name == "nt" else 0)
-                    except OSError:
-                        pass
             self.responder(200, transcrever.estado())
             return
         tamanho = int(self.headers.get("Content-Length", 0) or 0)
@@ -3351,7 +3628,8 @@ class Manipulador(BaseHTTPRequestHandler):
             if not erro:
                 dar_ficha(arquivo, nome)             # quem cria a ficha é o dono dela
                 erro = escolher_ficha(nome, arquivo)
-            self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "eu": dados_jogador(nome)})
+            self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "arquivo": arquivo,
+                                                                         "eu": dados_jogador(nome)})
         elif caminho == "/api/notas":
             erro = mexer_nota(nome, corpo)
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "notas": notas_visiveis(nome)})
@@ -3365,6 +3643,8 @@ class Manipulador(BaseHTTPRequestHandler):
             self.fluxo_duvida(nome, corpo)
         elif caminho == "/api/corrigir-transcricao":
             self.responder(*corrigir_transcricao(nome, corpo))
+        elif caminho == "/api/visual":
+            self.responder(*mexer_visual(nome, corpo))
         elif caminho == "/api/criacao":
             self.fluxo_criacao(nome, corpo)
         elif caminho == "/api/criacao-recomecar":
@@ -3614,10 +3894,6 @@ def main():
             abrir_tunel()
     else:
         print(f"Interface da mesa em {url}  (feche esta janela para encerrar)")
-    try:   # voz do Narrador e microfone: só se estiverem ligados nas configurações (começam desligados)
-        preferencias.abrir_ao_iniciar()
-    except Exception:
-        pass
     ao_encerrar()
     if cronica_escolhida:
         retomar_trilha()

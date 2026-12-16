@@ -3,7 +3,7 @@
 Campanhas da mesa: guardar, carregar e zerar (quem usa é a interface: ferramentas/interface.py).
 
 As campanhas guardadas ficam em campanhas-salvas/<nome>/
-(a pasta campanha/, as fichas de personagens/ e as vozes dos NPCs).
+(a pasta campanha/ e as fichas de personagens/).
 A campanha em jogo é sempre a que está em campanha/ e personagens/.
 """
 import datetime
@@ -17,7 +17,6 @@ import shutil
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 CAMPANHA = RAIZ / "campanha"
 PERSONAGENS = RAIZ / "personagens"
-VOZES = RAIZ / "ferramentas" / "vozes.json"
 MODELO = RAIZ / "modelos" / "campanha-em-branco"
 SALVAS = RAIZ / "campanhas-salvas"
 ID = CAMPANHA / ".id"
@@ -86,13 +85,10 @@ def guardar_atual():
     destino = SALVAS / id_atual()
     if destino.exists():
         shutil.rmtree(destino)
-    shutil.copytree(CAMPANHA, destino / "campanha",
-                    ignore=shutil.ignore_patterns("ultima_fala.wav", ".fala*", "fala.txt"))
+    shutil.copytree(CAMPANHA, destino / "campanha")
     (destino / "personagens").mkdir(parents=True)
     for f in fichas():
         shutil.copy2(f, destino / "personagens" / f.name)
-    if VOZES.exists():
-        shutil.copy2(VOZES, destino / "vozes.json")
     return destino
 
 
@@ -110,8 +106,8 @@ def zerar():
     limpar_atual()
     for item in MODELO.iterdir():
         if item.name == "vozes.json":
-            shutil.copy2(item, VOZES)
-        elif item.is_dir():
+            continue
+        if item.is_dir():
             shutil.copytree(item, CAMPANHA / item.name, ignore=shutil.ignore_patterns(".gitkeep"))
         else:
             shutil.copy2(item, CAMPANHA / item.name)
@@ -126,6 +122,4 @@ def carregar(pasta):
             shutil.copy2(item, CAMPANHA / item.name)
     for f in (pasta / "personagens").glob("*.md"):
         shutil.copy2(f, PERSONAGENS / f.name)
-    if (pasta / "vozes.json").exists():
-        shutil.copy2(pasta / "vozes.json", VOZES)
     seguro.gravar(CAMPANHA / ".id", pasta.name)

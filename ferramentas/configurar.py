@@ -3,7 +3,7 @@
 Configuração da mesa depois da instalação (o instalador chama este script; dá para rodar de novo).
 
   1. Pacotes Python base (ferramentas/requisitos/base.txt)
-  2. Arquivos do jogador (campanha em branco, vozes, regras da casa)
+  2. Arquivos do jogador (campanha em branco, regras da casa)
   3. Git for Windows (o Claude Code precisa dele no Windows)
   4. Claude Code (o Narrador)
   5. livro.txt a partir do livro.pdf, se faltar
@@ -11,7 +11,7 @@ Configuração da mesa depois da instalação (o instalador chama este script; d
 
 Uso:
   py -3.12 ferramentas/configurar.py                       # tudo, sem modelos
-  py -3.12 ferramentas/configurar.py --modelos kokoro,whisper
+  py -3.12 ferramentas/configurar.py --modelos whisper
 """
 import json
 import os

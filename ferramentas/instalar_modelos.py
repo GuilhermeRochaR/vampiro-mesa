@@ -3,12 +3,11 @@
 Baixa e instala os modelos de IA local da mesa (tudo roda no PC, sem internet depois de baixado).
 
 Componentes:
-  kokoro      Voz do Narrador, leve (roda em qualquer PC)                       ~1 GB
   whisper     Microfone: transcreve a sua fala (Whisper)                       ~1 a 3 GB
-  chatterbox  Voz do Narrador natural, com emoção (só placa NVIDIA, ~4 GB VRAM) ~6 GB
+  imagens     Ilustrações offline (FLUX.2 klein 4B; placa NVIDIA de 8 GB)      ~16 GB baixados, ~6 GB depois
 
 Uso:
-  py -3.12 ferramentas/instalar_modelos.py kokoro whisper   # instala esses
+  py -3.12 ferramentas/instalar_modelos.py whisper imagens   # instala esses
   py -3.12 ferramentas/instalar_modelos.py --status         # mostra o que já está instalado (JSON)
 
 Quem usa: o instalador da mesa e a tela de configurações da interface (⚙).
@@ -27,20 +26,15 @@ import time
 AQUI = pathlib.Path(__file__).resolve().parent
 LOG = AQUI / "modelos.log"
 ESTADO = AQUI / ".modelos-estado.json"
-VENV_CB = AQUI / ".venv-chatterbox"
-PY_CB = VENV_CB / "Scripts" / "python.exe"
-PRONTO_CB = VENV_CB / ".pronto"
-REQ_CB = AQUI / "requisitos" / "chatterbox.txt"
 TORCH_CUDA = "https://download.pytorch.org/whl/cu128"
 SEM_JANELA = 0x08000000 if os.name == "nt" else 0
 
 COMPONENTES = {
-    "kokoro": {"nome": "Voz do Narrador (Kokoro)", "tamanho": "~1 GB",
-               "descricao": "Voz leve, roda em qualquer PC."},
     "whisper": {"nome": "Microfone (Whisper)", "tamanho": "~1 a 3 GB",
-                "descricao": "Fale em vez de digitar: aperte F9 para gravar."},
-    "chatterbox": {"nome": "Voz natural (Chatterbox)", "tamanho": "~6 GB",
-                   "descricao": "Voz com emoção de verdade. Precisa de placa de vídeo NVIDIA.", "nvidia": True},
+                "descricao": "Fale em vez de digitar: o botão 🎤 manda a fala para este PC transcrever."},
+    "imagens": {"nome": "Imagens offline (FLUX.2 klein)", "tamanho": "baixa ~16 GB; depois de preparado, ocupa ~6 GB",
+                "descricao": "Ilustrações e o visual dos personagens geradas no PC, de graça. Placa NVIDIA de 8 GB ou mais.",
+                "nvidia": True},
 }
 
 
@@ -61,27 +55,12 @@ def tem_modulo(nome):
     return importlib.util.find_spec(nome) is not None
 
 
-def venv_chatterbox():
-    """O ambiente pronto do Chatterbox: o desta mesa ou, se ela não tiver, o de outra mesa na mesma pasta
-    (Vampiro, Lobisomem e Cthulhu lado a lado usam o mesmo, sem baixar ~5 GB de novo). None se não houver."""
-    if PRONTO_CB.exists():
-        return VENV_CB
-    try:
-        for pronto in sorted(AQUI.parent.parent.glob("*/ferramentas/.venv-chatterbox/.pronto")):
-            if (pronto.parent / "Scripts" / "python.exe").exists():
-                return pronto.parent
-    except OSError:
-        pass
-    return None
-
-
 def instalado(comp):
-    if comp == "kokoro":
-        return tem_modulo("kokoro") and tem_modulo("sounddevice")
+    if comp == "imagens":
+        import imagens_local
+        return imagens_local.bibliotecas() and imagens_local.compacto_pronto()
     if comp == "whisper":
-        return tem_modulo("faster_whisper") and tem_modulo("keyboard")
-    if comp == "chatterbox":
-        return venv_chatterbox() is not None
+        return tem_modulo("faster_whisper")
     return False
 
 
@@ -153,57 +132,36 @@ def torch_cuda(python):
     pip(python, "torch", "torchaudio", "--index-url", TORCH_CUDA)
 
 
-def instalar_kokoro():
-    py = sys.executable
-    if tem_nvidia():
-        torch_cuda(py)
-    dizer("Instalando o Kokoro…")
-    pip(py, "kokoro", "soundfile", "sounddevice")
-    dizer("Baixando as vozes (Kokoro-82M)…")
-    rodar([py, "-c",
-           "from kokoro import KPipeline\n"
-           "p = KPipeline(lang_code='p', repo_id='hexgrad/Kokoro-82M')\n"
-           "for v in ('pm_alex', 'pm_santa', 'pf_dora'):\n"
-           "    list(p('Olá.', voice=v))\n"])
-
-
 def instalar_whisper():
     py = sys.executable
     nvidia = tem_nvidia()
     if nvidia:
         torch_cuda(py)
     dizer("Instalando o Whisper (faster-whisper)…")
-    pip(py, "faster-whisper", "keyboard", "sounddevice")
-    modelo = "large-v3-turbo" if nvidia else "small"   # sem NVIDIA o microfone usa o "small" (veja microfone.py)
+    pip(py, "faster-whisper")
+    modelo = "large-v3-turbo" if nvidia else "small"   # sem NVIDIA o 🎤 usa o "small" (veja transcrever.py)
     dizer(f"Baixando o modelo do Whisper ({modelo})…")
     rodar([py, "-c", f"from faster_whisper.utils import download_model; download_model('{modelo}')"])
 
 
-def instalar_chatterbox():
+def instalar_imagens():
     if not tem_nvidia():
-        raise RuntimeError("o Chatterbox precisa de uma placa de vídeo NVIDIA (não achei nenhuma).")
-    PRONTO_CB.unlink(missing_ok=True)
-    if not PY_CB.exists():
-        dizer("Criando o ambiente do Chatterbox…")
-        rodar([sys.executable, "-m", "venv", VENV_CB])
-    pip(PY_CB, "--upgrade", "pip")
-    torch_cuda(PY_CB)
-    dizer("Instalando o Chatterbox e as dependências…")
-    # Lista fixa, igual à do PC onde a mesa foi feita: o chatterbox-tts pede um torch antigo,
-    # que não roda nas placas novas, por isso entra sem resolver dependências.
-    pip(PY_CB, "--no-deps", "-r", REQ_CB)
-    dizer("Baixando o modelo do Chatterbox (ResembleAI/chatterbox)…")
-    rodar([PY_CB, "-c",
-           "from huggingface_hub import snapshot_download\n"
-           "snapshot_download(repo_id='ResembleAI/chatterbox', repo_type='model', revision='main',\n"
-           "    allow_patterns=['ve.pt', 't3_mtl23ls_v2.safetensors', 's3gen.pt',\n"
-           "                    'grapheme_mtl_merged_expanded_v1.json', 'conds.pt', 'Cangjie5_TC.json'])\n"])
-    rodar([PY_CB, "-c", "import torch; from chatterbox.mtl_tts import ChatterboxMultilingualTTS; "
-                        "assert torch.cuda.is_available(), 'CUDA indisponível'"])
-    PRONTO_CB.write_text(time.strftime("%Y-%m-%d"), encoding="utf-8")
+        raise RuntimeError("as imagens offline precisam de uma placa de vídeo NVIDIA (não achei nenhuma).")
+    py = sys.executable
+    torch_cuda(py)
+    dizer("Instalando o diffusers e o bitsandbytes…")
+    pip(py, "diffusers", "accelerate", "bitsandbytes", "transformers", "pillow")
+    import imagens_local
+    if not imagens_local.compacto_pronto():
+        dizer(f"Baixando o FLUX.2 klein 4B (~16 GB; pode demorar)…")
+        rodar([py, "-c", "from huggingface_hub import snapshot_download\n"
+                         f"snapshot_download({imagens_local.REPO!r}, allow_patterns={imagens_local.ARQUIVOS!r})\n"])
+        dizer("Preparando o modelo para caber na placa (comprime para 4 bits; uns minutos)…")
+        rodar([py, str(AQUI / "imagens_local.py"), "--preparar", "--apagar-original"])
 
 
-INSTALADORES = {"kokoro": instalar_kokoro, "whisper": instalar_whisper, "chatterbox": instalar_chatterbox}
+INSTALADORES = {"whisper": instalar_whisper, "imagens": instalar_imagens}
+ANTIGOS = ("kokoro", "chatterbox")     # a voz do Narrador saiu da mesa: instaladores antigos ainda pedem estes
 
 
 def instalar(componentes):
@@ -232,9 +190,10 @@ def main():
     if not args or "--status" in args:
         print(json.dumps(status(), ensure_ascii=False, indent=1))
         return
+    args = [a for a in args if a not in ANTIGOS]
     pedidos = [a for a in args if a in COMPONENTES]
     if "todos" in args:
-        pedidos = [k for k, c in COMPONENTES.items() if not c.get("nvidia") or tem_nvidia()]
+        pedidos = [k for k, c in COMPONENTES.items() if (not c.get("nvidia") or tem_nvidia()) and k != "imagens"]
     desconhecidos = [a for a in args if a not in COMPONENTES and a != "todos"]
     if desconhecidos:
         sys.exit(f"Componente desconhecido: {', '.join(desconhecidos)}. Use: {', '.join(COMPONENTES)} ou todos.")

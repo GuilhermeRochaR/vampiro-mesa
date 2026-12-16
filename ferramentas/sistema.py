@@ -47,6 +47,7 @@ PALAVRAS_SENHA = ["noite", "sangue", "presa", "lua", "cripta", "corvo", "rosa", 
 ESTILO_IMAGEM = ("black and white pen and ink illustration, 1990s gothic-punk horror roleplaying game book art, "
                  "heavy crosshatching, stark high contrast, grainy, dramatic shadows, monochrome, no text, no letters")
 GENERO_DESENHO = "ilustração de livro de RPG gótico"
+TOM_IMAGEM = "pb"   # ilustrações na tela: "pb" (preto e branco), "sepia" (gravura antiga) ou "cor" (como vieram)
 
 # microfone (Whisper): termos do jogo para ele acertar a grafia
 VOCABULARIO = ("Vampiro: A Máscara, Narrador, Nosferatu, Camarilla, Membros, Força de Vontade, "

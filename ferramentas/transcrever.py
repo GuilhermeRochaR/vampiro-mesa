@@ -90,16 +90,41 @@ def preparar():
 
 
 def vocabulario():
-    """Termos do jogo + nomes da campanha (o mesmo do microfone.py), para o Whisper acertar a grafia."""
+    """Termos do jogo + nomes da campanha em andamento (cidade, NPCs, locais, personagem), para o Whisper acertar."""
     try:
-        import microfone
-        return microfone.vocabulario()
+        import sistema
+        base = sistema.VOCABULARIO
     except Exception:
+        base = ""
+    try:
+        return _nomes_da_campanha(base)
+    except Exception:
+        return base
+
+
+def _nomes_da_campanha(base):
+    import re
+    camp = AQUI.parent / "campanha"
+    nomes = []
+    try:
+        m = re.search(r"^- Cidade e época:[ \t]*(.+)$", (camp / "cronica.md").read_text(encoding="utf-8"), re.M)
+        if m:
+            nomes.append(m.group(1).split(".")[0])
+    except OSError:
+        pass
+    for arq in (camp / "npcs.md", camp / "locais.md"):
         try:
-            import sistema
-            return sistema.VOCABULARIO
-        except Exception:
-            return ""
+            nomes += re.findall(r"^##\s+(.+)$", arq.read_text(encoding="utf-8"), re.M)
+        except OSError:
+            pass
+    for f in (AQUI.parent / "personagens").glob("*.md"):
+        if f.name != "ficha-modelo.md":
+            m = re.search(r"^#\s*(?:Ficha\s*[—-]\s*)?(.+)$", f.read_text(encoding="utf-8"), re.M)
+            if m:
+                nomes.append(m.group(1))
+    nomes = [re.sub(r"[\"()/]", " ", n).strip() for n in nomes if n.strip() != "Nome"]
+    extra = ", ".join(dict.fromkeys(" ".join(n.split()) for n in nomes if n))[:400]
+    return base + (" " + extra + "." if extra else "")
 
 
 # Frases que o Whisper costuma "inventar" no silêncio.

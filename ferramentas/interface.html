@@ -123,7 +123,6 @@ button.mic.ouvindo { background: var(--sangue); border-color: var(--sangue-vivo)
 /* enquanto grava: as ondas do áudio por cima do campo (o texto já escrito fica guardado embaixo) */
 .campo-fala > canvas.ondas { position: absolute; left: 1px; top: 1px; bottom: 1px; right: calc(var(--m) + 2 * var(--b) + 2px);
   width: calc(100% - var(--m) - 2 * var(--b) - 3px); height: calc(100% - 2px); border-radius: 9px; z-index: 1; pointer-events: none; }
-#blocoVozNuvem .campo, #blocoVozNuvem .nota { margin-left: 2px; }
 button {
   font-family: var(--titulo); letter-spacing: .06em; font-size: 14px; border-radius: 10px; cursor: pointer;
   border: 1px solid var(--sangue); background: var(--sangue); color: #fff; padding: 0 18px; height: 52px;
@@ -540,16 +539,44 @@ body.texto-1 { --fs-leitura: 15px; } body.texto-3 { --fs-leitura: 20px; } body.t
 /* ---------- ilustrações na narração ---------- */
 .ilustra { margin: 4px 0 18px; border: 1px solid var(--linha); border-radius: 6px; overflow: hidden; background: #0a0909;
   aspect-ratio: 3 / 2; max-height: 60vh; position: relative; }
-.ilustra img { display: block; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.12) brightness(.95); cursor: zoom-in;
+.ilustra img { display: block; width: 100%; height: 100%; object-fit: cover; cursor: zoom-in;
   animation: revelar 1.2s ease-out; }
-@keyframes revelar { from { opacity: 0; filter: grayscale(1) blur(6px); } to { opacity: 1; } }
+@keyframes revelar { from { opacity: 0; } to { opacity: 1; } }
+/* o tom das imagens é de cada mesa (sistema.py, TOM_IMAGEM): preto e branco (Vampiro), sépia (Cthulhu) ou cores */
+body.tom-pb .ilustra img, body.tom-pb #zoomImg img, body.tom-pb .visual .imgs img { filter: grayscale(1) contrast(1.12) brightness(.95); }
+body.tom-sepia .ilustra img, body.tom-sepia #zoomImg img, body.tom-sepia .visual .imgs img { filter: grayscale(1) sepia(.75) contrast(1.08) brightness(.95); }
+
+/* ---------- visual do personagem (retrato e concept art), no alto da ficha ---------- */
+#cartaoVisual { margin: 0 0 14px; }
+#cartaoVisual:empty { display: none; }
+.visual { border: 1px solid var(--linha); border-radius: 10px; padding: 12px; background: var(--painel2, #151213); }
+.visual h4 { margin: 0 0 8px; font-family: var(--titulo); letter-spacing: .06em; font-size: 13px; color: var(--ouro); font-weight: 600; }
+.visual .desc { color: var(--suave); font-size: 14px; line-height: 1.45; margin: 6px 0 0; white-space: pre-wrap; }
+.visual textarea { width: 100%; min-height: 96px; resize: vertical; background: var(--fundo); color: var(--texto); border: 1px solid var(--linha);
+  border-radius: 8px; padding: 9px 11px; font: inherit; font-size: 15px; line-height: 1.4; }
+.visual textarea:focus { outline: none; border-color: var(--sangue); }
+.visual .acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.visual .acoes button { height: 36px; font-size: 12.5px; padding: 0 12px; }
+.visual .nota { color: var(--fraco); font-size: 13px; margin-top: 8px; line-height: 1.4; }
+.visual .erro { color: var(--sangue-vivo); font-size: 13.5px; margin-top: 8px; }
+.visual .gerando { margin-top: 10px; color: var(--ouro); font-size: 14px; animation: pisca 1.6s infinite; }
+.visual .imgs { display: flex; gap: 8px; align-items: flex-start; }
+.visual .imgs img { display: block; border-radius: 6px; border: 1px solid var(--linha); cursor: zoom-in; background: #0a0909; }
+.visual .retrato { width: 132px; aspect-ratio: 2 / 3; object-fit: cover; flex: none; }
+.visual .retrato.so { width: min(100%, 240px); }
+.visual .conceito { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
+.visual .linha-ret { display: flex; gap: 10px; align-items: flex-start; margin-top: 8px; }
+.visual .linha-ret .retrato { width: 72px; }
+.visual .linha-ret .desc { margin: 0; }
+.visual-abrir { width: 100%; height: auto; min-height: 44px; padding: 10px 12px; font-size: 13px; text-align: left; line-height: 1.35; }
+#cartaoVisual.destaque .visual, #cartaoVisual.destaque .visual-abrir { box-shadow: 0 0 0 2px var(--ouro); }
 .ilustra .esboco { position: absolute; inset: 0; display: grid; place-items: center; color: var(--fraco); font-style: italic; font-size: 15px;
   background: repeating-linear-gradient(135deg, #121011 0 9px, #161314 9px 18px); }
 .ilustra .esboco span { animation: pisca 1.6s infinite; }
 .ilustra.falhou { display: none; }
 body.sem-ilustra .ilustra { display: none; }
 #zoomImg { position: fixed; inset: 0; z-index: 70; background: #000e; display: grid; place-items: center; padding: 12px; cursor: zoom-out; }
-#zoomImg img { max-width: 100%; max-height: 100%; filter: grayscale(1) contrast(1.12); border-radius: 4px; }
+#zoomImg img { max-width: 100%; max-height: 100%; border-radius: 4px; }
 
 /* ---------- cochichos e entregas entre jogadores ---------- */
 .msg.cochicho { border: 1px dashed #5b4a7a; background: #17131d; border-radius: 12px; padding: 8px 14px; max-width: 82%; width: fit-content;
@@ -1005,7 +1032,7 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
 </style>
 <link rel="stylesheet" href="/sistema.css">
 </head>
-<body>
+<body class="tom-%%TOM_IMAGEM%%">
 <section id="chat">
   <div id="topo">
     <h1>%%TITULO%%</h1>
@@ -1257,12 +1284,10 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
     </details>
 
     <details class="cfg-sec">
-      <summary><span class="ic">♫</span><span>Som da mesa<small>Trilha sonora e voz do Narrador</small></span></summary>
+      <summary><span class="ic">♫</span><span>Som da mesa<small>Trilha sonora</small></span></summary>
       <label class="chave"><input type="checkbox" id="cfgTrilha"><span class="trilho"></span>
         <span class="txt">Trilha sonora<small>A música que o Narrador escolhe para a cena.</small></span></label>
       <div class="volume"><span>Volume</span><input type="range" id="cfgVolume" min="0" max="100" step="1"><span id="cfgVolumeNum"></span></div>
-      <label class="chave"><input type="checkbox" id="cfgOuvirVoz"><span class="trilho"></span>
-        <span class="txt">Ouvir a voz do Narrador<small>Quando o anfitrião liga a voz pela internet.</small></span></label>
     </details>
 
     <details class="cfg-sec">
@@ -1340,17 +1365,38 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
     <details class="cfg-sec">
       <summary><span class="ic">🖼</span><span>Ilustrações<small>Imagens geradas junto com a narração</small></span></summary>
       <label class="chave"><input type="checkbox" id="cfgIlustra"><span class="trilho"></span>
-        <span class="txt">Ilustrações geradas<small>Uma ilustração em preto e branco, %%ILUSTRA_CLIMA%%.</small></span></label>
+        <span class="txt">Ilustrações geradas<small>%%TOM_TEXTO%%, %%ILUSTRA_CLIMA%%.</small></span></label>
       <div class="sub-cfg" id="blocoIlustra">
         <label class="campo">Quem desenha
           <select id="cfgGerador">
-            <option value="pollinations">Pollinations: IA de imagem, pela internet (mais realista)</option>
+            <option value="openai">OpenAI (GPT Image): as melhores imagens, com os personagens sempre iguais (pago)</option>
+            <option value="local">Offline, na sua placa de vídeo (FLUX.2 klein): de graça, nada sai do PC</option>
+            <option value="pollinations">Pollinations: IA de imagem, pela internet, de graça</option>
             <option value="claude">O próprio Narrador (Claude) desenha: nada sai para fora</option>
           </select></label>
+        <div id="blocoOpenai">
+          <div class="nota">A descrição da cena vai para a OpenAI junto com a arte dos personagens que aparecem nela (🎨 Visual do
+            personagem, na ficha), para rostos e roupas saírem iguais de uma cena para outra. É cobrado na sua conta da OpenAI:
+            na qualidade média, por volta de 2 a 4 centavos de dólar por imagem.</div>
+          <label class="campo">Chave da OpenAI
+            <input type="password" id="cfgChaveOpenaiImg" autocomplete="off" placeholder="sk-..."></label>
+          <div class="nota" id="notaChaveOpenaiImg"></div>
+          <label class="campo">Qualidade das imagens
+            <select id="cfgQualidadeImg">
+              <option value="low">Baixa: mais rápida e barata (por volta de 1 centavo de dólar)</option>
+              <option value="medium">Média: o melhor custo-benefício</option>
+              <option value="high">Alta: mais detalhe (por volta de 5 a 13 centavos de dólar)</option>
+            </select></label>
+        </div>
         <div id="blocoPollinations">
           <div class="nota">A descrição da cena (em inglês) vai para o Pollinations. De graça: uma imagem a cada 45 s, no máximo.</div>
           <label class="campo">Chave do Pollinations (opcional, sem espera)
             <input type="password" id="cfgChaveImg" autocomplete="off" placeholder="deixe em branco para usar de graça"></label>
+        </div>
+        <div id="blocoLocal">
+          <div class="nota">As imagens são geradas no próprio PC, com a arte dos personagens como referência (🎨 Visual do
+            personagem, na ficha). Precisa de placa NVIDIA e de baixar o modelo uma vez em ⚙ → Modelos de IA local
+            (Imagens offline). Cada imagem leva alguns segundos; a primeira da sessão demora mais (o modelo carrega).</div>
         </div>
         <div id="blocoDesenho">
           <label class="campo">Estilo do desenho
@@ -1371,49 +1417,15 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
     </details>
 
     <details class="cfg-sec">
-      <summary><span class="ic">🗣</span><span>Voz e trilha<small>Voz do Narrador e música no PC</small></span></summary>
-      <label class="chave"><input type="checkbox" id="cfgVoz"><span class="trilho"></span>
-        <span class="txt">Voz do Narrador<small>Lê a narração e as falas dos personagens em voz alta.</small></span></label>
-      <div id="blocoVoz">
-        <label class="campo">De onde vem a voz
-          <select id="cfgVozProvedor">
-            <option value="openai">Internet: OpenAI (recomendado: ótima e barata)</option>
-            <option value="elevenlabs">Internet: ElevenLabs (a mais natural, mais cara)</option>
-            <option value="local">Deste PC: IA local (sem internet, mais robótica)</option>
-          </select></label>
-        <div id="blocoVozNuvem">
-          <div class="nota">Toca no navegador de cada jogador (no celular também). O serviço cobra por texto falado, na conta da chave.</div>
-          <div id="blocoVozOpenai">
-            <label class="campo">Chave da OpenAI
-              <input type="password" id="cfgChaveOpenai" autocomplete="off" placeholder="sk-..."></label>
-            <div class="nota" id="notaChaveOpenai"></div>
-          </div>
-          <div id="blocoVozEleven" hidden>
-            <label class="campo">Chave da ElevenLabs
-              <input type="password" id="cfgChaveEleven" autocomplete="off" placeholder="sk_..."></label>
-            <div class="nota" id="notaChaveEleven"></div>
-            <label class="campo">Modelo
-              <select id="cfgModeloEleven">
-                <option value="eleven_multilingual_v2">Multilingual v2 (estável, recomendado)</option>
-                <option value="eleven_v3">v3 (mais expressivo: sussurros, risadas, suspiros)</option>
-                <option value="eleven_flash_v2_5">Flash v2.5 (mais rápido e barato)</option>
-              </select></label>
-          </div>
-          <label class="campo">Voz do Narrador
-            <select id="cfgVozNarrador"></select></label>
-          <div class="nota" id="notaVozNarrador">Os NPCs ganham vozes próprias sozinhos, sempre a mesma para cada um.</div>
-        </div>
-        <div class="nota" id="blocoVozLocal" hidden>Roda e toca só no seu PC (no grupo, compartilhe o áudio numa chamada).
-          Precisa do modelo de voz (em Modelos de IA local).</div>
-      </div>
+      <summary><span class="ic">♫</span><span>Trilha no PC<small>Música nas caixas de som do PC</small></span></summary>
       <label class="chave"><input type="checkbox" id="cfgTrilhaPC"><span class="trilho"></span>
         <span class="txt">Tocar a trilha também no PC<small>Desligue quando jogar de outro lugar (pelo celular).</small></span></label>
     </details>
 
     <details class="cfg-sec">
-      <summary><span class="ic">💾</span><span>Modelos de IA local<small>Voz e microfone offline, no seu PC</small></span></summary>
-      <label class="chave"><input type="checkbox" id="cfgMic"><span class="trilho"></span>
-        <span class="txt">Microfone no PC com Whisper (F9)<small>F9 para falar, F9 de novo para enviar. Mais simples: o botão 🎤 ao lado da caixa de texto (Chrome e Edge).</small></span></label>
+      <summary><span class="ic">💾</span><span>Modelos de IA local<small>Microfone e imagens offline, no seu PC</small></span></summary>
+      <label class="chave"><input type="checkbox" id="cfgMicPC"><span class="trilho"></span>
+        <span class="txt">Botão 🎤 transcreve neste PC (Whisper)<small>A fala de cada aparelho vem para este PC e a placa de vídeo transcreve. Desligado: usa o reconhecimento de voz do navegador.</small></span></label>
       <div class="nota">Baixe uma vez; depois funcionam sem internet. O download continua mesmo se você fechar esta janela.</div>
       <div id="modelos"><div class="nota">Verificando…</div></div>
       <div id="modelosLog"></div>
@@ -1507,8 +1519,9 @@ const TIPOS = {};                   /* id -> "jpg" (Pollinations) | "svg" (desen
 const FONTES = {};                  /* "id:estilo" -> imagem pronta no estilo escolhido (desenho do Claude) */
 let ESTILO_DESENHO = "pontilhismo";
 function fonteImg(id) { return TIPOS[id] === "svg" ? (FONTES[id + ":" + ESTILO_DESENHO] || `/imagens/${id}.svg`) : `/imagens/${id}.jpg`; }
+function classeIlustra(id) { return TIPOS[id] === "svg" ? ` desenho est-${ESTILO_DESENHO}` : TIPOS[id] === "cor" ? " cor" : ""; }
 function figuraIlustracao(id) {
-  const cls = TIPOS[id] === "svg" ? ` desenho est-${ESTILO_DESENHO}` : "";
+  const cls = classeIlustra(id);
   if (IMGS[id] === "ok") return `<figure class="ilustra${cls}" data-img="${id}"><img src="${fonteImg(id)}" alt="Ilustração da cena"></figure>`;
   if (IMGS[id] === "erro") return "";
   if (!IMGS[id]) { IMGS[id] = "esperando"; esperarIlustracao(id); }
@@ -1516,7 +1529,7 @@ function figuraIlustracao(id) {
 }
 function mostrarIlustracao(id) {
   document.querySelectorAll(`figure[data-img="${id}"]`).forEach(f => {
-    f.className = "ilustra" + (TIPOS[id] === "svg" ? ` desenho est-${ESTILO_DESENHO}` : "");
+    f.className = "ilustra" + classeIlustra(id);
     const img = new Image(); img.alt = "Ilustração da cena"; img.src = fonteImg(id); f.innerHTML = ""; f.appendChild(img);
   });
 }
@@ -1590,7 +1603,7 @@ async function definirEstilo(estilo) {
   for (const id of Object.keys(TIPOS).filter(i => TIPOS[i] === "svg" && IMGS[i] === "ok")) { await prepararDesenho(id); mostrarIlustracao(id); }
 }
 document.addEventListener("click", e => {             /* tocar na ilustração amplia */
-  const img = e.target.closest(".ilustra img"); if (!img) return;
+  const img = e.target.closest(".ilustra img, .visual .imgs img"); if (!img) return;
   const z = document.createElement("div"); z.id = "zoomImg"; z.innerHTML = `<img src="${img.src}" alt="">`;
   z.onclick = () => z.remove(); document.body.appendChild(z);
 });
@@ -1900,13 +1913,13 @@ async function abrirConfig() {
     $("#cfgVolume").value = TRILHA.volPC; $("#cfgVolumeNum").textContent = TRILHA.volPC + "%";
   }
   $("#cfgNova").checked = !!c.nova_conversa_ao_iniciar;
-  $("#cfgVoz").checked = !!c.voz_narrador;
-  $("#cfgOuvirVoz").checked = PREF.voz !== false;
-  VOZCFG.abrir(c);
-  $("#cfgMic").checked = !!c.microfone;
+  $("#cfgMicPC").checked = c.microfone_pc !== false;
   $("#cfgIlustra").checked = !!c.ilustracoes;
   $("#cfgGerador").value = c.gerador_imagens || "pollinations"; $("#cfgEstiloDesenho").value = c.estilo_desenho || "pontilhismo";
-  $("#cfgFreqImg").value = c.frequencia_imagens || "sempre"; trocarGerador();
+  $("#cfgFreqImg").value = c.frequencia_imagens || "sempre"; $("#cfgQualidadeImg").value = c.qualidade_imagens || "medium";
+  $("#cfgChaveOpenaiImg").value = "";
+  $("#notaChaveOpenaiImg").textContent = c.tem_chave_openai ? "Chave já salva. Deixe em branco para manter a atual." : "Crie a chave em platform.openai.com → API keys.";
+  trocarGerador();
   $("#cfgChaveImg").value = ""; $("#cfgChaveImg").placeholder = c.tem_chave_imagens ? "chave já salva (deixe em branco para manter)" : "deixe em branco para usar de graça";
   $("#cfgTrilhaPC").checked = c.trilha_no_pc !== false;
   $("#cfgProvedor").value = c.provedor;
@@ -1978,8 +1991,9 @@ async function atualizarModelos() {
 $("#botaoConfig").addEventListener("click", abrirConfig);
 $("#cfgProvedor").addEventListener("change", trocarBlocos);
 function trocarGerador() {
-  const claude = $("#cfgGerador").value === "claude", on = $("#cfgIlustra").checked;
-  $("#blocoIlustra").hidden = !on; $("#blocoPollinations").hidden = claude; $("#blocoDesenho").hidden = !claude;
+  const g = $("#cfgGerador").value, on = $("#cfgIlustra").checked;
+  $("#blocoIlustra").hidden = !on; $("#blocoPollinations").hidden = g !== "pollinations"; $("#blocoDesenho").hidden = g !== "claude";
+  $("#blocoOpenai").hidden = g !== "openai"; $("#blocoLocal").hidden = g !== "local";
 }
 $("#cfgGerador").addEventListener("change", trocarGerador);
 $("#cfgIlustra").addEventListener("change", trocarGerador);
@@ -2009,12 +2023,12 @@ $("#formConfig").addEventListener("submit", async e => {
   try { await salvarRolagem(); } catch (err) {}
   const dados = {
     nova_conversa_ao_iniciar: $("#cfgNova").checked,
-    voz_narrador: $("#cfgVoz").checked,
-    ...VOZCFG.dados(),
-    microfone: $("#cfgMic").checked,
+    microfone_pc: $("#cfgMicPC").checked,
     ilustracoes: $("#cfgIlustra").checked,
     chave_imagens: $("#cfgChaveImg").value.trim(),
     gerador_imagens: $("#cfgGerador").value,
+    qualidade_imagens: $("#cfgQualidadeImg").value,
+    chave_openai_img: $("#cfgChaveOpenaiImg").value.trim(),
     estilo_desenho: $("#cfgEstiloDesenho").value,
     frequencia_imagens: $("#cfgFreqImg").value,
     trilha_no_pc: $("#cfgTrilhaPC").checked,
@@ -2026,8 +2040,6 @@ $("#formConfig").addEventListener("submit", async e => {
   };
   if (GRUPO) { dados.senha_grupo = $("#cfgSenha").value.trim(); dados.prazo_rodada = +$("#cfgPrazo").value || 0; }
   const st = $("#cfgStatus");
-  const faltaVoz = VOZCFG.faltaChave(dados);
-  if (faltaVoz) { st.style.color = "var(--sangue-vivo)"; st.textContent = faltaVoz; return; }
   if (dados.provedor === "deepseek" && !dados.chave_deepseek && !$("#notaChave").textContent.startsWith("Chave já")) {
     st.style.color = "var(--sangue-vivo)"; st.textContent = "Cole a chave da DeepSeek."; return;
   }
@@ -2089,7 +2101,8 @@ function render(f, cena) {
     if (!fichaVista) atualizarHud(null);
     anterior = {}; return;
   }
-  el.innerHTML = fichaHtml(f, cena) + '<div class="dica-toque">Toque em qualquer item para ver o que ele significa.</div>';   /* sistema.js */
+  el.innerHTML = '<div id="cartaoVisual"></div>' + fichaHtml(f, cena) + '<div class="dica-toque">Toque em qualquer item para ver o que ele significa.</div>';   /* sistema.js */
+  VISUALP.montar(f.arquivo);
   const alt = $("#altZeros");
   if (alt) alt.addEventListener("click", () => {
     ocultarZeros = !ocultarZeros;
@@ -2108,6 +2121,76 @@ function render(f, cena) {
     if (mudouAlgo && vista !== "Ficha" && MOVEL.matches) $("#navFicha .ponto").hidden = false;   // a ficha mudou enquanto você estava na cena
   }
 }
+
+/* 🎨 visual do personagem: descrição da aparência (opcional) → retrato (gera outro até gostar) → arte do personagem
+   (concept art: corpo em vários ângulos e o rosto em várias expressões), usada nas ilustrações da cena */
+const VISUALP = {
+  dados: {}, editando: {}, rascunho: {}, timer: null, destacar: "",
+  async montar(arq) {
+    this.arq = arq;
+    this.desenhar();                                    /* na hora, com o que já sabe (sem piscar) */
+    try {
+      const r = await api("/api/visual?arquivo=" + encodeURIComponent(arq));
+      if (r.ok) { this.dados[arq] = await r.json(); if (this.arq === arq) this.desenhar(); }
+    } catch (e) {}
+  },
+  desenhar() {
+    const caixa = $("#cartaoVisual"), arq = this.arq, d = this.dados[arq];
+    if (!caixa || !d) return;
+    caixa.classList.toggle("destaque", this.destacar === arq);
+    const img = (src, cls, alt) => src ? `<img class="${cls}" src="${src}" alt="${alt}">` : "";
+    if (!d.pode_editar) {                               /* ficha de outro jogador: só olhar */
+      caixa.innerHTML = d.conceito || d.retrato ? `<div class="visual"><h4>🎨 VISUAL DO PERSONAGEM</h4><div class="imgs">${
+        d.conceito ? img(d.conceito, "conceito", "Arte do personagem") : img(d.retrato, "retrato so", "Retrato")}</div></div>` : "";
+      return;
+    }
+    const ger = d.gerando ? `<div class="gerando">⏳ ${d.gerando === "retrato" ? "Gerando o retrato" : "Criando a arte do personagem (vários ângulos e expressões)"}… leva de 20 segundos a 2 minutos.</div>` : "";
+    const erro = d.erro ? `<div class="erro">${esc(d.erro)}</div>` : "";
+    const semChave = d.tem_chave ? "" : `<div class="nota">${esc(d.falta || "")} A descrição já fica guardada na ficha.</div>`;
+    if (this.editando[arq] || (!d.descricao && !d.retrato && this.editando[arq] !== false && this.destacar === arq)) {
+      const texto = this.rascunho[arq] ?? d.descricao ?? "";
+      caixa.innerHTML = `<div class="visual"><h4>🎨 APARÊNCIA DO PERSONAGEM <small style="color:var(--fraco)">(opcional)</small></h4>
+        <textarea id="visualDesc" maxlength="1500" placeholder="Ex.: mulher de uns 30 anos, pele morena, cabelo preto curto e raspado de um lado, cicatriz na sobrancelha esquerda, olhos cansados; casaco de couro surrado, coturnos, anel de prata no polegar.">${esc(texto)}</textarea>
+        <div class="acoes">${d.tem_chave ? `<button type="button" data-v="retrato">🎨 Gerar retrato</button>` : ""}
+          <button type="button" class="sec" data-v="salvar">Salvar descrição</button>
+          <button type="button" class="sec" data-v="cancelar">Cancelar</button></div>${semChave}${erro}</div>`;
+      $("#visualDesc").addEventListener("input", e => { this.rascunho[arq] = e.target.value; });
+    } else if (!d.descricao && !d.retrato) {
+      caixa.innerHTML = `<button type="button" class="sec visual-abrir" data-v="editar">🎨 <b>Visual do personagem</b> (opcional): descreva a aparência e gere um retrato e a arte do personagem, usados nas ilustrações da cena.</button>`;
+    } else {
+      const botoes = d.gerando ? "" : !d.retrato
+        ? (d.tem_chave ? `<button type="button" data-v="retrato">🎨 Gerar retrato</button>` : "")
+        : !d.conceito
+          ? `<button type="button" data-v="conceito">✓ É este! Criar a arte do personagem</button><button type="button" class="sec" data-v="retrato">↻ Gerar outro</button>`
+          : `<button type="button" class="sec" data-v="conceito">↻ Refazer a arte</button><button type="button" class="sec" data-v="retrato">↻ Novo retrato</button>`;
+      const dica = d.retrato && !d.conceito && !d.gerando
+        ? `<div class="nota">Gostou? Confirme para criar a arte do personagem: o corpo em vários ângulos e o rosto em várias expressões. Ela é usada para ele sair igual nas ilustrações.</div>` : "";
+      const desc = d.descricao ? `<div class="desc">${esc(d.descricao)}</div>` : "";
+      const topo = d.conceito   /* com a arte pronta: ela na largura toda; o retrato pequeno ao lado da descrição */
+        ? `<div class="imgs">${img(d.conceito, "conceito", "Arte do personagem")}</div><div class="linha-ret imgs">${img(d.retrato, "retrato", "Retrato")}${desc}</div>`
+        : `${d.retrato ? `<div class="imgs">${img(d.retrato, "retrato so", "Retrato")}</div>` : ""}${desc}`;
+      caixa.innerHTML = `<div class="visual"><h4>🎨 VISUAL DO PERSONAGEM</h4>
+        ${topo}
+        ${ger}${dica}<div class="acoes">${botoes}${d.gerando ? "" : `<button type="button" class="sec" data-v="editar">✎ Mudar a descrição</button>`}</div>${semChave}${erro}</div>`;
+    }
+    caixa.querySelectorAll("[data-v]").forEach(b => b.addEventListener("click", () => this.acao(b.dataset.v)));
+    clearTimeout(this.timer);
+    if (d.gerando) this.timer = setTimeout(() => this.montar(arq), 2500);   /* espera a imagem ficar pronta */
+  },
+  async acao(v) {
+    const arq = this.arq;
+    if (v === "editar") { this.editando[arq] = true; this.desenhar(); const t = $("#visualDesc"); if (t) t.focus(); return; }
+    if (v === "cancelar") { this.editando[arq] = false; delete this.rascunho[arq]; this.destacar = ""; this.desenhar(); return; }
+    const corpo = { arquivo: arq, acao: v };
+    const t = $("#visualDesc"); if (t) corpo.descricao = t.value;
+    const r = await postar("/api/visual", corpo);
+    if (r.erro) { this.dados[arq] = Object.assign({}, this.dados[arq], { erro: r.erro }); this.desenhar(); return; }
+    this.editando[arq] = false; delete this.rascunho[arq]; this.destacar = "";
+    this.dados[arq] = r; this.desenhar();
+  },
+  /* ficha nova (assistente ou conversa com o Narrador): o cartão chama atenção e já abre para descrever */
+  convidar(arq) { if (arq) this.destacar = arq; },
+};
 
 /* frase da cena no topo: se não couber (zoom, janela estreita), desliza sozinha e o mouse mostra a frase toda */
 function mostrarCenaTopo(texto) {
@@ -2165,7 +2248,6 @@ async function atualizarFicha() {
     if (j.notas) renderNotas(j.notas);
     if (j.itens) renderItens(j.itens);
     if (j.trilha) TRILHA.aplicar(j.trilha);
-    if ("fala" in j) VOZ.aplicar(j.fala);
     if ("combate" in j) renderCombate(j.combate);
     const conteudo = JSON.stringify([j.ficha, j.cena]);
     if (conteudo === ultimoConteudo) return;          // nada mudou de verdade: não redesenha
@@ -2784,6 +2866,7 @@ async function abrirFichas() {
 }
 function fichaEscolhida(r) {
   if (r.erro) { $("#fichaErro").textContent = r.erro; return; }
+  if (r.arquivo) VISUALP.convidar(r.arquivo);          /* ficha recém-enviada pelo assistente */
   if (r.eu) { EU = r.eu; mostrarEu(); }
   $("#janelaFichas").hidden = true; fichaVista = ""; versao = 0; ultimoConteudo = "";
   atualizarFicha(); if (GRUPO) montarSeletorFicha();
@@ -3344,109 +3427,20 @@ if (window.visualViewport) {
 }
 
 /* ---------------- trilha sonora neste aparelho: segue o clima que o Narrador escolhe ---------------- */
-/* ---------------- voz do Narrador pela internet: cada aparelho toca as partes da fala atual, em ordem ---------------- */
-const VOZ = {
-  el: null, id: null, partes: [], idx: 0, tocando: false, primeira: true, erroVisto: "", aviso: null,
-  ligada() { return PREF.voz !== false; },
-  preparar() {               /* o primeiro toque na página destrava o som (Safari e Chrome exigem) */
+/* ---------------- recados curtos no rodapé (microfone, permissões) ---------------- */
+const RECADO = {
+  el: null,
+  mostrar(txt) {
     if (!this.el) {
-      this.el = new Audio(); this.el.preload = "auto";
-      const seguir = () => { if (!this.tocando) return; this.tocando = false; this.idx++; this.tocar(); };
-      this.el.addEventListener("ended", seguir);
-      this.el.addEventListener("error", seguir);
+      this.el = document.createElement("div"); this.el.className = "erro";
+      this.el.style.cssText = "position:fixed;left:50%;bottom:120px;transform:translateX(-50%);z-index:60;max-width:92vw;cursor:pointer";
+      this.el.addEventListener("click", () => { this.el.hidden = true; });
+      document.body.appendChild(this.el);
     }
-    /* destrava o elemento dentro do toque (o Safari do iPhone exige); só enquanto ele ainda não tocou nada,
-       senão repetiria a última parte da fala */
-    if (!this.el.src) this.el.play().catch(() => {});
-  },
-  aplicar(f) {
-    if (!f) return;
-    if (f.erro && f.erro !== this.erroVisto && f.idade < 120) { this.erroVisto = f.erro; this.mostrarAviso("Voz do Narrador: " + f.erro); }
-    if (f.id !== this.id) {
-      this.velha = this.primeira && f.idade > 20;     /* ao abrir a página, não repete a última fala de minutos atrás */
-      this.parar(); this.id = f.id; this.idx = 0;
-    }
-    this.primeira = false;
-    this.partes = f.partes || [];
-    if (this.velha) this.idx = this.partes.length;
-    this.tocar();
-  },
-  tocar() {
-    if (document.hidden) return;                       /* fora da tela: espera voltar */
-    if (this.tocando || !this.ligada() || !this.el || this.idx >= this.partes.length) return;
-    this.tocando = true;
-    this.el.src = this.partes[this.idx];
-    this.el.play().catch(() => { this.tocando = false; this.mostrarAviso("Toque na página para ouvir a voz do Narrador."); });
-  },
-  parar() { if (this.el) { try { this.el.pause(); } catch (e) {} } this.tocando = false; this.fora = false; },
-  pausarFora() { if (this.el && this.tocando && !this.el.paused) { this.el.pause(); this.fora = true; } },
-  voltarFora() { if (this.fora) { this.fora = false; this.el.play().catch(() => {}); } else this.tocar(); },
-  ligar(sim) { PREF.voz = sim; salvarPref(); if (sim) { this.preparar(); this.tocar(); } else { this.parar(); this.idx = this.partes.length; } },
-  mostrarAviso(txt) {
-    if (!this.aviso) {
-      this.aviso = document.createElement("div"); this.aviso.className = "erro";
-      this.aviso.style.cssText = "position:fixed;left:50%;bottom:120px;transform:translateX(-50%);z-index:60;max-width:92vw;cursor:pointer";
-      this.aviso.addEventListener("click", () => { this.aviso.hidden = true; this.preparar(); this.tocar(); });
-      document.body.appendChild(this.aviso);
-    }
-    this.aviso.textContent = txt; this.aviso.hidden = false;
-    clearTimeout(this._t); this._t = setTimeout(() => { this.aviso.hidden = true; }, 8000);
+    this.el.textContent = txt; this.el.hidden = false;
+    clearTimeout(this._t); this._t = setTimeout(() => { this.el.hidden = true; }, 8000);
   },
 };
-/* No celular, o navegador só libera o som num gesto completo: tocar e soltar (pointerup/touchend/click); o pointerdown
-   de um dedo não conta. Por isso estes eventos, e sem "once": o primeiro toque pode ter sido o início de uma rolagem. */
-const GESTOS_SOM = ["pointerup", "touchend", "click", "keydown"];
-GESTOS_SOM.forEach(ev => document.addEventListener(ev, () => { VOZ.preparar(); VOZ.tocar(); }, { capture: true, passive: true }));
-$("#cfgOuvirVoz").addEventListener("change", e => VOZ.ligar(e.target.checked));
-
-/* configurações da voz (anfitrião) */
-const VOZCFG = {
-  c: {}, cache: {},
-  abrir(c) {
-    this.c = c;
-    $("#cfgVozProvedor").value = c.voz_provedor || "openai";
-    $("#cfgModeloEleven").value = c.modelo_eleven || "eleven_multilingual_v2";
-    $("#cfgChaveOpenai").value = ""; $("#cfgChaveEleven").value = "";
-    $("#notaChaveOpenai").innerHTML = c.tem_chave_openai ? "Chave já salva. Deixe em branco para manter a atual."
-      : 'Crie a sua em <a href="https://platform.openai.com/api-keys" target="_blank">platform.openai.com</a> (precisa de alguns dólares de crédito).';
-    $("#notaChaveEleven").innerHTML = c.tem_chave_elevenlabs ? "Chave já salva. Deixe em branco para manter a atual."
-      : 'Crie a sua em <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank">elevenlabs.io</a> (o plano grátis dá para testar).';
-    this.trocar();
-  },
-  prov() { return $("#cfgVozProvedor").value; },
-  async trocar() {
-    const p = this.prov();
-    $("#blocoVozNuvem").hidden = p === "local"; $("#blocoVozLocal").hidden = p !== "local";
-    $("#blocoVozOpenai").hidden = p !== "openai"; $("#blocoVozEleven").hidden = p !== "elevenlabs";
-    const sel = $("#cfgVozNarrador"), atual = p === "openai" ? (this.c.voz_openai_narrador || "onyx") : (this.c.voz_eleven_narrador || "");
-    if (p === "local") return;
-    const temChave = p === "openai" ? this.c.tem_chave_openai : this.c.tem_chave_elevenlabs;
-    if (p === "elevenlabs" && !temChave) { sel.innerHTML = '<option value="">salve a chave para ver as vozes da sua conta</option>'; return; }
-    sel.innerHTML = '<option value="">carregando…</option>';
-    let j = this.cache[p];
-    if (!j) { try { j = await (await api("/api/vozes-nuvem?provedor=" + p)).json(); if (!j.erro) this.cache[p] = j; } catch (e) { j = { vozes: [], erro: "não consegui buscar as vozes" }; } }
-    if (this.prov() !== p) return;
-    sel.innerHTML = (p === "elevenlabs" ? '<option value="">a primeira voz masculina da conta</option>' : "")
-      + (j.vozes || []).map(v => `<option value="${attr(v.id)}">${esc(v.nome)}</option>`).join("");
-    sel.value = atual; if (sel.value !== atual) sel.selectedIndex = 0;
-    $("#notaVozNarrador").textContent = j.erro ? j.erro : "Os NPCs ganham vozes diferentes sozinhos (masculinas ou femininas), sempre a mesma para cada um.";
-  },
-  dados() {
-    const p = this.prov(), d = { voz_provedor: p, modelo_eleven: $("#cfgModeloEleven").value,
-      chave_openai: $("#cfgChaveOpenai").value.trim(), chave_elevenlabs: $("#cfgChaveEleven").value.trim() };
-    const v = $("#cfgVozNarrador").value;
-    if (p === "openai" && v) d.voz_openai_narrador = v;
-    if (p === "elevenlabs" && !$("#cfgVozNarrador").disabled && this.cache.elevenlabs) d.voz_eleven_narrador = v;
-    return d;
-  },
-  faltaChave(d) {
-    if (!d.voz_narrador || d.voz_provedor === "local") return "";
-    if (d.voz_provedor === "openai" && !d.chave_openai && !this.c.tem_chave_openai) return "Cole a chave da OpenAI (ou escolha a voz deste PC).";
-    if (d.voz_provedor === "elevenlabs" && !d.chave_elevenlabs && !this.c.tem_chave_elevenlabs) return "Cole a chave da ElevenLabs (ou escolha a voz deste PC).";
-    return "";
-  },
-};
-$("#cfgVozProvedor").addEventListener("change", () => VOZCFG.trocar());
 
 /* ---------------- ondas do áudio no campo de escrever, enquanto grava ----------------
    As barras saem do volume de verdade do microfone (Web Audio), da direita para a esquerda, com o tempo gravado.
@@ -3559,7 +3553,7 @@ const MIC = {
       finally { this.abrindo = false; }
       if (this.pc) { this.gravar(botao); return; }
     }
-    if (!this.Rec) { VOZ.mostrarAviso("Este navegador não reconhece voz, e o PC do anfitrião não tem o Whisper instalado."); return; }
+    if (!this.Rec) { RECADO.mostrar("Este navegador não reconhece voz, e o PC do anfitrião não tem o Whisper instalado."); return; }
     this.reconhecer(botao);
   },
   /* ---- gravar e mandar para o Whisper do PC ---- */
@@ -3569,28 +3563,26 @@ const MIC = {
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     } catch (e) {
-      VOZ.mostrarAviso(e && e.name === "NotAllowedError" ? "O navegador não deixou usar o microfone. Permita o microfone para esta página."
+      RECADO.mostrar(e && e.name === "NotAllowedError" ? "O navegador não deixou usar o microfone. Permita o microfone para esta página."
                                                          : "Não achei um microfone funcionando neste aparelho.");
       return;
     }
     const tipo = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"].find(t => MediaRecorder.isTypeSupported(t)) || "";
     let g;
     try { g = new MediaRecorder(stream, tipo ? { mimeType: tipo, audioBitsPerSecond: 48000 } : {}); }
-    catch (e) { stream.getTracks().forEach(t => t.stop()); VOZ.mostrarAviso("Este navegador não consegue gravar áudio."); return; }
+    catch (e) { stream.getTracks().forEach(t => t.stop()); RECADO.mostrar("Este navegador não consegue gravar áudio."); return; }
     const partes = [], caixa = botao.parentElement;
-    let pausou = false;
     caixa.classList.add("gravando");
     const ondas = ondasAudio(caixa, stream);
     const fechar = () => { ondas.fechar(); caixa.classList.remove("gravando"); };
     g.ondataavailable = e => { if (e.data && e.data.size) partes.push(e.data); };
     g.onstop = () => {
       stream.getTracks().forEach(t => t.stop()); clearTimeout(this.limite);
-      this.gravador = null; botao.classList.remove("ouvindo"); if (pausou) VOZ.voltarFora();
+      this.gravador = null; botao.classList.remove("ouvindo");
       if (this.cancelado || !partes.length) { this.cancelado = false; fechar(); return; }   /* ✕ durante a gravação */
       ondas.esperar();
       this.enviarAudio(botao, alvo, new Blob(partes, { type: g.mimeType || tipo || "audio/webm" }), fechar);
     };
-    if (!VOZ.fora) { VOZ.pausarFora(); pausou = VOZ.fora; }   /* a narração não entra na gravação; volta depois */
     g.start(1000);
     this.gravador = g; this.botao = botao; botao.classList.add("ouvindo"); vibrar(20);
     this.limite = setTimeout(() => this.pararGravacao(), 8 * 60 * 1000);   /* esqueceu ligado: para em 8 minutos */
@@ -3612,9 +3604,9 @@ const MIC = {
       r = await (await api("/api/transcrever", { method: "POST", headers: { "Content-Type": audio.type || "application/octet-stream" }, body: audio })).json();
     } catch (e) { r = { erro: "Não consegui mandar a gravação para o PC do anfitrião." }; }
     fecharOndas(); this.liberar(botao, alvo);
-    if (r.erro) { VOZ.mostrarAviso(r.erro); return; }
+    if (r.erro) { RECADO.mostrar(r.erro); return; }
     const dito = this.corrigir(String(r.texto || "").trim());
-    if (!dito) { VOZ.mostrarAviso("Não ouvi nenhuma fala na gravação."); return; }
+    if (!dito) { RECADO.mostrar("Não ouvi nenhuma fala na gravação."); return; }
     const base = alvo.value ? alvo.value.replace(/\s*$/, " ") : "";
     alvo.value = base + dito;
     alvo.dispatchEvent(new Event("input", { bubbles: true }));
@@ -3647,9 +3639,9 @@ const MIC = {
         alvo.dispatchEvent(new Event("input", { bubbles: true }));
       };
       rec.onerror = e => {
-        if (e.error === "not-allowed" || e.error === "service-not-allowed") { this.querOuvir = false; VOZ.mostrarAviso("O navegador não deixou usar o microfone. Permita o microfone para esta página."); }
-        else if (e.error === "network") { this.querOuvir = false; VOZ.mostrarAviso("O microfone do navegador precisa de internet."); }
-        else if (e.error === "audio-capture") { this.querOuvir = false; VOZ.mostrarAviso("Não achei um microfone funcionando neste aparelho."); }
+        if (e.error === "not-allowed" || e.error === "service-not-allowed") { this.querOuvir = false; RECADO.mostrar("O navegador não deixou usar o microfone. Permita o microfone para esta página."); }
+        else if (e.error === "network") { this.querOuvir = false; RECADO.mostrar("O microfone do navegador precisa de internet."); }
+        else if (e.error === "audio-capture") { this.querOuvir = false; RECADO.mostrar("Não achei um microfone funcionando neste aparelho."); }
         /* "no-speech" e "aborted": só silêncio ou fim de sessão; o onend religa */
       };
       rec.onend = () => {
@@ -3678,12 +3670,12 @@ const MIC = {
     try {
       const r = await postar("/api/corrigir-transcricao", Object.assign(op, { texto: dito, antes: base,
         canal: alvo.id === "textoCriacao" ? "criacao" : "cena" }));
-      if (r.erro) VOZ.mostrarAviso(r.erro);
+      if (r.erro) RECADO.mostrar(r.erro);
       else if (r.texto && alvo.value === cru) {               /* só troca se ninguém mexeu no campo enquanto isso */
         alvo.value = base + r.texto;
         alvo.dispatchEvent(new Event("input", { bubbles: true }));
       }
-    } catch (e) { VOZ.mostrarAviso("Não consegui corrigir a transcrição; ficou o texto como foi ditado."); }
+    } catch (e) { RECADO.mostrar("Não consegui corrigir a transcrição; ficou o texto como foi ditado."); }
     finally { this.liberar(botao, alvo); }
   },
 };
@@ -3823,6 +3815,9 @@ $("#botaoTrilha").addEventListener("click", () => {
   else if (!TRILHA.destravado && TRILHA.temMusica()) { TRILHA.preparar(); TRILHA.chave = ""; TRILHA.atualizar(); }
   else TRILHA.ligar(false);
 });
+/* No celular, o navegador só libera o som num gesto completo: tocar e soltar (pointerup/touchend/click); o pointerdown
+   de um dedo não conta. Por isso estes eventos, e sem "once": o primeiro toque pode ter sido o início de uma rolagem. */
+const GESTOS_SOM = ["pointerup", "touchend", "click", "keydown"];
 /* qualquer toque na página destrava o som (se a trilha estiver ligada neste aparelho). Num gesto completo (GESTOS_SOM):
    no celular, o pointerdown não libera o som, e a trilha ficava muda. O próprio botão 🎵 cuida de si: destravar aqui
    antes do clique dele fazia o clique desligar a trilha. */
@@ -3834,15 +3829,16 @@ GESTOS_SOM.forEach(ev => document.addEventListener(ev, e => {
   else if (TRILHA.ctx && TRILHA.ctx.state === "suspended") TRILHA.ctx.resume().catch(() => {});   /* o celular suspendeu o som (tela apagada, outra aba) */
 }, { capture: true, passive: true }));
 $("#cfgTrilha").addEventListener("change", e => TRILHA.ligar(e.target.checked));
-/* fora da tela (outra aba, navegador minimizado, outro aplicativo no celular): trilha, voz e avisos ficam mudos
+/* fora da tela (outra aba, navegador minimizado, outro aplicativo no celular): a trilha fica muda
    e voltam de onde pararam quando a mesa volta a ser a tela principal */
 let SOM_FORA = false;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden === SOM_FORA) return;
   SOM_FORA = document.hidden;
-  if (SOM_FORA) { TRILHA.pausarFora(); VOZ.pausarFora(); }
-  else { TRILHA.voltarFora(); VOZ.voltarFora(); }
+  if (SOM_FORA) TRILHA.pausarFora();
+  else TRILHA.voltarFora();
 });
+$("#cfgMicPC").addEventListener("change", () => { MIC.pc = null; });   /* o 🎤 pergunta de novo ao PC */
 $("#cfgTrilhaPC").addEventListener("change", e => { if (NO_PC && TRILHA.pc !== null) { TRILHA.pc = e.target.checked; $("#cfgTrilha").checked = e.target.checked; TRILHA.atualizar(); } });
 $("#cfgVolume").addEventListener("input", e => { PREF.trilhaVol = +e.target.value; $("#cfgVolumeNum").textContent = PREF.trilhaVol + "%"; TRILHA.volume(); salvarPref(); });
 function aplicarIlustra() { document.body.classList.toggle("sem-ilustra", !PREF.ilustra); }
@@ -3899,7 +3895,8 @@ async function falarCriacao(texto, estilo) {
       else if (ev.tipo === "erro") { const x = document.createElement("div"); x.className = "erro"; x.textContent = ev.texto; d.appendChild(x); }
       else if (ev.tipo === "ficha_pronta") {
         const ok = document.createElement("div"); ok.className = "ficha-ok";
-        ok.textContent = "✓ Ficha salva e já em jogo: " + ev.arquivo + ". Pode fechar esta janela (ou continuar ajustando com o Narrador).";
+        ok.textContent = "✓ Ficha salva e já em jogo: " + ev.arquivo + ". Pode fechar esta janela (ou continuar ajustando com o Narrador). No painel da ficha, em 🎨 Visual do personagem, você pode gerar o retrato e a arte dele.";
+        VISUALP.convidar(ev.arquivo);
         el.appendChild(ok);
         if (ev.eu) { EU = ev.eu; mostrarEu(); }
         fichaVista = ""; versao = 0; ultimoConteudo = ""; anterior = {}; atualizarFicha(); if (GRUPO) montarSeletorFicha();
