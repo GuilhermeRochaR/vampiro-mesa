@@ -83,12 +83,12 @@ CONFIG_PADRAO = {
     "chave_anfitriao": "",             # modo grupo: chave secreta do link do anfitrião (gerada sozinha)
     "chave_openai": "",                # imagens pela OpenAI
     "microfone_pc": True,              # botão 🎤: transcreve com o Whisper deste PC (False = reconhecimento do navegador)
-    "ilustracoes": False,              # ilustrações na narração: começam desligadas
+    "ilustracoes": True,               # ilustrações na narração: começam ligadas
     "gerador_imagens": "",             # "local" (FLUX.2 na placa), "pollinations" (grátis), "openai" (GPT Image, pago) ou "claude";
                                        # vazio = o padrão: offline se o modelo estiver instalado, senão Pollinations
     "qualidade_imagens": "medium",     # OpenAI: low, medium ou high (custo por imagem sobe junto)
     "estilo_desenho": "pontilhismo",   # desenho do Claude: traco, pontilhismo, quadradinhos ou caracteres
-    "frequencia_imagens": "sempre",    # "sempre" (toda resposta narrativa) ou "cenas" (só cenas novas e momentos marcantes)
+    "frequencia_imagens": "cenas",     # "cenas" (só cenas novas e momentos marcantes) ou "sempre" (toda resposta narrativa)
     "trilha_no_pc": True,              # a trilha toca no PC (trilha.py); nos aparelhos, cada um liga a sua
     "prazo_rodada": 0,                 # modo grupo: segundos para a rodada fechar sozinha após a 1ª ação (0 = sem prazo)
 }
@@ -215,6 +215,8 @@ def salvar_config(novo):
                 subprocess.Popen([sys.executable, str(AQUI / "trilha.py"), clima], cwd=str(RAIZ),
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                  creationflags=0x08000000 if os.name == "nt" else 0)
+    if img_agora != img_antes:
+        verificar_npcs()                     # ilustrações ligadas (ou outro gerador): os NPCs ganham arte
     return cfg["provedor"] != antes, aviso
 
 
@@ -526,8 +528,19 @@ def prompt_ilustracao(cfg):
             "narração (onde ficar melhor): [ilustração: descrição da cena em inglês, 20 a 60 palavras: lugar, quem "
             "aparece e o que está fazendo, expressões, luz, enquadramento]. Quando um personagem dos jogadores "
             "aparecer, escreva o nome dele exatamente como está na ficha: a mesa manda a arte de referência dele junto, "
-            "para o rosto, o corpo e a roupa saírem iguais em todas as imagens. Os outros personagens você descreve "
-            "pela aparência, sempre do mesmo jeito de uma cena para outra (idade, cabelo, roupa). A seção "
+            "para o rosto, o corpo e a roupa saírem iguais em todas as imagens. NPCs: quando um NPC relevante "
+            "(recorrente, importante na trama ou marcante) aparecer pela primeira vez, registre a aparência dele em "
+            "campanha/arte-npcs.md: uma seção \"## Nome\" e um parágrafo só com o que se vê (idade, rosto, cabelo, "
+            "corpo, roupa, acessórios), sem segredos. Faça o mesmo com os NPCs relevantes que já apareceram e ainda "
+            "não estão lá. Escreva o título como \"## Nome {id}\", com um id curto, sem acento e único (ex.: "
+            "\"## Dona Odete Sá Viana {odete}\"); nunca mude o id depois, nem se o nome mudar, e nunca registre dois "
+            "NPCs com o mesmo nome (diferencie: \"João, o ferreiro\"). A mesa cria a arte conceitual de cada um. "
+            "QUEM APARECE: no fim da marca, depois de uma barra, liste pelo id quem aparece na imagem e tem arte: "
+            "[ilustração: descrição em inglês | quem: id1, id2]. O id de um personagem dos jogadores é o nome do "
+            "arquivo da ficha sem .md; o de um NPC está entre chaves no título dele no arte-npcs.md. Liste só quem "
+            "aparece de fato, até 4; a descrição pode chamar a pessoa como quiser (\"the old woman\"). "
+            "Quem tem arte agora: " + (lista_de_ids() or "ninguém ainda") + ". Se o anfitrião mudou a aparência de um NPC "
+            "nesse arquivo, siga a versão dele. Figurantes você só descreve pela aparência, sempre do mesmo jeito. A seção "
             "\"Descrição visual\" da ficha diz como cada personagem dos jogadores é. Mostre só o que os personagens "
             "veem; nada de texto escrito nem segredos. Dentro de um bloco [privado: Nome], a ilustração só aparece "
             "para aquele jogador. Não desenhe SVG nem use [desenho], mesmo que tenha "
@@ -604,17 +617,56 @@ ultima_imagem = [0.0]
 ESPACO_GRATIS = 46
 
 
-def referencias_cena(descricao):
-    """As folhas de concept art dos personagens dos jogadores citados pelo nome na descrição (até 4)."""
+TRATAMENTOS = {"dona", "dom", "seu", "sr", "sra", "senhor", "senhora", "sir", "lady", "lord", "mestre", "mestra",
+               "padre", "irma", "irmao", "doutor", "dr", "dra", "capitao", "the", "von", "van", "del", "dos", "das"}
+
+
+def quem_aparece(descricao, nomes):
+    """Quais destes nomes a descrição cita, sem confundir nomes parecidos:
+    - o nome inteiro sempre vale, e os mais longos são achados primeiro e tirados do texto ("Ana Clara" não puxa a "Ana");
+    - uma palavra sozinha ("Odete") só vale se ela for de um nome só; se dois nomes têm "João", só "João" não diz
+      qual dos dois é, e nenhum dos dois vai."""
+    palavra = lambda t: r"(?<![a-z0-9])" + re.escape(t) + r"(?![a-z0-9])"
+    texto = normalizar(descricao)
+    pedacos = {n: [p for p in re.split(r"[^a-z0-9]+", normalizar(n)) if len(p) >= 3 and p not in TRATAMENTOS]
+               for n in nomes}
+    quantos = {}
+    for ps in pedacos.values():
+        for p in set(ps):
+            quantos[p] = quantos.get(p, 0) + 1
+    achados = []
+    for n in sorted(nomes, key=lambda x: -len(normalizar(x))):          # nome inteiro, do mais longo ao mais curto
+        inteiro = re.sub(r"[^a-z0-9]+", " ", normalizar(n)).strip()
+        if inteiro and re.search(palavra(inteiro).replace(r"\ ", r"[^a-z0-9]+"), texto):
+            achados.append(n)
+            texto = re.sub(palavra(inteiro).replace(r"\ ", r"[^a-z0-9]+"), " ", texto)
+    for n in nomes:                                                      # depois, as palavras que só um nome tem
+        if n not in achados and any(quantos[p] == 1 and re.search(palavra(p), texto) for p in pedacos[n]):
+            achados.append(n)
+    return [n for n in nomes if n in achados]                            # na ordem de antes (jogadores primeiro)
+
+
+def com_arte():
+    """[(id, nome, arquivo da arte)] de quem tem arte: os personagens dos jogadores (id = nome do arquivo da ficha)
+    e depois os NPCs (id do arte-npcs.md)."""
     saida = []
-    for d in visuais():
-        nome, arq = d.get("nome") or "", VISUAL / f"{d.get('conceito') or d.get('retrato') or 'nada'}.jpg"
-        if not nome or not arq.exists():
-            continue
-        partes = [nome] + [p for p in re.split(r"[\s,]+", nome) if len(p) >= 3]
-        if any(re.search(r"(?<!\w)" + re.escape(normalizar(p)) + r"(?!\w)", normalizar(descricao)) for p in partes):
-            saida.append((nome, arq.read_bytes()))
-    return saida[:4]
+    for d in visuais() + visuais_npcs():
+        arq = VISUAL / f"{d.get('conceito') or d.get('retrato') or 'nada'}.jpg"
+        if d.get("id") and d.get("nome") and arq.exists() and all(d["id"] != x[0] for x in saida):
+            saida.append((d["id"], d["nome"], arq))
+    return saida
+
+
+def referencias_cena(descricao, quem=()):
+    """As folhas de concept art de quem aparece na cena (até 4). Primeiro, quem o Narrador listou pelo id em
+    "| quem: ..."; se ele não listou ninguém, quem a descrição cita pelo nome (sem confundir nomes parecidos)."""
+    todos = com_arte()
+    por_id = {i: (n, a) for i, n, a in todos}
+    escolhidos = [por_id[i] for i in dict.fromkeys(quem) if i in por_id]
+    if not quem:
+        por_nome = {n: a for _, n, a in todos}
+        escolhidos = [(n, por_nome[n]) for n in quem_aparece(descricao, list(por_nome))]
+    return [(n, a.read_bytes()) for n, a in escolhidos][:4]
 
 
 vagas_openai = threading.Semaphore(2)     # no máximo 2 imagens da OpenAI ao mesmo tempo
@@ -643,14 +695,23 @@ def motor_pronto(cfg=None, visual=False):
                "(ou escolher as imagens offline).")
 
 
-def gerar_imagem_ia(ident, descricao):
+def separar_quem(descricao):
+    """"cena ... | quem: odete, luis-loop" → ("cena ...", ["odete", "luis-loop"])."""
+    m = re.search(r"\|\s*quem\s*:\s*(.*)$", descricao, re.I)
+    if not m:
+        return descricao, []
+    ids = [re.sub(r"[^a-z0-9-]+", "", normalizar(x).replace(" ", "-")) for x in re.split(r"[,;]", m.group(1))]
+    return descricao[:m.start()].strip(), [x for x in ids if x]
+
+
+def gerar_imagem_ia(ident, descricao, quem=()):
     """Ilustração da cena pela OpenAI ou offline (FLUX.2), com a arte dos personagens que aparecem como referência."""
     def rodar():
         pasta = CAMPANHA / "imagens"
         cfg = ler_config()
         try:
             pasta.mkdir(exist_ok=True)
-            refs = referencias_cena(descricao)
+            refs = referencias_cena(descricao, quem)
             prompt = (f"Illustration of a tabletop roleplaying game scene: {descricao.strip().rstrip('.')}. "
                       f"Art style: {ESTILO_IMAGEM}.")
             if refs:
@@ -687,8 +748,9 @@ def gerar_imagem(ident, descricao):
     """Baixa a ilustração em segundo plano: campanha/imagens/<id>.jpg (ou <id>.erro, se não der).
     Sem chave, espera o intervalo do plano gratuito; com a chave do Pollinations (⚙), vai direto.
     Com a OpenAI escolhida em ⚙, vai por ela (gerar_imagem_openai)."""
+    descricao, quem = separar_quem(descricao)
     if ler_config().get("gerador_imagens") in ("openai", "local"):
-        gerar_imagem_ia(ident, descricao)
+        gerar_imagem_ia(ident, descricao, quem)
         return
 
     def rodar():
@@ -777,7 +839,7 @@ def visuais():
     saida = []
     for f in sorted(VISUAL.glob("*.json")) if VISUAL.exists() else []:
         if (PERSONAGENS / (f.stem + ".md")).exists():
-            saida.append(visual_ler(f.stem + ".md"))
+            saida.append(dict(visual_ler(f.stem + ".md"), id=f.stem))
     return saida
 
 
@@ -788,6 +850,55 @@ def descricao_da_ficha(arquivo):
         return ""
     m = re.search(r"^##\s*" + SECAO_VISUAL + r"\s*\n(.*?)(?=^##\s|\Z)", md, re.M | re.S)
     return m.group(1).strip() if m else ""
+
+
+SECOES_APARENCIA = re.compile(r"apar[êe]ncia|notas|equipamento|ataques|armas|hist[óo]ria|personalidade|antecedentes|"
+                              r"tra[çc]os|caracter[íi]sticas e talentos|cicatrizes", re.I)
+
+
+def resumo_da_ficha(arquivo):
+    """O que a ficha diz que ajuda a desenhar o personagem: o cabeçalho (raça, classe, idade, clã...) e as seções de
+    aparência, notas, equipamento, armas, história e personalidade. Sem as tabelas de números."""
+    try:
+        md = (PERSONAGENS / arquivo).read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    partes = re.split(r"^(##[^\n]*)\n", md, flags=re.M)
+    def limpar(txt, limite):
+        linhas = []
+        for ln in txt.splitlines():
+            ln = ln.strip()
+            if not ln or re.fullmatch(r"\|?[\s:|-]+\|?", ln):
+                continue
+            if ln.startswith("|"):                         # tabela: só a 1ª coluna (o nome da arma, do item...)
+                cel = [c.strip() for c in ln.strip("|").split("|")]
+                if not cel[0] or cel[0].lower() in ("arma", "item", "nome", "atributo", "característica", "perícia"):
+                    continue
+                ln = cel[0]
+            for pedaco in re.split(r"\s{2,}-?\s*", ln.lstrip("-* ").replace("**", "")):
+                pedaco = pedaco.strip(" ;")
+                rotulo, _, valor = pedaco.partition(":")
+                if not pedaco or re.fullmatch(r"[—–-]|\(.*\)", pedaco) or (_ and not re.sub(r"[\s—–_/-]", "", valor)):
+                    continue                                  # vazio ("Refúgio:", "Divindade: —")
+                if _ and re.search(r"jogador|campanha|cr[ôo]nica|experi[êe]ncia|n[íi]vel|tend[êe]ncia|pontos|"
+                                   r"humanidade|for[çc]a de vontade|gera[çc][ãa]o|f[úu]ria|gnose|atual|posto|renome", rotulo, re.I):
+                    continue                                  # números do jogo e quem joga: não ajudam a desenhar
+                linhas.append(pedaco)
+        return "; ".join(linhas)[:limite]
+    saida = [limpar(re.sub(r"^#\s.*$", "", partes[0], flags=re.M), 500)]
+    for i in range(1, len(partes) - 1, 2):
+        titulo = partes[i].lstrip("# ").strip()
+        if SECAO_VISUAL.lower() in titulo.lower() or "derivados" in titulo.lower() or not SECOES_APARENCIA.search(titulo):
+            continue
+        corpo = limpar(partes[i + 1], 400)
+        if corpo:
+            saida.append(f"{re.sub(r'\s*\(.*', '', titulo)}: {corpo}")
+    return "\n".join(x for x in saida if x)[:1800]
+
+
+def ficha_desenhavel(arquivo):
+    """A ficha já diz o bastante para desenhar sem descrição (raça, classe, equipamento...)?"""
+    return len(resumo_da_ficha(arquivo)) >= 40
 
 
 def escrever_descricao_na_ficha(arquivo, texto):
@@ -817,27 +928,38 @@ def visual_publico(nome, arquivo):
     d = visual_ler(arquivo)
     url = lambda k: f"/visual/{d[k]}.jpg" if d.get(k) and (VISUAL / f"{d[k]}.jpg").exists() else ""
     return {"arquivo": arquivo, "descricao": d.get("descricao") or descricao_da_ficha(arquivo),
+            "da_ficha": ficha_desenhavel(arquivo),
             "retrato": url("retrato"), "conceito": url("conceito"), "gerando": d.get("gerando") or "",
             "erro": d.get("erro") or "", "pode_editar": pode_mexer_visual(nome, arquivo),
             "tem_chave": motor_pronto(visual=True)[0], "falta": motor_pronto(visual=True)[1]}
 
 
-def _prompt_retrato(dados_ficha, descricao):
+def _aparencia(descricao, ficha):
+    """A ficha (resumida) e os detalhes do jogador, que mandam quando os dois discordam."""
+    txt = ""
+    if ficha:
+        txt += (f"Character sheet of this {sistema.NOME} character "
+                f"(in Portuguese; infer age, ancestry, build, clothing and gear from it, ignore game numbers): {ficha}. ")
+    if descricao:
+        txt += f"Appearance details from the player (in Portuguese; these take precedence over the sheet): {descricao}. "
+    return txt
+
+
+def _prompt_retrato(dados_ficha, descricao, ficha=""):
     cab = dict((dados_ficha or {}).get("cabecalho", []))
     quem = ", ".join(x for x in ((dados_ficha or {}).get("nome", ""), cab.get(sistema.CAMPO_DESTAQUE, "")) if x)
     return (f"Character portrait for a tabletop roleplaying game: {quem}. Waist-up, facing the viewer at a slight "
-            f"three-quarter angle, neutral pose, simple plain background. Appearance, as described by the player "
-            f"(in Portuguese): {descricao}. Art style: {ESTILO_IMAGEM}. "
-            "No text, letters, labels or watermarks.")
+            f"three-quarter angle, neutral pose, simple plain background. {_aparencia(descricao, ficha)}"
+            f"Art style: {ESTILO_IMAGEM}. No text, letters, labels or watermarks.")
 
 
-def _prompt_conceito(descricao):
+def _prompt_conceito(descricao, ficha=""):
     return ("Character design reference sheet (concept art turnaround) of the exact same character shown in the "
             "reference image: same face, hair, skin, body, clothing and accessories. Plain light neutral background. "
             "Top row: four full-body views of the character standing: front, three-quarter, side profile and back. "
             "Bottom row: six head-and-shoulders close-ups with different facial expressions: neutral, smiling, angry, "
             "surprised, sad and determined. Consistent proportions and outfit in every view. "
-            f"Appearance notes from the player (in Portuguese): {descricao}. Art style: {ESTILO_IMAGEM}. "
+            f"{_aparencia(descricao, ficha)}Art style: {ESTILO_IMAGEM}. "
             "No text, labels, letters, arrows or watermarks.")
 
 
@@ -848,15 +970,16 @@ def _gerar_visual(arquivo, tipo):
         d = visual_ler(arquivo)
         try:
             desc = d.get("descricao") or ""
+            ficha = resumo_da_ficha(arquivo)
             motor = motor_imagens(cfg, visual=True)
             if tipo == "retrato":
                 with vagas_openai:
-                    img = motor.gerar(_prompt_retrato(ler_ficha(PERSONAGENS / arquivo), desc), "1024x1536",
+                    img = motor.gerar(_prompt_retrato(ler_ficha(PERSONAGENS / arquivo), desc, ficha), "1024x1536",
                                                cfg.get("qualidade_imagens") or "medium", (), cfg)
             else:
                 ref = (VISUAL / f"{d.get('retrato')}.jpg").read_bytes()
                 with vagas_openai:
-                    img = motor.gerar(_prompt_conceito(desc), "1536x1024", "high", [ref], cfg)
+                    img = motor.gerar(_prompt_conceito(desc, ficha), "1536x1024", "high", [ref], cfg)
             ident = secrets.token_hex(8)
             seguro.gravar(VISUAL / f"{ident}.jpg", img)
             with trava_visual:
@@ -914,8 +1037,8 @@ def mexer_visual(nome, corpo):
             pronto, falta = motor_pronto(visual=True)
             if not pronto:
                 return 400, {"erro": falta}
-            if acao == "retrato" and len(d.get("descricao") or "") < 10:
-                return 400, {"erro": "Descreva a aparência do personagem primeiro (algumas frases bastam)."}
+            if acao == "retrato" and len(d.get("descricao") or "") < 10 and not ficha_desenhavel(arquivo):
+                return 400, {"erro": "A ficha ainda está vazia: descreva a aparência do personagem (algumas frases bastam)."}
             if acao == "conceito" and not (d.get("retrato") and (VISUAL / f"{d['retrato']}.jpg").exists()):
                 return 400, {"erro": "Gere o retrato primeiro."}
             d.update(gerando=acao, desde=time.time(), erro="")
@@ -926,6 +1049,265 @@ def mexer_visual(nome, corpo):
     if acao in ("retrato", "conceito"):
         _gerar_visual(arquivo, acao)
     return 200, visual_publico(nome, arquivo)
+
+
+# ---------------------------------------------------------------- arte dos NPCs
+# O Narrador registra a aparência dos NPCs relevantes em campanha/arte-npcs.md: "## Nome {id}" + um parágrafo. O id
+# (curto, sem acento) não muda nunca, mesmo se o nome mudar; a mesa cria um para quem não tem. A mesa gera, em segundo
+# plano e um por vez, uma folha de concept art de cada um (campanha/visual/npc-<id>.json e .jpg). Na ilustração, o
+# Narrador lista quem aparece pelos ids ("| quem: odete, luis-loop") e a arte deles vai como referência. O anfitrião
+# edita o nome e a aparência na aba Notas → NPCs (volta para o arte-npcs.md, que o Narrador lê) e pode refazer a arte.
+
+ARTE_NPCS = CAMPANHA / "arte-npcs.md"
+trava_npcs = threading.Lock()          # quem mexe no arte-npcs.md e nos .json dos NPCs
+fila_npcs = threading.Lock()           # um gerador de arte de NPC por vez
+SECAO_NPC = re.compile(r"^##[ \t]+(.+?)[ \t]*\n(.*?)(?=^##[ \t]|\Z)", re.M | re.S)
+
+
+def id_de(texto):
+    return re.sub(r"[^a-z0-9]+", "-", normalizar(texto)).strip("-")[:40]
+
+
+def _cabecalho_npc(linha):
+    """"Dona Odete {odete}" → ("Dona Odete", "odete"); sem {id} → (nome, "")."""
+    m = re.fullmatch(r"(.*?)\s*\{\s*([^{}]*?)\s*\}\s*", linha)
+    return (m.group(1).strip(), id_de(m.group(2))) if m else (linha.strip(), "")
+
+
+def npcs_da_arte():
+    """[{id, nome, descricao}] do campanha/arte-npcs.md, na ordem do arquivo (quem não tem id ganha um provisório)."""
+    try:
+        md = ARTE_NPCS.read_text(encoding="utf-8")
+    except OSError:
+        return []
+    saida, usados = [], set()
+    for m in SECAO_NPC.finditer(md):
+        nome, ident = _cabecalho_npc(m.group(1))
+        desc = re.sub(r"\s+", " ", re.sub(r"^\s*(?:-\s*)?apar[êe]ncia\s*:\s*", "", m.group(2).strip(), flags=re.I)).strip()
+        if not nome or nome.lower() == "nome":
+            continue
+        ident = ident or id_de(nome) or "npc"
+        base, n = ident, 2
+        while ident in usados:                       # dois com o mesmo id: o segundo vira odete-2
+            ident, n = f"{base}-{n}", n + 1
+        usados.add(ident)
+        saida.append({"id": ident, "nome": nome[:80], "descricao": desc[:1500]})
+    return saida
+
+
+def fixar_ids_npcs():
+    """Escreve no arte-npcs.md o id de quem ainda não tem (assim ele não muda se o nome mudar)."""
+    try:
+        md = ARTE_NPCS.read_text(encoding="utf-8")
+    except OSError:
+        return
+    ids = iter(n["id"] for n in npcs_da_arte())
+    def trocar(m):
+        nome, ident = _cabecalho_npc(m.group(1))
+        if not nome or nome.lower() == "nome":
+            return m.group(0)
+        certo = next(ids, ident)
+        return m.group(0) if ident == certo else f"## {nome} {{{certo}}}\n{m.group(2)}"
+    novo = SECAO_NPC.sub(trocar, md)
+    if novo != md:
+        seguro.gravar(ARTE_NPCS, novo)
+
+
+def gravar_arte_npc(ident, nome, desc, apagar=False):
+    """Troca (ou acrescenta, ou tira) a seção de um NPC no arte-npcs.md, achada pelo id."""
+    try:
+        md = ARTE_NPCS.read_text(encoding="utf-8")
+    except OSError:
+        md = "# Arte dos NPCs\n\nAparência dos NPCs relevantes (a mesa gera a arte conceitual de cada um).\n"
+    alvo = [n["id"] for n in npcs_da_arte()]
+    novo_txt = "" if apagar else f"## {nome} {{{ident}}}\n{desc.strip()}\n\n"
+    pos = iter(alvo)
+    feito = [False]
+    def trocar(m):
+        nome_m, _ = _cabecalho_npc(m.group(1))
+        if not nome_m or nome_m.lower() == "nome":
+            return m.group(0)
+        if next(pos, None) == ident and not feito[0]:
+            feito[0] = True
+            return novo_txt
+        return m.group(0)
+    md = SECAO_NPC.sub(trocar, md)
+    if not feito[0] and not apagar:
+        md = md.rstrip() + "\n\n" + novo_txt
+    seguro.gravar(ARTE_NPCS, md.rstrip() + "\n")
+
+
+def _arq_npc(ident):
+    return VISUAL / f"npc-{ident or 'sem-id'}.json"
+
+
+def npc_ler(ident):
+    try:
+        d = json.loads(_arq_npc(ident).read_text(encoding="utf-8"))
+        d = d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        d = {}
+    if d.get("gerando") and time.time() - float(d.get("desde") or 0) > 600:
+        d["gerando"] = False
+    return d
+
+
+def npc_gravar(ident, d):
+    VISUAL.mkdir(parents=True, exist_ok=True)
+    seguro.gravar(_arq_npc(ident), json.dumps(d, ensure_ascii=False, indent=1))
+
+
+def _marca(desc):
+    import hashlib
+    return hashlib.sha1(desc.encode("utf-8")).hexdigest()[:12]
+
+
+def arte_npcs_ligada(cfg=None):
+    """Só vale gerar quando as ilustrações usam referências (OpenAI ou offline) e o motor está pronto."""
+    cfg = cfg or ler_config()
+    return bool(cfg.get("ilustracoes")) and cfg.get("gerador_imagens") in ("openai", "local") and motor_pronto(cfg)[0]
+
+
+def _prompt_npc(nome, desc):
+    return ("Character design reference sheet (concept art turnaround) of a non-player character from a tabletop "
+            f"roleplaying game, {nome}. Plain light neutral background. Top row: four full-body views of the "
+            "character standing: front, three-quarter, side profile and back. Bottom row: four head-and-shoulders "
+            "close-ups with different facial expressions. Consistent face, proportions and outfit in every view. "
+            f"Appearance (in Portuguese): {desc}. Art style: {ESTILO_IMAGEM}. "
+            "No text, labels, letters, arrows or watermarks.")
+
+
+def verificar_npcs():
+    """Em segundo plano: fixa os ids e gera a arte dos NPCs que ainda não têm (ou cuja aparência mudou)."""
+    if not fila_npcs.acquire(blocking=False):
+        return                                    # já tem um rodando: ele pega os novos na próxima volta
+
+    def rodar():
+        try:
+            with trava_npcs:
+                fixar_ids_npcs()
+            while True:
+                cfg = ler_config()
+                if not arte_npcs_ligada(cfg):
+                    return
+                pendente = None
+                for n in npcs_da_arte():
+                    if len(n["descricao"]) < 20:
+                        continue
+                    d = npc_ler(n["id"])
+                    if d.get("feito_de") != _marca(n["descricao"]) and d.get("falhou_em") != _marca(n["descricao"]):
+                        pendente = n
+                        break
+                if not pendente:
+                    return
+                ident, nome, desc = pendente["id"], pendente["nome"], pendente["descricao"]
+                with trava_npcs:
+                    d = npc_ler(ident)
+                    d.update(nome=nome, gerando=True, desde=time.time(), erro="")
+                    npc_gravar(ident, d)
+                try:
+                    with vagas_openai:
+                        img = motor_imagens(cfg).gerar(_prompt_npc(nome, desc), "1536x1024",
+                                                       cfg.get("qualidade_imagens") or "medium", (), cfg)
+                    nova = secrets.token_hex(8)
+                    seguro.gravar(VISUAL / f"{nova}.jpg", img)
+                    with trava_npcs:
+                        d = npc_ler(ident)
+                        velho = d.get("conceito")
+                        d.update(nome=nome, conceito=nova, feito_de=_marca(desc), falhou_em="", gerando=False, erro="")
+                        npc_gravar(ident, d)
+                    if velho:
+                        try:
+                            (VISUAL / f"{velho}.jpg").unlink()
+                        except OSError:
+                            pass
+                except Exception as e:
+                    log_imagem(f"arte do NPC {ident}: {e}")
+                    with trava_npcs:
+                        d = npc_ler(ident)
+                        d.update(nome=nome, gerando=False, falhou_em=_marca(desc),
+                                 erro=str(e) if isinstance(e, ERROS_IMAGEM) else "Não consegui gerar a arte.")
+                        npc_gravar(ident, d)
+        finally:
+            fila_npcs.release()
+    threading.Thread(target=rodar, daemon=True).start()
+
+
+def visuais_npcs():
+    saida = []
+    for n in npcs_da_arte():
+        d = npc_ler(n["id"])
+        if d.get("conceito"):
+            saida.append({"id": n["id"], "nome": n["nome"], "conceito": d["conceito"]})
+    return saida
+
+
+def lista_de_ids():
+    """Para o Narrador: quem tem arte e o id para pôr em "| quem: ..."."""
+    return "; ".join(f"{i} = {n}" for i, n, _ in com_arte()[:60])
+
+
+def npcs_publico(nome_jogador):
+    pode = not MODO_GRUPO or not nome_jogador or bool((jogadores.get(nome_jogador) or {}).get("anfitriao"))
+    lista = []
+    for n in npcs_da_arte():
+        d = npc_ler(n["id"])
+        img = d.get("conceito")
+        lista.append({"id": n["id"], "nome": n["nome"], "descricao": n["descricao"],
+                      "conceito": f"/visual/{img}.jpg" if img and (VISUAL / f"{img}.jpg").exists() else "",
+                      "gerando": bool(d.get("gerando")), "erro": d.get("erro") or "",
+                      "desatualizada": bool(img) and d.get("feito_de") != _marca(n["descricao"])})
+    cfg = ler_config()
+    return {"npcs": lista, "pode_editar": pode, "ligada": arte_npcs_ligada(cfg),
+            "falta": "" if arte_npcs_ligada(cfg) else
+            ("A arte dos NPCs é feita quando as ilustrações estão ligadas e desenhadas pela OpenAI ou offline "
+             "(⚙ → Ilustrações).")}
+
+
+def mexer_npc(nome_jogador, corpo):
+    """(código, resposta) para POST /api/npc {id, nome?, descricao?, acao: salvar | refazer | apagar}.
+    Sem id (ou um id novo): acrescenta o NPC. Só o anfitrião (ou o solo)."""
+    if MODO_GRUPO and nome_jogador and not (jogadores.get(nome_jogador) or {}).get("anfitriao"):
+        return 403, {"erro": "Só o anfitrião mexe na arte dos NPCs."}
+    acao = corpo.get("acao")
+    with trava_npcs:
+        fixar_ids_npcs()
+        atuais = {n["id"]: n for n in npcs_da_arte()}
+        ident = id_de(str(corpo.get("id") or ""))
+        atual = atuais.get(ident) or {}
+        nome = re.sub(r"\s+", " ", str(corpo.get("nome") or atual.get("nome") or "")).strip().lstrip("#").strip()
+        nome = re.sub(r"[{}]", "", nome)[:80]
+        if not nome:
+            return 400, {"erro": "Falta o nome do NPC."}
+        if not ident:
+            ident = id_de(nome) or "npc"
+            base, k = ident, 2
+            while ident in atuais:
+                ident, k = f"{base}-{k}", k + 1
+        if acao == "apagar":
+            if ident in atuais:
+                gravar_arte_npc(ident, nome, "", apagar=True)
+            d = npc_ler(ident)
+            if d.get("conceito"):
+                try:
+                    (VISUAL / f"{d['conceito']}.jpg").unlink()
+                except OSError:
+                    pass
+            _arq_npc(ident).unlink(missing_ok=True)
+        elif acao in ("salvar", "refazer"):
+            desc = re.sub(r"\s+", " ", str(corpo["descricao"] if "descricao" in corpo else atual.get("descricao", ""))).strip()[:1500]
+            if len(desc) < 20:
+                return 400, {"erro": "Descreva a aparência com um pouco mais de detalhe (idade, rosto, cabelo, roupa)."}
+            if desc != atual.get("descricao") or nome != atual.get("nome"):
+                gravar_arte_npc(ident, nome, desc)
+            if acao == "refazer":                  # mesma descrição: força uma arte nova
+                d = npc_ler(ident)
+                d.update(feito_de="", falhou_em="", erro="")
+                npc_gravar(ident, d)
+        else:
+            return 400, {"erro": "Ação desconhecida."}
+    verificar_npcs()
+    return 200, npcs_publico(nome_jogador)
 
 
 class FiltroIlustracao:
@@ -1626,6 +2008,7 @@ def narrar(pedido, acoes=None, recados=()):
         except Exception as e:
             filtro({"tipo": "erro", "texto": str(e)})
         filtro.fim()
+        verificar_npcs()                     # o Narrador pode ter registrado NPCs novos no arte-npcs.md
         if filtro.segmentos or filtro.ferramentas:
             publico = "".join(s["texto"] for s in filtro.segmentos if not s["para"]).strip()
             salvar_chat("narrador", publico, {"segmentos": filtro.segmentos, "ferramentas": filtro.ferramentas})
@@ -3259,6 +3642,8 @@ class Manipulador(BaseHTTPRequestHandler):
             arq = pathlib.Path(q.get("arquivo") or "nada").name
             self.responder(200 if (PERSONAGENS / arq).exists() and arq.endswith(".md") else 404,
                            visual_publico(None, arq) if (PERSONAGENS / arq).exists() else {"erro": "Ficha não encontrada."})
+        elif caminho == "/api/npcs":
+            self.responder(200, npcs_publico(None))
         elif caminho == "/api/criacao":
             self.responder(200, {"mensagens": ler_jsonl(arquivos_criacao(None)[1]),
                                  "ocupado": self.trava_canal("criacao", None).locked()})
@@ -3306,6 +3691,8 @@ class Manipulador(BaseHTTPRequestHandler):
             arq = pathlib.Path(q.get("arquivo") or "nada").name
             self.responder(200 if (PERSONAGENS / arq).exists() and arq.endswith(".md") else 404,
                            visual_publico(nome, arq) if (PERSONAGENS / arq).exists() else {"erro": "Ficha não encontrada."})
+        elif caminho == "/api/npcs":
+            self.responder(200, npcs_publico(nome))
         elif caminho == "/api/historico":
             self.responder(200, historico_grupo(nome))
         elif caminho == "/api/eventos":
@@ -3431,6 +3818,9 @@ class Manipulador(BaseHTTPRequestHandler):
         if caminho == "/api/visual":
             self.responder(*mexer_visual(None, corpo))
             return
+        if caminho == "/api/npc":
+            self.responder(*mexer_npc(None, corpo))
+            return
         if caminho == "/api/criacao":
             self.fluxo_criacao(None, corpo)
             return
@@ -3480,6 +3870,7 @@ class Manipulador(BaseHTTPRequestHandler):
                 escrever({"tipo": "fim"})
         finally:
             trava.release()
+            verificar_npcs()                 # o Narrador pode ter registrado NPCs novos no arte-npcs.md
             self.close_connection = True
 
     def trava_canal(self, canal, nome):
@@ -3645,6 +4036,8 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder(*corrigir_transcricao(nome, corpo))
         elif caminho == "/api/visual":
             self.responder(*mexer_visual(nome, corpo))
+        elif caminho == "/api/npc":
+            self.responder(*mexer_npc(nome, corpo))
         elif caminho == "/api/criacao":
             self.fluxo_criacao(nome, corpo)
         elif caminho == "/api/criacao-recomecar":
@@ -3898,6 +4291,7 @@ def main():
     if cronica_escolhida:
         retomar_trilha()
     threading.Thread(target=seguro.copia_de_seguranca, daemon=True).start()
+    verificar_npcs()
     if "--sem-navegador" not in args:
         threading.Timer(0.8, abrir_janela, [url]).start()
     servidor.serve_forever()

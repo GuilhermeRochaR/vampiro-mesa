@@ -255,6 +255,13 @@ def testes_de_unidade(pasta, env):
     for bruto, espera in casos.items():
         r = interface.erro_amigavel(bruto)
         check(espera in r, f"\"{bruto[:40]}\" → \"{espera}\"", r)
+    secao("Nomes parecidos nas ilustrações (quem vai como referência)")
+    N = ["Lázaro da Cruz", "Dona Odete Sá Viana", "João Silva", "João Pereira", "Ana", "Ana Clara"]
+    q = interface.quem_aparece
+    check(q("Odete pours tea", N) == ["Dona Odete Sá Viana"], "um pedaço do nome que só um tem basta (sem o \"Dona\")")
+    check(q("Joao stands at the door", N) == [], "\"João\" sozinho, com dois Joões, não manda a arte de nenhum")
+    check(q("Joao Silva and Ana Clara talk", N) == ["João Silva", "Ana Clara"], "o nome inteiro desfaz a dúvida (e \"Ana Clara\" não puxa a \"Ana\")")
+    check(q("Ana waves", N) == ["Ana"] and q("Anabela runs", N) == [], "\"Ana\" é a Ana; \"Anabela\" não é ninguém")
     r = interface.erro_amigavel("Processed 1500 tokens and then something odd happened")
     check("instabilidade" not in r, "número qualquer (1500) não vira \"erro 500\"", r)
     sessao = pasta / "_controle" / "sessao-teste"
@@ -748,6 +755,74 @@ def testes_solo(pasta, env):
         corpo = ed[-1]["corpo"]["multipart"] if ed else b""
         check(f"image 1 is {nome_pers}".encode() in corpo and b"streetlamp" in corpo,
               "o personagem que aparece na cena vai com a arte dele como referência", corpo[:600])
+        secao("🎨 Retrato pela ficha e cartão minimizável")
+        resumo = srv.req("GET", "/api/visual?arquivo=" + arq, headers=M)[1]
+        check(resumo.get("da_ficha") is True, "a ficha criada já diz o bastante para desenhar", resumo)
+        antes = len(api.pedidos)
+        st, v = srv.req("POST", "/api/visual", {"arquivo": arq, "acao": "retrato", "descricao": ""}, headers=M)
+        check(st == 200 and v.get("gerando") == "retrato", "sem descrição, o retrato sai pela ficha", v)
+        check(esperar(lambda: vis().get("retrato") and not vis().get("gerando"), 20), "o retrato pela ficha fica pronto", vis())
+        novos = [x for x in api.pedidos[antes:] if x["caminho"].endswith("/images/generations")]
+        pr = novos[-1]["corpo"]["prompt"] if novos else ""
+        check("Character sheet" in pr and "Appearance details from the player" not in pr
+              and not re.search(r"Jogador:|Experi[êe]ncia:", pr), "o pedido leva o resumo da ficha (sem números nem o jogador)", pr[:500])
+        st, v = srv.req("POST", "/api/visual", {"arquivo": arq, "acao": "salvar", "descricao": "olho esquerdo azul"}, headers=M)
+        srv.req("POST", "/api/visual", {"arquivo": arq, "acao": "retrato"}, headers=M)
+        esperar(lambda: not vis().get("gerando"), 20)
+        novos = [x for x in api.pedidos[antes:] if x["caminho"].endswith("/images/generations")]
+        pr = novos[-1]["corpo"]["prompt"] if novos else ""
+        check("Character sheet" in pr and "olho esquerdo azul" in pr and "take precedence" in pr,
+              "com detalhes extras, vão a ficha e os detalhes (que mandam se discordarem)", pr[:600])
+        check('data-v="minimizar"' in pag or "minimizar" in pag, "o cartão do visual tem o botão de minimizar")
+        secao("🎭 Arte dos NPCs")
+        check("arte-npcs.md" in ultimo_pedido(controle), "o Narrador sabe registrar a aparência dos NPCs relevantes")
+        (pasta / "campanha" / "arte-npcs.md").write_text(
+            "# Arte dos NPCs\n\n## Dona Odete Sá Viana\nMulher de uns 60 anos, cabelo branco preso num coque, xale azul, "
+            "voz calma, anel de prata.\n", encoding="utf-8")
+        npcs = lambda: srv.req("GET", "/api/npcs", headers=M)[1]
+        enviar("Entro na sala.")                    # fim da resposta: a mesa confere os NPCs registrados
+        check(esperar(lambda: (npcs().get("npcs") or [{}])[0].get("conceito"), 20), "no fim da resposta, a mesa desenha a arte do NPC sozinha", npcs())
+        ger = [x for x in api.pedidos if x["caminho"].endswith("/images/generations")]
+        check("Dona Odete" in ger[-1]["corpo"]["prompt"] and "turnaround" in ger[-1]["corpo"]["prompt"],
+              "a arte do NPC é uma folha de concept art com a aparência dele", ger[-1]["corpo"]["prompt"][:300])
+        (controle / "extra.txt").write_text("[ilustração: Odete pours tea by the window, candlelight]", encoding="utf-8")
+        evs = enviar("Aceito o chá.")
+        (controle / "extra.txt").unlink()
+        m = re.search(r"⟦img:([0-9a-f]{12})⟧", txt(evs))
+        check(m and esperar(lambda: srv.req("GET", f"/imagens/{m.group(1)}.estado")[1].get("pronta"), 20), "a cena com o NPC sai")
+        ed = [x for x in api.pedidos if x["caminho"].endswith("/images/edits")]
+        corpo = ed[-1]["corpo"]["multipart"] if ed else b""
+        check("image 1 is Dona Odete Sá Viana".encode() in corpo, "o NPC citado só pelo nome vai com a arte dele como referência", corpo[:500])
+        n0 = npcs()["npcs"][0]
+        check(n0["id"] == "dona-odete-sa-viana" and "## Dona Odete Sá Viana {dona-odete-sa-viana}" in
+              (pasta / "campanha" / "arte-npcs.md").read_text(encoding="utf-8"), "a mesa dá um id fixo ao NPC sem id", n0)
+        check("dona-odete-sa-viana = Dona Odete Sá Viana" in ultimo_pedido(controle) and "| quem:" in ultimo_pedido(controle),
+              "o Narrador recebe a lista de ids de quem tem arte", ultimo_pedido(controle)[-800:])
+        (controle / "extra.txt").write_text("[ilustração: an old woman and a young man share tea | quem: dona-odete-sa-viana, "
+                                            f"criada-solo, fantasma]", encoding="utf-8")
+        evs = enviar("Bebo o chá.")
+        (controle / "extra.txt").unlink()
+        m = re.search(r"⟦img:([0-9a-f]{12})⟧", txt(evs))
+        esperar(lambda: srv.req("GET", f"/imagens/{m.group(1)}.estado")[1].get("pronta"), 20) if m else None
+        ed = [x for x in api.pedidos if x["caminho"].endswith("/images/edits")]
+        corpo = ed[-1]["corpo"]["multipart"] if ed else b""
+        check(b"image 1 is Dona Odete" in corpo and f"image 2 is {nome_pers}".encode() in corpo and b"quem:" not in corpo,
+              "pelos ids, vão as artes de quem aparece, mesmo sem o nome no texto (id que não existe é ignorado)", corpo[:600])
+        st, r = srv.req("POST", "/api/npc", {"id": n0["id"], "nome": "Odete, a Matriarca", "acao": "salvar",
+                                             "descricao": n0["descricao"]}, headers=M)
+        check(st == 200 and r["npcs"][0]["id"] == n0["id"] and r["npcs"][0]["nome"] == "Odete, a Matriarca"
+              and r["npcs"][0]["conceito"] and not r["npcs"][0]["desatualizada"],
+              "renomear o NPC mantém o id e a arte", r)
+        primeira = npcs()["npcs"][0]["conceito"]
+        st, r = srv.req("POST", "/api/npc", {"id": n0["id"], "acao": "refazer",
+                                             "descricao": "Mulher de uns 70 anos, cabelo branco curto, xale vermelho, bengala de madeira."}, headers=M)
+        check(st == 200, "o anfitrião muda a aparência do NPC", r)
+        check("xale vermelho" in (pasta / "campanha" / "arte-npcs.md").read_text(encoding="utf-8"),
+              "a aparência nova volta para o arte-npcs.md (o Narrador lê)")
+        check(esperar(lambda: npcs()["npcs"][0]["conceito"] not in ("", primeira) and not npcs()["npcs"][0]["gerando"], 20),
+              "e a arte é refeita", npcs())
+        st, r = srv.req("POST", "/api/npc", {"id": n0["id"], "acao": "apagar"}, headers=M)
+        check(st == 200 and not r["npcs"], "o anfitrião tira um NPC da lista", r)
     finally:
         srv.derrubar()
 
@@ -824,6 +899,9 @@ def testes_config_openai(pasta, env):
         for nome in ("falar.py", "voz_nuvem.py", "voz_servidor.py", "voz_marcas.py", "microfone.py", "preferencias.py"):
             check(not (pasta / "ferramentas" / nome).exists(), f"{nome} saiu da mesa")
         check(pub.get("gerador_imagens") == "pollinations", "sem o modelo offline instalado, quem desenha é o Pollinations", pub)
+        st, r = srv.req("POST", "/api/npc", {"nome": "Fulano", "acao": "salvar", "descricao": "x" * 30}, token=T["Bia"])
+        check(st == 403, "convidado não mexe na arte dos NPCs", r)
+        check(srv.req("GET", "/api/npcs", token=T["Bia"])[0] == 200, "mas vê a lista")
         secao("Botão 🎤: Whisper do PC por padrão")
         check(pub.get("microfone_pc") is True and "cfgMicPC" in pag, "por padrão o 🎤 transcreve no PC do anfitrião", pub)
         check(srv.req("POST", "/api/config", {"microfone_pc": False}, token=T["Ana"])[0] == 200, "a anfitriã troca para o navegador")

@@ -568,6 +568,11 @@ body.tom-sepia .ilustra img, body.tom-sepia #zoomImg img, body.tom-sepia .visual
 .visual .linha-ret { display: flex; gap: 10px; align-items: flex-start; margin-top: 8px; }
 .visual .linha-ret .retrato { width: 72px; }
 .visual .linha-ret .desc { margin: 0; }
+.visual h4 { display: flex; align-items: center; gap: 8px; }
+.visual h4 .min { margin-left: auto; height: 28px; width: 28px; padding: 0; font-size: 14px; line-height: 1; }
+.visual.mini { display: flex; align-items: center; gap: 12px; padding: 8px 10px; }
+.visual.mini .retrato { width: 56px; }
+.visual.mini h4 { margin: 0; flex: 1; }
 .visual-abrir { width: 100%; height: auto; min-height: 44px; padding: 10px 12px; font-size: 13px; text-align: left; line-height: 1.35; }
 #cartaoVisual.destaque .visual, #cartaoVisual.destaque .visual-abrir { box-shadow: 0 0 0 2px var(--ouro); }
 .ilustra .esboco { position: absolute; inset: 0; display: grid; place-items: center; color: var(--fraco); font-style: italic; font-size: 15px;
@@ -1094,7 +1099,13 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
   <div class="aba" id="abaFicha"><div id="fichaSel" class="so-grupo"></div><div id="fichaCorpo"><div class="vazio">Carregando a ficha…</div></div></div>
   <div class="aba" id="abaNotas" hidden>
     <div class="subabas"><button type="button" data-sub="Itens">🎒 ITENS<span class="cont" id="contItens" hidden></span></button>
-      <button type="button" data-sub="Anotacoes" class="ativa">📜 ANOTAÇÕES</button></div>
+      <button type="button" data-sub="Anotacoes" class="ativa">📜 ANOTAÇÕES</button>
+      <button type="button" data-sub="Npcs">🎭 NPCS</button></div>
+    <div id="subNpcs" hidden>
+      <div class="nota" style="color:var(--fraco);font-size:13px;margin:4px 0 10px">A arte dos NPCs que importam na história. O Narrador anota a aparência quando eles aparecem e a mesa desenha; nas ilustrações, eles saem iguais à arte.<span id="npcsAnfitriao"> Você pode mudar a aparência e refazer a arte.</span></div>
+      <div id="npcsAviso"></div>
+      <div id="listaNpcs"></div>
+    </div>
     <div id="subItens" hidden>
       <details class="item-form" id="formItemCaixa"><summary>＋ Anotar um item que você tem</summary>
         <form id="formItem">
@@ -1916,7 +1927,7 @@ async function abrirConfig() {
   $("#cfgMicPC").checked = c.microfone_pc !== false;
   $("#cfgIlustra").checked = !!c.ilustracoes;
   $("#cfgGerador").value = c.gerador_imagens || "pollinations"; $("#cfgEstiloDesenho").value = c.estilo_desenho || "pontilhismo";
-  $("#cfgFreqImg").value = c.frequencia_imagens || "sempre"; $("#cfgQualidadeImg").value = c.qualidade_imagens || "medium";
+  $("#cfgFreqImg").value = c.frequencia_imagens || "cenas"; $("#cfgQualidadeImg").value = c.qualidade_imagens || "medium";
   $("#cfgChaveOpenaiImg").value = "";
   $("#notaChaveOpenaiImg").textContent = c.tem_chave_openai ? "Chave já salva. Deixe em branco para manter a atual." : "Crie a chave em platform.openai.com → API keys.";
   trocarGerador();
@@ -2139,9 +2150,18 @@ const VISUALP = {
     if (!caixa || !d) return;
     caixa.classList.toggle("destaque", this.destacar === arq);
     const img = (src, cls, alt) => src ? `<img class="${cls}" src="${src}" alt="${alt}">` : "";
+    const mini = this.minimizado() && d.retrato && !this.editando[arq] && !d.gerando && !d.erro;
+    const btnMin = d.retrato ? `<button type="button" class="sec min" data-v="${mini ? "abrir" : "minimizar"}" title="${
+      mini ? "Mostrar a arte e as opções" : "Minimizar: fica só o retrato"}">${mini ? "▾" : "▴"}</button>` : "";
+    if (mini) {                                         /* minimizado: só o retrato (vale para todas as fichas) */
+      caixa.innerHTML = `<div class="visual mini"><div class="imgs">${img(d.retrato, "retrato", "Retrato")}</div><h4>🎨 VISUAL DO PERSONAGEM ${btnMin}</h4></div>`;
+      caixa.querySelectorAll("[data-v]").forEach(b => b.addEventListener("click", () => this.acao(b.dataset.v)));
+      return;
+    }
     if (!d.pode_editar) {                               /* ficha de outro jogador: só olhar */
-      caixa.innerHTML = d.conceito || d.retrato ? `<div class="visual"><h4>🎨 VISUAL DO PERSONAGEM</h4><div class="imgs">${
+      caixa.innerHTML = d.conceito || d.retrato ? `<div class="visual"><h4>🎨 VISUAL DO PERSONAGEM ${btnMin}</h4><div class="imgs">${
         d.conceito ? img(d.conceito, "conceito", "Arte do personagem") : img(d.retrato, "retrato so", "Retrato")}</div></div>` : "";
+      caixa.querySelectorAll("[data-v]").forEach(b => b.addEventListener("click", () => this.acao(b.dataset.v)));
       return;
     }
     const ger = d.gerando ? `<div class="gerando">⏳ ${d.gerando === "retrato" ? "Gerando o retrato" : "Criando a arte do personagem (vários ângulos e expressões)"}… leva de 20 segundos a 2 minutos.</div>` : "";
@@ -2149,14 +2169,18 @@ const VISUALP = {
     const semChave = d.tem_chave ? "" : `<div class="nota">${esc(d.falta || "")} A descrição já fica guardada na ficha.</div>`;
     if (this.editando[arq] || (!d.descricao && !d.retrato && this.editando[arq] !== false && this.destacar === arq)) {
       const texto = this.rascunho[arq] ?? d.descricao ?? "";
-      caixa.innerHTML = `<div class="visual"><h4>🎨 APARÊNCIA DO PERSONAGEM <small style="color:var(--fraco)">(opcional)</small></h4>
+      const pelaFicha = d.da_ficha
+        ? `<div class="nota">O retrato sai da ficha (raça, classe, idade, equipamento, história). Aqui você acrescenta o que ela não diz: rosto, cabelo, roupas, marcas. Se escrever algo diferente da ficha, vale o que está aqui.</div>`
+        : `<div class="nota">A ficha ainda não diz muito sobre o personagem: descreva a aparência para o retrato.</div>`;
+      caixa.innerHTML = `<div class="visual"><h4>🎨 APARÊNCIA DO PERSONAGEM <small style="color:var(--fraco)">(${d.da_ficha ? "detalhes extras, opcional" : "opcional"})</small></h4>
         <textarea id="visualDesc" maxlength="1500" placeholder="Ex.: mulher de uns 30 anos, pele morena, cabelo preto curto e raspado de um lado, cicatriz na sobrancelha esquerda, olhos cansados; casaco de couro surrado, coturnos, anel de prata no polegar.">${esc(texto)}</textarea>
-        <div class="acoes">${d.tem_chave ? `<button type="button" data-v="retrato">🎨 Gerar retrato</button>` : ""}
+        ${pelaFicha}
+        <div class="acoes">${d.tem_chave ? `<button type="button" data-v="retrato">🎨 ${d.da_ficha ? "Gerar retrato pela ficha" : "Gerar retrato"}</button>` : ""}
           <button type="button" class="sec" data-v="salvar">Salvar descrição</button>
           <button type="button" class="sec" data-v="cancelar">Cancelar</button></div>${semChave}${erro}</div>`;
       $("#visualDesc").addEventListener("input", e => { this.rascunho[arq] = e.target.value; });
     } else if (!d.descricao && !d.retrato) {
-      caixa.innerHTML = `<button type="button" class="sec visual-abrir" data-v="editar">🎨 <b>Visual do personagem</b> (opcional): descreva a aparência e gere um retrato e a arte do personagem, usados nas ilustrações da cena.</button>`;
+      caixa.innerHTML = `<button type="button" class="sec visual-abrir" data-v="editar">🎨 <b>Visual do personagem</b> (opcional): gere um retrato e a arte do personagem ${d.da_ficha ? "a partir da ficha (e, se quiser, com detalhes extras)" : "a partir de uma descrição"}; eles são usados nas ilustrações da cena.</button>`;
     } else {
       const botoes = d.gerando ? "" : !d.retrato
         ? (d.tem_chave ? `<button type="button" data-v="retrato">🎨 Gerar retrato</button>` : "")
@@ -2169,9 +2193,9 @@ const VISUALP = {
       const topo = d.conceito   /* com a arte pronta: ela na largura toda; o retrato pequeno ao lado da descrição */
         ? `<div class="imgs">${img(d.conceito, "conceito", "Arte do personagem")}</div><div class="linha-ret imgs">${img(d.retrato, "retrato", "Retrato")}${desc}</div>`
         : `${d.retrato ? `<div class="imgs">${img(d.retrato, "retrato so", "Retrato")}</div>` : ""}${desc}`;
-      caixa.innerHTML = `<div class="visual"><h4>🎨 VISUAL DO PERSONAGEM</h4>
+      caixa.innerHTML = `<div class="visual"><h4>🎨 VISUAL DO PERSONAGEM ${btnMin}</h4>
         ${topo}
-        ${ger}${dica}<div class="acoes">${botoes}${d.gerando ? "" : `<button type="button" class="sec" data-v="editar">✎ Mudar a descrição</button>`}</div>${semChave}${erro}</div>`;
+        ${ger}${dica}<div class="acoes">${botoes}${d.gerando ? "" : `<button type="button" class="sec" data-v="editar">✎ ${d.descricao ? "Mudar a descrição" : "Acrescentar detalhes"}</button>`}</div>${semChave}${erro}</div>`;
     }
     caixa.querySelectorAll("[data-v]").forEach(b => b.addEventListener("click", () => this.acao(b.dataset.v)));
     clearTimeout(this.timer);
@@ -2179,6 +2203,7 @@ const VISUALP = {
   },
   async acao(v) {
     const arq = this.arq;
+    if (v === "minimizar" || v === "abrir") { try { localStorage.setItem("visualMini", v === "minimizar" ? "1" : ""); } catch (e) {} this.desenhar(); return; }
     if (v === "editar") { this.editando[arq] = true; this.desenhar(); const t = $("#visualDesc"); if (t) t.focus(); return; }
     if (v === "cancelar") { this.editando[arq] = false; delete this.rascunho[arq]; this.destacar = ""; this.desenhar(); return; }
     const corpo = { arquivo: arq, acao: v };
@@ -2188,8 +2213,59 @@ const VISUALP = {
     this.editando[arq] = false; delete this.rascunho[arq]; this.destacar = "";
     this.dados[arq] = r; this.desenhar();
   },
+  minimizado() { try { return localStorage.getItem("visualMini") === "1"; } catch (e) { return false; } },
   /* ficha nova (assistente ou conversa com o Narrador): o cartão chama atenção e já abre para descrever */
   convidar(arq) { if (arq) this.destacar = arq; },
+};
+
+/* 🎭 arte dos NPCs (aba Notas → NPCs): todos veem; o anfitrião muda a aparência e refaz a arte */
+const NPCS = {
+  dados: null, abertos: {}, rascunho: {}, rascNome: {}, timer: null, confirmarApagar: "",
+  async carregar() {
+    clearTimeout(this.timer);
+    try { const r = await api("/api/npcs"); if (r.ok) this.dados = await r.json(); } catch (e) {}
+    this.desenhar();
+    if (this.dados && this.dados.npcs.some(n => n.gerando) && !$("#subNpcs").hidden) this.timer = setTimeout(() => this.carregar(), 3000);
+  },
+  desenhar() {
+    const d = this.dados, lista = $("#listaNpcs");
+    if (!d) return;
+    $("#npcsAnfitriao").hidden = !d.pode_editar;
+    $("#npcsAviso").innerHTML = d.ligada ? "" : `<div class="nota">${esc(d.falta)}</div>`;
+    if (!d.npcs.length) { lista.innerHTML = `<div class="nota" style="color:var(--fraco)">Nenhum NPC com arte ainda. Eles aparecem aqui conforme a história os apresenta.</div>`; return; }
+    lista.innerHTML = d.npcs.map((n, i) => {
+      const img = n.conceito ? `<div class="imgs"><img class="conceito" src="${n.conceito}" alt="Arte de ${esc(n.nome)}"></div>` : "";
+      const estado = n.gerando ? `<div class="gerando">⏳ Desenhando a arte…</div>`
+        : n.erro ? `<div class="erro">${esc(n.erro)}</div>`
+        : !n.conceito ? `<div class="nota">${d.ligada ? "Na fila para ganhar a arte." : "Sem arte ainda."}</div>`
+        : n.desatualizada ? `<div class="nota">A aparência mudou: a arte nova está na fila.</div>` : "";
+      const corpo = this.abertos[n.id]
+        ? `<input type="text" data-nome="${i}" maxlength="80" value="${esc(this.rascNome[n.id] ?? n.nome)}" style="width:100%;margin-bottom:6px">
+           <textarea data-i="${i}" maxlength="1500">${esc(this.rascunho[n.id] ?? n.descricao)}</textarea>
+           <div class="acoes"><button type="button" data-a="salvar" data-i="${i}">Salvar e refazer a arte</button>
+             <button type="button" class="sec" data-a="cancelar" data-i="${i}">Cancelar</button>
+             <button type="button" class="sec" data-a="apagar" data-i="${i}" title="Tira o NPC desta lista e apaga a arte">Remover</button></div>`
+        : `<div class="desc">${esc(n.descricao)}</div>${d.pode_editar && !n.gerando ? `<div class="acoes">
+             <button type="button" class="sec" data-a="editar" data-i="${i}">✎ Mudar nome e aparência</button>
+             ${n.conceito ? `<button type="button" class="sec" data-a="refazer" data-i="${i}">↻ Refazer a arte</button>` : ""}</div>` : ""}`;
+      return `<div class="visual" style="margin-bottom:12px"><h4>${esc(n.nome)}</h4>${img}${corpo}${estado}</div>`;
+    }).join("");
+    lista.querySelectorAll("textarea[data-i]").forEach(t => t.addEventListener("input", () => { this.rascunho[d.npcs[+t.dataset.i].id] = t.value; }));
+    lista.querySelectorAll("input[data-nome]").forEach(t => t.addEventListener("input", () => { this.rascNome[d.npcs[+t.dataset.nome].id] = t.value; }));
+    lista.querySelectorAll("button[data-a]").forEach(b => b.addEventListener("click", () => this.acao(b.dataset.a, d.npcs[+b.dataset.i])));
+  },
+  limpar(id) { delete this.abertos[id]; delete this.rascunho[id]; delete this.rascNome[id]; },
+  async acao(a, n) {
+    if (a === "editar") { this.abertos[n.id] = true; this.desenhar(); return; }
+    if (a === "cancelar") { this.limpar(n.id); this.desenhar(); return; }
+    if (a === "apagar" && this.confirmarApagar !== n.id) { this.confirmarApagar = n.id; RECADO.mostrar(`Toque em Remover de novo para tirar ${n.nome} da lista.`); setTimeout(() => { this.confirmarApagar = ""; }, 4000); return; }
+    const corpo = { id: n.id, acao: a === "salvar" ? "refazer" : a };
+    if (a === "salvar") { corpo.descricao = this.rascunho[n.id] ?? n.descricao; corpo.nome = this.rascNome[n.id] ?? n.nome; }
+    const r = await postar("/api/npc", corpo);
+    if (r.erro) { RECADO.mostrar(r.erro); return; }
+    this.confirmarApagar = ""; this.limpar(n.id);
+    this.dados = r; this.desenhar(); this.carregar();
+  },
 };
 
 /* frase da cena no topo: se não couber (zoom, janela estreita), desliza sozinha e o mouse mostra a frase toda */
@@ -2351,7 +2427,8 @@ try { itensVistos = new Set(JSON.parse(localStorage.getItem("itensVistos") || "n
 function abrirSub(nome) {
   subAtual = nome;
   document.querySelectorAll(".subabas button").forEach(b => b.classList.toggle("ativa", b.dataset.sub === nome));
-  $("#subItens").hidden = nome !== "Itens"; $("#subAnotacoes").hidden = nome !== "Anotacoes";
+  $("#subItens").hidden = nome !== "Itens"; $("#subAnotacoes").hidden = nome !== "Anotacoes"; $("#subNpcs").hidden = nome !== "Npcs";
+  if (nome === "Npcs") NPCS.carregar();
   try { localStorage.setItem("subNotas", nome); } catch (e) {}
   if (abaAtual === "Notas") marcarVistos();
 }
