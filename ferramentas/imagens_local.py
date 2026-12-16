@@ -162,6 +162,16 @@ def _tamanho(tamanho):
     return max(512, round(w * escala / 16) * 16), max(512, round(h * escala / 16) * 16)
 
 
+def _dar_vez_a_fala(pipe, passo, t, kw):
+    """Entre um passo e outro: se alguém mandou fala pelo 🎤, pausa a imagem até o Whisper terminar."""
+    try:
+        import transcrever
+        transcrever.esperar_vez()
+    except Exception:
+        pass
+    return {}
+
+
 def gerar(prompt, tamanho="1536x1024", qualidade="medium", referencias=(), cfg=None):
     """Mesma assinatura do imagens_openai.gerar: devolve os bytes de um JPEG."""
     from PIL import Image
@@ -179,6 +189,7 @@ def gerar(prompt, tamanho="1536x1024", qualidade="medium", referencias=(), cfg=N
         try:
             img = pipe(prompt=prompt[:2000], image=refs or None, width=largura, height=altura,
                        num_inference_steps=PASSOS + (2 if qualidade == "high" else 0), guidance_scale=1.0,
+                       callback_on_step_end=_dar_vez_a_fala,
                        generator=torch.Generator("cpu").manual_seed(int.from_bytes(os.urandom(4), "little"))).images[0]
         except torch.cuda.OutOfMemoryError:
             torch.cuda.empty_cache()

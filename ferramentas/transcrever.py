@@ -28,6 +28,23 @@ _onde = ""
 _erro = ""
 _carregando = threading.Lock()   # só uma carga do modelo
 _usando = threading.Lock()       # um áudio por vez na GPU
+_vez = threading.Condition()     # a fala tem prioridade na placa: as imagens offline pausam enquanto houver áudio
+_na_fila = 0
+
+
+def esperar_vez():
+    """Chamado pelas imagens offline (imagens_local) entre um passo e outro: se há fala para transcrever, a imagem
+    pausa até o texto sair. Sem isso as duas disputam os 8 GB da placa, a memória transborda para a RAM e tudo
+    fica umas 10 vezes mais lento (7 s de fala chegaram a levar 108 s)."""
+    with _vez:
+        if not _na_fila:
+            return
+        try:
+            import torch
+            torch.cuda.empty_cache()
+        except Exception:
+            pass
+        _vez.wait_for(lambda: _na_fila == 0, timeout=180)
 
 
 def log(msg):
@@ -162,12 +179,20 @@ def transcrever(dados):
         raise RuntimeError("Não consegui ler o áudio gravado.")
     if len(audio) < 16000 * 0.4 or float(np.sqrt(np.mean(audio ** 2))) < 0.0008:
         return ""                                  # curto demais ou só silêncio
-    modelo = _carregar()
-    t = time.time()
-    with _usando:
-        segs, _ = modelo.transcribe(audio, language="pt", beam_size=5, vad_filter=True,
-                                    initial_prompt=vocabulario(), condition_on_previous_text=False)
-        txt = " ".join(s.text.strip() for s in segs).strip()
+    global _na_fila
+    with _vez:
+        _na_fila += 1
+    try:
+        modelo = _carregar()
+        t = time.time()
+        with _usando:
+            segs, _ = modelo.transcribe(audio, language="pt", beam_size=5, vad_filter=True,
+                                        initial_prompt=vocabulario(), condition_on_previous_text=False)
+            txt = " ".join(s.text.strip() for s in segs).strip()
+    finally:
+        with _vez:
+            _na_fila -= 1
+            _vez.notify_all()
     log(f"{len(audio) / 16000:.1f}s de fala transcritos em {time.time() - t:.1f}s")
     if any(h in txt.lower() for h in ALUCINACOES):
         txt = ""
