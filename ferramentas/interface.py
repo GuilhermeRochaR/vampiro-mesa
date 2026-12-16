@@ -3344,6 +3344,7 @@ def corrigir_transcricao(nome, corpo):
         return 200, {"erro": "Não consegui corrigir a transcrição; ficou o texto como foi ditado."}
     saida = str(res.get("result") or "").strip()
     saida = re.sub(r"^</?transcricao>\s*|\s*</?transcricao>$", "", saida).strip()
+    transcrever.log(f"correção ({modo}): {texto!r} → {saida!r}")
     if res.get("is_error") or not saida or len(saida) > max(3 * len(texto), len(texto) + 400):
         return 200, {"erro": "Não consegui corrigir a transcrição; ficou o texto como foi ditado."}
     return 200, {"texto": saida}
@@ -4020,7 +4021,13 @@ class Manipulador(BaseHTTPRequestHandler):
             return
         dados = self.rfile.read(tamanho)
         try:
-            self.responder(200, {"texto": transcrever.transcrever(dados)})
+            texto, confiavel = transcrever.transcrever_detalhado(dados)
+            resp = {"texto": texto}
+            if not confiavel:
+                resp["aviso"] = ("O áudio chegou com muito ruído ou baixo demais, e o texto pode ter saído diferente do que "
+                                 "você falou: confira antes de enviar. Veja se o navegador está usando o microfone certo "
+                                 "(o ícone 🎤 na barra de endereço) e fale mais perto dele.")
+            self.responder(200, resp)
         except RuntimeError as e:
             self.responder(200, {"erro": str(e)})
         except Exception as e:

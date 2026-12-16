@@ -27,6 +27,7 @@ __pycache__/
 *.pyc
 *.wav
 *.log
+/ferramentas/ultima-fala.*
 /ferramentas/.modelos-estado.json
 
 # ---- Saída do compilador do instalador ----

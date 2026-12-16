@@ -144,6 +144,27 @@ def _nomes_da_campanha(base):
     return base + (" " + extra + "." if extra else "")
 
 
+ULTIMA = AQUI / "ultima-fala.audio"    # fora do Git (.gitignore); só a última, sobrescrita a cada fala
+
+# Quando não entende o áudio, o Whisper tenta de novo com mais "criatividade" (temperatura): a 0,6 ou mais ele
+# passa a inventar frases que ninguém disse. Melhor ficar com a tentativa mais fiel ao som.
+TEMPERATURAS = (0.0, 0.2, 0.4)
+
+
+def _nivelar(audio):
+    """Microfone baixo (outro PC, headset longe da boca): sobe o volume até um nível bom, no máximo 20 vezes.
+    Devolve (áudio, descrição do nível original para o log)."""
+    import numpy as np
+    pico = float(np.max(np.abs(audio))) or 1e-9
+    rms = float(np.sqrt(np.mean(audio ** 2))) or 1e-9
+    nivel = f"volume {20 * np.log10(rms):.0f} dBFS (pico {20 * np.log10(pico):.0f})"
+    ganho = min(0.9 / pico, 20.0)
+    if ganho > 1.5:
+        audio = (audio * ganho).astype(np.float32)
+        nivel += f", ampliado {ganho:.1f}x"
+    return audio, nivel
+
+
 # Frases que o Whisper costuma "inventar" no silêncio.
 ALUCINACOES = ("legendas pela comunidade", "amara.org", "obrigado por assistir", "inscreva-se",
                "legendado por", "transcrição por")
@@ -167,8 +188,18 @@ def decodificar(dados):
     return np.concatenate(pedacos).astype(np.float32) / 32768.0
 
 
+# Abaixo disso (média do log da probabilidade de cada trecho) o Whisper praticamente adivinhou: áudio com muito ruído,
+# microfone errado ou longe. Com fala limpa fica perto de 0; nos testes com ruído forte, perto de -1.
+CONFIANCA_MINIMA = -0.7
+
+
 def transcrever(dados):
     """Áudio (webm/ogg/mp4/wav, como o navegador gravou) → texto. Levanta RuntimeError com uma mensagem para o jogador."""
+    return transcrever_detalhado(dados)[0]
+
+
+def transcrever_detalhado(dados):
+    """Como transcrever(), mas devolve (texto, confiável): confiável = False quando o áudio chegou ruim demais."""
     if not disponivel():
         raise RuntimeError("O Whisper não está instalado no PC do anfitrião.")
     import numpy as np
@@ -177,8 +208,13 @@ def transcrever(dados):
     except Exception as e:
         log(f"áudio ilegível ({len(dados)} bytes): {e}")
         raise RuntimeError("Não consegui ler o áudio gravado.")
+    try:
+        ULTIMA.write_bytes(dados)                  # a última gravação, para analisar quando a transcrição sai estranha
+    except OSError:
+        pass
     if len(audio) < 16000 * 0.4 or float(np.sqrt(np.mean(audio ** 2))) < 0.0008:
-        return ""                                  # curto demais ou só silêncio
+        return "", True                            # curto demais ou só silêncio
+    audio, nivel = _nivelar(audio)
     global _na_fila
     with _vez:
         _na_fila += 1
@@ -187,16 +223,21 @@ def transcrever(dados):
         t = time.time()
         with _usando:
             segs, _ = modelo.transcribe(audio, language="pt", beam_size=5, vad_filter=True,
-                                        initial_prompt=vocabulario(), condition_on_previous_text=False)
+                                        initial_prompt=vocabulario(), condition_on_previous_text=False,
+                                        temperature=TEMPERATURAS)
+            segs = list(segs)
             txt = " ".join(s.text.strip() for s in segs).strip()
     finally:
         with _vez:
             _na_fila -= 1
             _vez.notify_all()
-    log(f"{len(audio) / 16000:.1f}s de fala transcritos em {time.time() - t:.1f}s")
+    conf = min((s.avg_logprob for s in segs), default=0.0)
+    temp = max((s.temperature for s in segs), default=0.0)
+    log(f"{len(audio) / 16000:.1f}s de fala transcritos em {time.time() - t:.1f}s · {nivel} · "
+        f"confiança {conf:.2f} · temperatura {temp:.1f} · {txt!r}")
     if any(h in txt.lower() for h in ALUCINACOES):
         txt = ""
-    return txt
+    return txt, not txt or conf >= CONFIANCA_MINIMA
 
 
 if __name__ == "__main__":

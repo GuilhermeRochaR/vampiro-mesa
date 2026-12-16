@@ -3699,6 +3699,8 @@ const MIC = {
     const base = alvo.value ? alvo.value.replace(/\s*$/, " ") : "";
     alvo.value = base + dito;
     alvo.dispatchEvent(new Event("input", { bubbles: true }));
+    if (r.aviso) { RECADO.mostrar(r.aviso); return; }   /* áudio ruim: o texto fica como saiu (a correção o deixaria
+                                                          com cara de certo, mesmo dizendo outra coisa) */
     this.corrigirFala(botao, alvo, base, dito);
   },
   /* ---- reconhecimento de voz do navegador (sem o Whisper no PC) ---- */
