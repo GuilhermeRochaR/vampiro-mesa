@@ -313,6 +313,46 @@ class Ouvinte:
         return txt(self.eventos)
 
 
+def testes_link_no_ar(pasta, env):
+    secao("Link público só aparece quando o Cloudflare já o colocou no ar")
+    codigo = r"""
+import json, threading, time
+import interface as I
+I.publicar = lambda ev: None
+dormir = time.sleep
+I.time.sleep = lambda s: dormir(0.02)
+class Proc:
+    vivo = True
+    def poll(self): return None if self.vivo else 1
+r = {}
+ok = threading.Event()
+I.endereco_existe = lambda h: ok.is_set()
+p = Proc(); I.tunel.update(url="", proc=p, erro="")
+t = threading.Thread(target=I.esperar_no_ar, args=(p, "https://abc.trycloudflare.com")); t.start(); dormir(0.2)
+c, v = I.info_celular(""), I.convite(False)
+r["espera"] = [c["link"], c["no_ar_espera"], v["links"], v["no_ar_espera"]]
+ok.set(); t.join(3)
+r["depois"] = [I.info_celular("")["link"].split("?")[0], I.convite(False)["links"], I.tunel["no_ar_espera"]]
+ok.clear(); I.tunel.update(url=""); p2 = Proc(); I.tunel["proc"] = p2
+t = threading.Thread(target=I.esperar_no_ar, args=(p2, "https://velho.trycloudflare.com")); t.start(); dormir(0.1)
+p2.vivo = False; t.join(3)
+r["fechou"] = I.tunel["url"]
+print("R=" + json.dumps(r))
+"""
+    res = subprocess.run([sys.executable, "-c", codigo], cwd=str(pasta / "ferramentas"), env=env, capture_output=True,
+                         text=True, encoding="utf-8", timeout=120)
+    linha = next((l for l in res.stdout.splitlines() if l.startswith("R=")), "")
+    if not linha:
+        check(False, "teste do link público rodou", (res.stdout + res.stderr)[-800:])
+        return
+    r = json.loads(linha[2:])
+    check(r["espera"] == ["", True, [], True], "enquanto o endereço não existe: sem link no 📱 nem no Convidar, e avisa que está preparando",
+          str(r["espera"]))
+    check(r["depois"] == ["https://abc.trycloudflare.com/", ["https://abc.trycloudflare.com"], False],
+          "quando o endereço passa a existir: o link aparece nos dois", str(r["depois"]))
+    check(r["fechou"] == "", "túnel fechado durante a espera: nenhum link velho aparece", repr(r["fechou"]))
+
+
 def entrar(srv, nome, aparelhos, anfitriao=False):
     corpo = {"nome": nome, "aparelho": aparelhos.get(nome, "")}
     corpo.update({"chave": CHAVE} if anfitriao else {"senha": SENHA})
@@ -1108,7 +1148,8 @@ def main():
     try:
         env, _ = preparar_narrador_falso(pasta)
         for etapa in (lambda: testes_de_unidade(pasta, env), testes_pagina, testes_ficha,
-                      lambda: testes_config_openai(pasta, env), lambda: testes_grupo(pasta, env),
+                      lambda: testes_config_openai(pasta, env), lambda: testes_link_no_ar(pasta, env),
+                      lambda: testes_grupo(pasta, env),
                       lambda: testes_solo(montar_solo(pasta), env)):
             try:
                 etapa()

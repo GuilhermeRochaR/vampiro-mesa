@@ -1059,7 +1059,7 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
     <button class="sec mini so-anfitriao" id="botaoCampanha" type="button">Campanha</button>
     <button class="sec mini" id="botaoPersonagem" type="button">Personagem</button>
     <button class="sec mini so-anfitriao" id="botaoEncerrar" type="button" title="O Narrador faz o resumo, dá a experiência e anota onde parou">Encerrar sessão</button>
-    <button class="sec so-anfitriao" id="botaoCelular" type="button" title="Usar no celular: abra a mesa no seu celular, como anfitrião, com o PC fazendo o trabalho">📱</button>
+    <button class="sec so-anfitriao" id="botaoCelular" type="button" title="Abrir em outro aparelho: abra a mesa no celular ou em outro computador, como anfitrião, com este PC fazendo o trabalho">📱</button>
     <button class="sec desligada" id="botaoTrilha" type="button" title="Trilha sonora neste aparelho">♫</button>
     <button class="sec" id="botaoConfig" type="button" title="Configurações">⚙</button>
     <button class="sec" id="botaoFicha" type="button">Ficha</button>
@@ -1247,7 +1247,7 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
 
 <div class="janela" id="janelaCelular" hidden>
   <div class="caixa">
-    <h2>USAR NO CELULAR</h2>
+    <h2>ABRIR EM OUTRO APARELHO</h2>
     <div id="celularCorpo"><div class="nota">Carregando…</div></div>
     <div class="acoes"><span class="erro-msg" id="celularStatus" style="color:var(--ok)"></span>
       <button class="sec" type="button" id="celularFechar">Fechar</button>
@@ -1486,7 +1486,7 @@ async function api(url, opts = {}) {
 function semChave() {
   if (document.body.classList.contains("sem-chave")) return;
   document.body.classList.add("sem-chave");
-  lista.innerHTML = '<div class="msg narrador vazio">Esta mesa está aberta só para o anfitrião. Abra pelo link que aparece no PC, no botão <b>📱</b> (Usar no celular).</div>';
+  lista.innerHTML = '<div class="msg narrador vazio">Esta mesa está aberta só para o anfitrião. Abra pelo link que aparece no PC, no botão <b>📱</b> (Abrir em outro aparelho).</div>';
   $("#entrada").hidden = true;
 }
 const lista = $("#lista"), caixaMsgs = $("#mensagens"), campo = $("#texto");
@@ -3205,6 +3205,7 @@ async function abrirConvite() {
   const links = c.links.map(l => `<div class="convite-link">${esc(l)}</div>`).join("");
   let semLink;
   if (c.instalando) semLink = `<div class="nota">${esc(c.tunel_erro)}</div>`;
+  else if (c.no_ar_espera) semLink = '<div class="nota">⏳ Preparando o link público: o Cloudflare está colocando o endereço no ar. Costuma levar alguns segundos, às vezes alguns minutos; ele aparece aqui assim que já abrir para os amigos.</div>';
   else if (c.tunel) semLink = '<div class="nota">Criando o link público… ele aparece aqui em alguns segundos.</div>';
   else if (!c.tem_cloudflared) semLink = `<div class="nota">Para os amigos entrarem pela internet, a mesa usa um programinha gratuito
       do Cloudflare (cloudflared), que cria o link sem mexer no roteador. Instala uma vez só.</div>
@@ -4022,18 +4023,19 @@ async function abrirCelular(ligar) {
   catch (e) { $("#celularCorpo").innerHTML = `<div class="nota">${esc(e.message)}</div>`; return; }
   const corpo = $("#celularCorpo");
   linkCelular = c.link || (c.rede && c.rede[0]) || "";
-  const explica = `<div class="nota" style="margin-top:0">Abra este link no seu celular e você vira o <b>anfitrião</b> de lá, com tudo o que o PC faz
+  const explica = `<div class="nota" style="margin-top:0">Abra este link no celular ou em outro computador e você vira o <b>anfitrião</b> de lá, com tudo o que o PC faz
       (começar campanhas, convidar, fechar rodadas, configurações). O PC só precisa ficar ligado com a mesa aberta: ele faz o trabalho pesado.
-      ${c.grupo ? "Entre com o mesmo nome que você usa aqui." : "Para jogar com amigos pelo celular, toque em <b>Jogar em grupo</b> no menu do celular."}</div>`;
+      ${c.grupo ? "Entre com o mesmo nome que você usa aqui." : "Para jogar com amigos de lá, use <b>Jogar em grupo</b> (no celular, fica no menu)."}</div>`;
   let corpoLink;
   if (linkCelular) corpoLink = `<div class="convite-link">${esc(linkCelular)}</div>
       <div class="nota">⚠ É a chave do anfitrião: <b>não mande para os amigos</b> (para eles, use <b>Convidar</b>). Mande para você mesmo
-      (WhatsApp, e-mail) e abra no celular. O link muda quando a mesa é reaberta no PC.</div>`;
+      (WhatsApp, e-mail) e abra no outro aparelho. O link muda quando a mesa é reaberta no PC.</div>`;
   else if (c.instalando) corpoLink = `<div class="nota">${esc(c.tunel_erro)}</div>`;
+  else if (c.no_ar_espera) corpoLink = '<div class="nota">⏳ Preparando o link: o Cloudflare está colocando o endereço no ar. Costuma levar alguns segundos, às vezes alguns minutos; ele aparece aqui assim que já abrir em qualquer lugar.</div>';
   else if (c.tunel) corpoLink = '<div class="nota">Criando o link… ele aparece aqui em alguns segundos.</div>';
-  else corpoLink = `<div class="nota">A mesa precisa de um link pela internet para o celular alcançar este PC de qualquer lugar
+  else corpoLink = `<div class="nota">A mesa precisa de um link pela internet para o celular ou outro computador alcançar este PC de qualquer lugar
       (programinha gratuito do Cloudflare, sem mexer no roteador).${c.tunel_erro ? " " + esc(c.tunel_erro) + "." : ""}</div>
-      <button type="button" class="grande" id="celularLigar" style="margin-top:10px">Criar o link para o celular</button>`;
+      <button type="button" class="grande" id="celularLigar" style="margin-top:10px">Criar o link</button>`;
   corpo.innerHTML = explica + corpoLink + `<div class="nota" style="margin-top:12px">Dica: em <b>⚙ Configurações</b>, desligue
       <b>Tocar a trilha também no PC</b> quando o PC estiver em casa e você jogando de outro lugar.</div>`;
   $("#celularCopiar").disabled = !linkCelular;

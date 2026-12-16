@@ -2826,7 +2826,7 @@ def desativar_grupo(manter_link=False):
             pass                               # o anfitrião usa o celular: o link continua (a mesa solo pede a chave)
         elif p and p.poll() is None:
             p.kill()
-            tunel.update(url="", proc=None, erro="")
+            tunel.update(url="", proc=None, erro="", no_ar_espera=False)
         with cond:
             publicar({"tipo": "encerrado"})
             MODO_GRUPO = False
@@ -2891,6 +2891,7 @@ def convite(rede):
     if rede:
         links += [f"http://{ip}:{PORTA}/" for ip in enderecos_rede()]
     return {"links": links, "senha": cfg.get("senha_grupo", ""), "tunel": bool(tunel["proc"]) and not tunel.get("erro"),
+            "no_ar_espera": bool(tunel.get("no_ar_espera")),
             "tunel_erro": tunel.get("erro", ""), "instalando": instalacao_tunel["rodando"],
             "tem_cloudflared": bool(achar_cloudflared())}
 
@@ -2926,16 +2927,58 @@ def abrir_tunel():
     atexit.register(lambda: proc.poll() is None and proc.kill())
 
     def ler():
+        achou = False
         for linha in proc.stderr:
             m = re.search(rb"https://[-a-z0-9]+\.trycloudflare\.com", linha)
-            if m and not tunel["url"]:
-                tunel["url"] = m.group(0).decode()
-                print(f"  Link para os amigos: {tunel['url']}")
-                publicar({"tipo": "convite"})
+            if m and not achou:
+                achou = True
+                url = m.group(0).decode()
+                print(f"  Link criado; esperando o Cloudflare colocar no ar: {url}")
+                threading.Thread(target=esperar_no_ar, args=(proc, url), daemon=True).start()
         if tunel.get("proc") is proc:       # um túnel fechado de propósito não apaga o próximo
             tunel["url"] = ""
+            tunel["no_ar_espera"] = False
             tunel["erro"] = "o túnel fechou"
     threading.Thread(target=ler, daemon=True).start()
+
+
+def endereco_existe(host):
+    """O nome do link já existe no DNS? Pergunta direto ao DNS público do Cloudflare (o DNS deste PC guardaria o
+    "não existe" de uma consulta anterior por um tempo); se não der para perguntar, usa o DNS do sistema."""
+    try:
+        req = urllib.request.Request(f"https://cloudflare-dns.com/dns-query?name={host}&type=A",
+                                     headers={"Accept": "application/dns-json"})
+        with urllib.request.urlopen(req, timeout=6) as r:
+            d = json.loads(r.read().decode("utf-8"))
+        return d.get("Status") == 0 and bool(d.get("Answer"))
+    except Exception:
+        pass
+    try:
+        socket.getaddrinfo(host, 443)
+        return True
+    except OSError:
+        return False
+
+
+def esperar_no_ar(proc, url, limite=600):
+    """O cloudflared mostra o link na hora, mas o Cloudflare às vezes leva alguns minutos para o endereço passar a
+    existir (até lá ele não abre em lugar nenhum). Só mostramos o link (📱 e Convidar) quando ele já abre."""
+    tunel["no_ar_espera"] = True
+    publicar({"tipo": "convite"})
+    host = urllib.parse.urlsplit(url).hostname
+    inicio = time.time()
+    while tunel.get("proc") is proc and proc.poll() is None:
+        if endereco_existe(host):
+            break
+        if time.time() - inicio > limite:
+            print("  O Cloudflare não confirmou o link a tempo; mostrando assim mesmo.")
+            break
+        time.sleep(4)
+    if tunel.get("proc") is not proc or proc.poll() is not None:
+        return
+    tunel["url"], tunel["no_ar_espera"] = url, False
+    print(f"  Link no ar: {url}  ({time.time() - inicio:.0f} s)")
+    publicar({"tipo": "convite"})
 
 
 # ---------------------------------------------------------------- aba Notas, canal de dúvidas, fim de sessão
@@ -3437,13 +3480,14 @@ def recomecar_criacao(nome):
 # ------------------------------------------------ anfitrião pelo celular
 
 def info_celular(nome):
-    """Link do anfitrião para abrir no celular (pelo link público do túnel)."""
+    """Link do anfitrião para abrir no celular ou em outro computador (pelo link público do túnel)."""
     chave = chave_anfitriao()
     base = tunel["url"]
     hash_ = f"#nome={urllib.parse.quote(nome)}" if nome else ""
     return {"link": f"{base}/?anfitriao={chave}{hash_}" if base else "",
             "rede": [f"http://{ip}:{PORTA}/?anfitriao={chave}{hash_}" for ip in enderecos_rede()] if REDE else [],
             "tunel": bool(tunel.get("proc")) and not tunel.get("erro"), "tunel_erro": tunel.get("erro", ""),
+            "no_ar_espera": bool(tunel.get("no_ar_espera")),
             "instalando": instalacao_tunel["rodando"], "tem_cloudflared": bool(achar_cloudflared()),
             "grupo": MODO_GRUPO}
 
@@ -3578,9 +3622,9 @@ class Manipulador(BaseHTTPRequestHandler):
         return bool(k) and secrets.compare_digest(k, ler_config().get("chave_anfitriao") or "\0")
 
     def solo_bloqueado(self, caminho):
-        """Mesa solo aberta de fora do PC: só com a chave do anfitrião (link "Usar no celular")."""
+        """Mesa solo aberta de fora do PC: só com a chave do anfitrião (link do botão 📱 "Abrir em outro aparelho")."""
         if caminho.startswith("/api/") and caminho != "/api/modo" and self.remoto() and not self.chave_ok():
-            self.responder(401, {"erro": "Abra a mesa pelo link do anfitrião (botão 📱 \"Usar no celular\", no PC).",
+            self.responder(401, {"erro": "Abra a mesa pelo link do anfitrião (botão 📱 \"Abrir em outro aparelho\", no PC).",
                                  "precisa_chave": True})
             return True
         return False
