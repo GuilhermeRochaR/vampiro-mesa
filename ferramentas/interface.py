@@ -66,13 +66,14 @@ import itens           # noqa: E402  aba Notas → Itens (campanha/itens.json)
 import trilha          # noqa: E402  trilha sonora: o clima atual também toca nos aparelhos
 import seguro          # noqa: E402  gravação à prova de queda de energia
 import combate         # noqa: E402  painel de combate (campanha/combate.json)
+import transcrever     # noqa: E402  🎤: o áudio de cada aparelho é transcrito pelo Whisper neste PC
 import sistema         # noqa: E402  o que é próprio do jogo (Vampiro, Lobisomem, Cthulhu): ficha, textos
 PORTA = PORTA or sistema.PORTA
 MARCA_NOVA = "NOVA"        # conteúdo de SESSAO que pede uma conversa nova na próxima mensagem
 DEEPSEEK_URL = "https://api.deepseek.com/anthropic"   # API da DeepSeek compatível com a da Anthropic
 
 CONFIG_PADRAO = {
-    "nova_conversa_ao_iniciar": False,
+    "nova_conversa_ao_iniciar": True,  # cada abertura da mesa começa conversa nova (o Narrador relê o estado)
     "provedor": "claude",              # "claude" ou "deepseek"
     "modelo_claude": "sonnet",         # "" = o padrão do Claude Code
     "esforco": "medium",               # "" = padrão; low, medium, high, xhigh, max
@@ -88,7 +89,7 @@ CONFIG_PADRAO = {
     "chave_openai": "",
     "chave_elevenlabs": "",
     "microfone": False,                # microfone com Whisper (F9): começa desligado
-    "ilustracoes": True,               # ilustrações na narração
+    "ilustracoes": False,              # ilustrações na narração: começam desligadas
     "gerador_imagens": "pollinations", # "pollinations" (IA de imagem pela internet) ou "claude" (o Narrador desenha)
     "estilo_desenho": "pontilhismo",   # desenho do Claude: traco, pontilhismo, quadradinhos ou caracteres
     "frequencia_imagens": "sempre",    # "sempre" (toda resposta narrativa) ou "cenas" (só cenas novas e momentos marcantes)
@@ -3072,6 +3073,9 @@ class Manipulador(BaseHTTPRequestHandler):
 
     def do_POST(self):
         caminho, _ = self.rota()
+        if caminho in ("/api/transcrever", "/api/transcritor"):
+            self.post_transcricao(caminho)
+            return
         corpo = self.ler_corpo()
         if MODO_GRUPO:
             self.post_grupo(caminho, corpo)
@@ -3266,6 +3270,51 @@ class Manipulador(BaseHTTPRequestHandler):
             t.release()
             self.close_connection = True
 
+    MAX_AUDIO = 20_000_000      # ~10 minutos de fala gravada pelo navegador
+
+    def post_transcricao(self, caminho):
+        """🎤 com o Whisper deste PC. /api/transcritor: {preparar} → se dá para usar (e começa a carregar o modelo);
+        /api/transcrever: corpo = o áudio gravado pelo aparelho → {texto}."""
+        if MODO_GRUPO:
+            nome = self.jogador()
+            if not nome:
+                tamanho = int(self.headers.get("Content-Length", 0) or 0)
+                if tamanho <= self.MAX_AUDIO:
+                    self.rfile.read(tamanho)
+                self.responder(401, {"erro": "Entre na mesa de novo."})
+                return
+        else:
+            if self.solo_bloqueado(caminho):
+                return
+            if self.headers.get("X-Mesa") != "1":
+                self.responder(403, {"erro": "pedido recusado"})
+                return
+        if caminho == "/api/transcritor":
+            corpo = self.ler_corpo()
+            if corpo.get("preparar"):
+                transcrever.preparar()
+                if not self.remoto():     # quem fala no PC: cala a narração que toca nas caixas de som (o microfone a ouviria)
+                    try:
+                        subprocess.Popen([sys.executable, str(AQUI / "falar.py"), "--parar"],
+                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                         creationflags=0x08000000 if os.name == "nt" else 0)
+                    except OSError:
+                        pass
+            self.responder(200, transcrever.estado())
+            return
+        tamanho = int(self.headers.get("Content-Length", 0) or 0)
+        if not 0 < tamanho <= self.MAX_AUDIO:
+            self.responder(413 if tamanho else 400, {"erro": "Gravação longa demais." if tamanho else "Nada gravado."})
+            return
+        dados = self.rfile.read(tamanho)
+        try:
+            self.responder(200, {"texto": transcrever.transcrever(dados)})
+        except RuntimeError as e:
+            self.responder(200, {"erro": str(e)})
+        except Exception as e:
+            transcrever.log(f"erro ao transcrever: {e!r}")
+            self.responder(200, {"erro": "Não consegui transcrever a fala no PC do anfitrião."})
+
     def post_grupo(self, caminho, corpo):
         if caminho == "/api/entrar":
             token, aparelho, erro = entrar(corpo)
@@ -3406,8 +3455,45 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder(404, {"erro": "não encontrado"})
 
 
+def _janelas_do_navegador():
+    """Janelas visíveis do Edge/Chrome (classe Chrome_WidgetWin_1) com barra de título, no Windows."""
+    import ctypes
+    from ctypes import wintypes
+    u32 = ctypes.windll.user32
+    achadas = set()
+    classe = ctypes.create_unicode_buffer(64)
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def cada(hwnd, _):
+        if u32.IsWindowVisible(hwnd) and u32.GetWindowTextLengthW(hwnd) > 0:
+            u32.GetClassNameW(hwnd, classe, 64)
+            if classe.value == "Chrome_WidgetWin_1" and u32.GetWindowLongW(hwnd, -16) & 0x00C00000:  # WS_CAPTION
+                achadas.add(hwnd)
+        return True
+    u32.EnumWindows(cada, 0)
+    return achadas
+
+
+def _maximizar_quando_abrir(antes, limite=20.0):
+    """O Edge/Chrome lembra o tamanho de cada janela --app e ignora --start-maximized:
+    espera a janela nova da mesa aparecer e a maximiza pelo próprio Windows."""
+    import ctypes
+    fim = time.time() + limite
+    while time.time() < fim:
+        time.sleep(0.25)
+        try:
+            novas = _janelas_do_navegador() - antes
+        except Exception:
+            return
+        if novas:
+            time.sleep(0.3)                       # deixa o navegador terminar de posicionar a janela
+            for hwnd in novas:
+                ctypes.windll.user32.ShowWindow(hwnd, 3)  # SW_MAXIMIZE
+            return
+
+
 def abrir_janela(url):
-    """Abre como janela de aplicativo (Edge/Chrome --app) se der; senão, no navegador padrão."""
+    """Abre como janela de aplicativo (Edge/Chrome --app), maximizada, se der; senão, no navegador padrão."""
     if os.name == "nt":
         candidatos = [
             pathlib.Path(os.environ.get("ProgramFiles(x86)", "")) / "Microsoft/Edge/Application/msedge.exe",
@@ -3417,7 +3503,13 @@ def abrir_janela(url):
         ]
         for c in candidatos:
             if c.exists():
-                subprocess.Popen([str(c), f"--app={url}", "--window-size=1400,900"])
+                try:
+                    antes = _janelas_do_navegador()
+                except Exception:
+                    antes = None
+                subprocess.Popen([str(c), f"--app={url}", "--start-maximized"])
+                if antes is not None:
+                    threading.Thread(target=_maximizar_quando_abrir, args=(antes,), daemon=True).start()
                 return
     webbrowser.open(url)
 

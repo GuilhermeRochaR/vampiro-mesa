@@ -100,15 +100,29 @@ body {
 button.mic { background: transparent; border-color: var(--linha); color: var(--suave); padding: 0 12px; font-size: 20px; flex: none; }
 button.mic:hover { background: var(--fundo); color: var(--texto); }
 button.mic.ouvindo { background: var(--sangue); border-color: var(--sangue-vivo); color: #fff; animation: pisca 1.2s infinite; }
-/* o 🎤 fica dentro do campo de escrever, no canto direito de baixo (acompanha o campo quando ele cresce) */
-.campo-fala { position: relative; flex: 1; min-width: 0; display: flex; }
+/* o 🎤 e o ✕ (limpar) ficam dentro do campo de escrever, no canto direito de baixo (acompanham o campo quando ele cresce).
+   O texto nunca passa por baixo deles: o campo reserva à direita o espaço dos botões que estão à mostra. */
+.campo-fala { --b: 40px; --m: 6px; position: relative; flex: 1; min-width: 0; display: flex; }
 .campo-fala > textarea { flex: 1; width: 100%; min-width: 0; }
-.campo-fala:has(> button.mic:not([hidden])) > textarea { padding-right: 48px; }
-.campo-fala > button.mic { position: absolute; right: 6px; bottom: 6px; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%;
-  display: grid; place-items: center; font-size: 19px; line-height: 1; }
-.campo-fala > button.mic[hidden] { display: none; }
+/* !important: os campos têm padding pelo id (#texto, #textoDuvida…), que ganharia desta regra */
+.campo-fala:has(> button.mic:not([hidden])) > textarea,
+.campo-fala > textarea:not(:placeholder-shown) { padding-right: calc(var(--m) + var(--b) + 4px) !important; }
+.campo-fala:has(> button.mic:not([hidden])) > textarea:not(:placeholder-shown),
+.campo-fala.gravando > textarea { padding-right: calc(var(--m) + 2 * var(--b) + 4px) !important; }
+.campo-fala:has(> button.mic[hidden]) > button.limpar { right: var(--m); }
+.campo-fala > button.mic, .campo-fala > button.limpar { position: absolute; bottom: var(--m); width: var(--b); height: var(--b);
+  padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; line-height: 1; z-index: 2; }
+.campo-fala > button.mic { right: var(--m); font-size: 19px; }
+.campo-fala > button.limpar { right: calc(var(--m) + var(--b)); background: transparent; color: var(--suave); font-size: 17px; display: none; }
+.campo-fala > button.limpar:hover { background: var(--fundo); color: var(--texto); }
+.campo-fala > textarea:not(:placeholder-shown) ~ button.limpar:not([hidden]), .campo-fala.gravando > button.limpar:not([hidden]) { display: grid; }
+.campo-fala > button.limpar:disabled { opacity: .35; }
+.campo-fala > button.mic[hidden], .campo-fala > button.limpar[hidden] { display: none; }
 .campo-fala > button.mic.corrigindo { color: var(--ouro); animation: pisca 1s infinite; }
 .campo-fala > textarea[readonly] { opacity: .7; }
+/* enquanto grava: as ondas do áudio por cima do campo (o texto já escrito fica guardado embaixo) */
+.campo-fala > canvas.ondas { position: absolute; left: 1px; top: 1px; bottom: 1px; right: calc(var(--m) + 2 * var(--b) + 2px);
+  width: calc(100% - var(--m) - 2 * var(--b) - 3px); height: calc(100% - 2px); border-radius: 9px; z-index: 1; pointer-events: none; }
 #blocoVozNuvem .campo, #blocoVozNuvem .nota { margin-left: 2px; }
 button {
   font-family: var(--titulo); letter-spacing: .06em; font-size: 14px; border-radius: 10px; cursor: pointer;
@@ -647,8 +661,9 @@ body.sem-ilustra .ilustra { display: none; }
   #form { gap: 8px; }
   #texto { min-height: 42px; max-height: 32vh; padding: 9px 12px; font-size: 16px; border-radius: 12px; }
   #enviar, #parar { height: 42px; padding: 0 12px; font-size: 12.5px; border-radius: 12px; }
-  .campo-fala:has(> button.mic:not([hidden])) > textarea { padding-right: 40px; }
-  .campo-fala > button.mic { width: 34px; height: 34px; right: 4px; bottom: 4px; font-size: 17px; }
+  .campo-fala { --b: 34px; --m: 4px; }
+  .campo-fala > button.mic { font-size: 17px; }
+  .campo-fala > button.limpar { font-size: 15px; }
   #textoCriacao { min-height: 42px; padding: 9px 12px; }
   #formCriacao > button { height: 42px; }
   /* uma linha só de pílulas: as desmarcadas mostram só o ícone; somem enquanto você só lê a cena */
@@ -830,12 +845,12 @@ body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-in
 
 /* botões: relevo suave, brilho na borda, transições */
 button { transition: background .18s, border-color .18s, color .18s, box-shadow .18s, transform .08s; }
-button:not(.sec):not(.mic):not(.cron-item):not(.menu-item):not(.estilo):not(#abas button):not(#navMovel button):not(.tamanhos button):not(.subabas button):not(#botaoMenu):not(#duvidaResumo) {
+button:not(.sec):not(.mic):not(.limpar):not(.cron-item):not(.menu-item):not(.estilo):not(#abas button):not(#navMovel button):not(.tamanhos button):not(.subabas button):not(#botaoMenu):not(#duvidaResumo) {
   background: linear-gradient(180deg, color-mix(in srgb, var(--sangue-vivo) 88%, #fff 12%), var(--sangue) 92%);
   border-color: color-mix(in srgb, var(--sangue-vivo) 70%, var(--ouro) 30%);
   box-shadow: 0 1px 0 #ffffff2e inset, 0 -1px 0 #0005 inset, 0 6px 16px -8px var(--brilho-acento), 0 2px 4px #0007;
   text-shadow: 0 1px 1px #0007; }
-button:not(.sec):not(.mic):not(.cron-item):not(.menu-item):not(.estilo):not(#abas button):not(#navMovel button):not(.tamanhos button):not(.subabas button):not(#botaoMenu):not(#duvidaResumo):hover:not(:disabled) {
+button:not(.sec):not(.mic):not(.limpar):not(.cron-item):not(.menu-item):not(.estilo):not(#abas button):not(#navMovel button):not(.tamanhos button):not(.subabas button):not(#botaoMenu):not(#duvidaResumo):hover:not(:disabled) {
   background: linear-gradient(180deg, color-mix(in srgb, var(--sangue-vivo) 78%, #fff 22%), var(--sangue-vivo));
   border-color: var(--filete-forte); box-shadow: 0 1px 0 #ffffff3a inset, 0 0 0 1px #0004, 0 8px 22px -6px var(--brilho-acento), 0 2px 4px #0007; }
 button:active:not(:disabled) { transform: translateY(1px); }
@@ -1889,7 +1904,7 @@ async function abrirConfig() {
   $("#cfgOuvirVoz").checked = PREF.voz !== false;
   VOZCFG.abrir(c);
   $("#cfgMic").checked = !!c.microfone;
-  $("#cfgIlustra").checked = c.ilustracoes !== false;
+  $("#cfgIlustra").checked = !!c.ilustracoes;
   $("#cfgGerador").value = c.gerador_imagens || "pollinations"; $("#cfgEstiloDesenho").value = c.estilo_desenho || "pontilhismo";
   $("#cfgFreqImg").value = c.frequencia_imagens || "sempre"; trocarGerador();
   $("#cfgChaveImg").value = ""; $("#cfgChaveImg").placeholder = c.tem_chave_imagens ? "chave já salva (deixe em branco para manter)" : "deixe em branco para usar de graça";
@@ -3433,9 +3448,81 @@ const VOZCFG = {
 };
 $("#cfgVozProvedor").addEventListener("change", () => VOZCFG.trocar());
 
-/* ---------------- microfone pelo navegador (Chrome, Edge, Safari): o botão 🎤 ao lado da caixa de texto ---------------- */
+/* ---------------- ondas do áudio no campo de escrever, enquanto grava ----------------
+   As barras saem do volume de verdade do microfone (Web Audio), da direita para a esquerda, com o tempo gravado.
+   Se o navegador não deixar medir o som (às vezes no iPhone), elas seguem um ritmo de fala simulado. */
+function ondasAudio(caixa, stream) {
+  const cv = document.createElement("canvas"); cv.className = "ondas"; caixa.appendChild(cv);
+  const ta = caixa.querySelector("textarea"), est = getComputedStyle(ta), raiz = getComputedStyle(document.documentElement);
+  const fundo = est.backgroundColor, fonte = est.fontFamily;
+  const cor = raiz.getPropertyValue("--sangue-vivo").trim() || "#d62828", suave = raiz.getPropertyValue("--suave").trim() || "#999";
+  let ac = null, an = null, buf = null;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    ac = new AC(); an = ac.createAnalyser(); an.fftSize = 1024; an.smoothingTimeConstant = 0;
+    ac.createMediaStreamSource(stream).connect(an); buf = new Uint8Array(an.fftSize);
+    if (ac.state !== "running") ac.resume().catch(() => {});
+  } catch (e) { an = null; }
+  const PASSO = 55, BW = 3, ESP = 2;                    /* uma barra nova a cada 55 ms; 3 px de barra, 2 de vão */
+  const inicio = performance.now(), barras = [];
+  let ultimo = inicio, pico = 0, simulado = 0, alvoSim = 0.3, parado = 0, raf = 0;
+  const medir = agora => {
+    if (an && ac.state === "running") {
+      an.getByteTimeDomainData(buf);
+      let q = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; q += v * v; }
+      return Math.max(0, Math.min(1, (Math.sqrt(Math.sqrt(q / buf.length)) - 0.05) * 2.6));
+    }
+    if (an && agora - inicio < 700) return 0;           /* o áudio ainda está ligando */
+    if (Math.random() < 0.04) alvoSim = Math.random() < 0.25 ? 0.04 : 0.25 + Math.random() * 0.6;   /* sílabas e pausas */
+    simulado += (alvoSim - simulado) * 0.25;
+    return Math.max(0, simulado * (0.55 + Math.random() * 0.45));
+  };
+  const desenhar = agora => {
+    raf = requestAnimationFrame(desenhar);
+    const dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!parado) {
+      pico = Math.max(pico, medir(agora));
+      while (agora - ultimo >= PASSO) { barras.push(pico); pico = 0; ultimo += PASSO; }
+      if (barras.length > 600) barras.splice(0, barras.length - 600);
+    }
+    g.globalAlpha = 1; g.fillStyle = fundo; g.fillRect(0, 0, w, h);
+    const meio = Math.min(h / 2, 26);                   /* campo alto (muito texto): as ondas ficam na 1ª linha */
+    const seg = Math.floor(((parado || agora) - inicio) / 1000);
+    g.fillStyle = cor; g.globalAlpha = parado ? 1 : 0.6 + 0.4 * Math.sin(agora / 220);
+    g.beginPath(); g.arc(16, meio, 4, 0, Math.PI * 2); g.fill();
+    g.globalAlpha = 1; g.fillStyle = suave; g.font = `13px ${fonte}`; g.textBaseline = "middle";
+    g.fillText(`${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, "0")}`, 28, meio + 1);
+    const x0 = 28 + g.measureText("00:00").width + 10, alt = Math.min(meio * 2 - 14, 34);
+    const passo = BW + ESP, frac = parado ? 0 : Math.min(1, (agora - ultimo) / PASSO);
+    g.fillStyle = cor;
+    const brilho = parado ? 0.45 + 0.3 * Math.sin(agora / 260) : 1;   /* transcrevendo: as barras pulsam, o fundo fica */
+    let x = w - 6 - BW - frac * passo;
+    for (let i = barras.length - 1; x > x0; i--, x -= passo) {
+      const v = i >= 0 ? barras[i] : -1, a = v < 0 ? 2 : Math.max(2, v * alt);
+      g.globalAlpha = Math.min(1, (x - x0) / 28) * (v < 0 ? 0.3 : 1) * brilho;   /* some aos poucos à esquerda */
+      g.fillRect(x, meio - a / 2, BW, a);
+    }
+  };
+  raf = requestAnimationFrame(desenhar);
+  const soltar = () => { if (ac && ac.state !== "closed") ac.close().catch(() => {}); };
+  return {
+    esperar() { parado = performance.now(); soltar(); },   /* parou de gravar: transcrevendo */
+    fechar() { cancelAnimationFrame(raf); cv.remove(); soltar(); },
+  };
+}
+
+/* ---------------- microfone: o botão 🎤 ao lado da caixa de texto ----------------
+   Com o Whisper instalado no PC do anfitrião, cada aparelho grava a fala e manda o áudio para o PC, que transcreve
+   na placa de vídeo e devolve só o texto (depois o Claude corrige). Sem ele (ou sem conexão segura para gravar),
+   usa o reconhecimento de voz do próprio navegador (Chrome, Edge, Safari). */
 const MIC = {
   Rec: window.SpeechRecognition || window.webkitSpeechRecognition, rec: null, alvo: null, botao: null,
+  podeGravar: !!(window.isSecureContext && window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
+  pc: null,              /* o PC do anfitrião transcreve? (null = ainda não perguntado) */
+  gravador: null,
   termos: null,
   /* nomes do jogo que o reconhecedor costuma escrever sem acento ou com outra caixa: volta à grafia do glossário */
   corrigir(txt) {
@@ -3455,41 +3542,139 @@ const MIC = {
     }
     return saida;
   },
-  iniciar(botao) {
+  /* No PC (Chrome/Edge), o reconhecedor encerra a sessão sozinho após alguns segundos de silêncio ou ~1 minuto,
+     mesmo com continuous = true (no celular isso não acontece). Por isso, enquanto o jogador não tocar de novo no 🎤,
+     cada fim de sessão abre outra em seguida, guardando o que já foi dito. */
+  querOuvir: false,
+  async iniciar(botao) {
+    if (this.gravador) { this.pararGravacao(); return; }
     if (this.rec) { this.parar(); return; }
-    const alvo = $(botao.dataset.mic);
-    const rec = new this.Rec(); rec.lang = "pt-BR"; rec.continuous = true; rec.interimResults = true;
-    const base = alvo.value ? alvo.value.replace(/\s*$/, " ") : "";
-    let final = "";
-    rec.onresult = e => {
-      let parcial = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        if (e.results[i].isFinal) final += e.results[i][0].transcript + " "; else parcial += e.results[i][0].transcript;
-      }
-      alvo.value = base + this.corrigir(final) + parcial;
-      alvo.dispatchEvent(new Event("input", { bubbles: true }));
-    };
-    rec.onerror = e => {
-      if (e.error === "not-allowed" || e.error === "service-not-allowed") VOZ.mostrarAviso("O navegador não deixou usar o microfone. Permita o microfone para esta página.");
-      else if (e.error === "network") VOZ.mostrarAviso("O microfone do navegador precisa de internet.");
-    };
-    rec.onend = () => {
-      alvo.value = alvo.value.replace(/\s+$/, ""); this.rec = null; botao.classList.remove("ouvindo");
-      const dito = alvo.value.startsWith(base) ? alvo.value.slice(base.length).trim() : "";
-      if (this.enviando) { this.enviando = false; return; }    /* parou porque a mensagem foi enviada: nada a corrigir */
-      if (dito) this.corrigirFala(botao, alvo, base, dito);
-    };
-    try { rec.start(); } catch (e) { return; }
-    this.rec = rec; this.botao = botao; botao.classList.add("ouvindo"); vibrar(20);
+    if (this.corrigindo || this.abrindo) return;
+    if (this.podeGravar && this.pc !== false) {
+      this.abrindo = true;
+      try {
+        const r = await postar("/api/transcritor", { preparar: true });   /* e já começa a carregar o Whisper */
+        this.pc = !!r.disponivel;
+      } catch (e) { this.pc = null; }
+      finally { this.abrindo = false; }
+      if (this.pc) { this.gravar(botao); return; }
+    }
+    if (!this.Rec) { VOZ.mostrarAviso("Este navegador não reconhece voz, e o PC do anfitrião não tem o Whisper instalado."); return; }
+    this.reconhecer(botao);
   },
-  parar() { if (this.rec) { try { this.rec.stop(); } catch (e) {} } },
+  /* ---- gravar e mandar para o Whisper do PC ---- */
+  async gravar(botao) {
+    const alvo = $(botao.dataset.mic);
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    } catch (e) {
+      VOZ.mostrarAviso(e && e.name === "NotAllowedError" ? "O navegador não deixou usar o microfone. Permita o microfone para esta página."
+                                                         : "Não achei um microfone funcionando neste aparelho.");
+      return;
+    }
+    const tipo = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"].find(t => MediaRecorder.isTypeSupported(t)) || "";
+    let g;
+    try { g = new MediaRecorder(stream, tipo ? { mimeType: tipo, audioBitsPerSecond: 48000 } : {}); }
+    catch (e) { stream.getTracks().forEach(t => t.stop()); VOZ.mostrarAviso("Este navegador não consegue gravar áudio."); return; }
+    const partes = [], caixa = botao.parentElement;
+    let pausou = false;
+    caixa.classList.add("gravando");
+    const ondas = ondasAudio(caixa, stream);
+    const fechar = () => { ondas.fechar(); caixa.classList.remove("gravando"); };
+    g.ondataavailable = e => { if (e.data && e.data.size) partes.push(e.data); };
+    g.onstop = () => {
+      stream.getTracks().forEach(t => t.stop()); clearTimeout(this.limite);
+      this.gravador = null; botao.classList.remove("ouvindo"); if (pausou) VOZ.voltarFora();
+      if (this.cancelado || !partes.length) { this.cancelado = false; fechar(); return; }   /* ✕ durante a gravação */
+      ondas.esperar();
+      this.enviarAudio(botao, alvo, new Blob(partes, { type: g.mimeType || tipo || "audio/webm" }), fechar);
+    };
+    if (!VOZ.fora) { VOZ.pausarFora(); pausou = VOZ.fora; }   /* a narração não entra na gravação; volta depois */
+    g.start(1000);
+    this.gravador = g; this.botao = botao; botao.classList.add("ouvindo"); vibrar(20);
+    this.limite = setTimeout(() => this.pararGravacao(), 8 * 60 * 1000);   /* esqueceu ligado: para em 8 minutos */
+  },
+  cancelar() { this.cancelado = true; this.pararGravacao(); },
+  pararGravacao() { if (this.gravador && this.gravador.state !== "inactive") { try { this.gravador.stop(); } catch (e) {} } },
+  ocupar(botao, alvo, icone) {
+    const x = botao.parentElement.querySelector("button.limpar"); if (x) x.disabled = true;
+    this.corrigindo = true; alvo.readOnly = true; botao.disabled = true; botao.classList.add("corrigindo"); botao.textContent = icone;
+  },
+  liberar(botao, alvo) {
+    const x = botao.parentElement.querySelector("button.limpar"); if (x) x.disabled = false;
+    this.corrigindo = false; alvo.readOnly = false; botao.disabled = false; botao.classList.remove("corrigindo"); botao.textContent = "🎤";
+  },
+  async enviarAudio(botao, alvo, audio, fecharOndas) {
+    this.ocupar(botao, alvo, "⏳");
+    let r;
+    try {
+      r = await (await api("/api/transcrever", { method: "POST", headers: { "Content-Type": audio.type || "application/octet-stream" }, body: audio })).json();
+    } catch (e) { r = { erro: "Não consegui mandar a gravação para o PC do anfitrião." }; }
+    fecharOndas(); this.liberar(botao, alvo);
+    if (r.erro) { VOZ.mostrarAviso(r.erro); return; }
+    const dito = this.corrigir(String(r.texto || "").trim());
+    if (!dito) { VOZ.mostrarAviso("Não ouvi nenhuma fala na gravação."); return; }
+    const base = alvo.value ? alvo.value.replace(/\s*$/, " ") : "";
+    alvo.value = base + dito;
+    alvo.dispatchEvent(new Event("input", { bubbles: true }));
+    this.corrigirFala(botao, alvo, base, dito);
+  },
+  /* ---- reconhecimento de voz do navegador (sem o Whisper no PC) ---- */
+  reconhecer(botao) {
+    const alvo = $(botao.dataset.mic);
+    const base = alvo.value ? alvo.value.replace(/\s*$/, " ") : "";
+    let dito = "";                 /* o que as sessões anteriores já transcreveram */
+    let vazias = 0;                /* sessões seguidas que terminaram sem ouvir nada (evita religar para sempre) */
+    this.querOuvir = true;
+    const terminar = () => {
+      alvo.value = alvo.value.replace(/\s+$/, ""); this.rec = null; this.querOuvir = false; botao.classList.remove("ouvindo");
+      const fala = alvo.value.startsWith(base) ? alvo.value.slice(base.length).trim() : "";
+      if (this.descartar) { this.descartar = false; alvo.value = ""; alvo.dispatchEvent(new Event("input", { bubbles: true })); return; }
+      if (this.enviando) { this.enviando = false; return; }    /* parou porque a mensagem foi enviada: nada a corrigir */
+      if (fala) this.corrigirFala(botao, alvo, base, fala);
+    };
+    const abrir = () => {
+      const rec = new this.Rec(); rec.lang = "pt-BR"; rec.continuous = true; rec.interimResults = true;
+      let final = "", parcial = "", ouviu = false;
+      rec.onresult = e => {
+        if (this.descartar) return;
+        ouviu = true; parcial = "";
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          if (e.results[i].isFinal) final += e.results[i][0].transcript + " "; else parcial += e.results[i][0].transcript;
+        }
+        alvo.value = base + dito + this.corrigir(final) + parcial;
+        alvo.dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      rec.onerror = e => {
+        if (e.error === "not-allowed" || e.error === "service-not-allowed") { this.querOuvir = false; VOZ.mostrarAviso("O navegador não deixou usar o microfone. Permita o microfone para esta página."); }
+        else if (e.error === "network") { this.querOuvir = false; VOZ.mostrarAviso("O microfone do navegador precisa de internet."); }
+        else if (e.error === "audio-capture") { this.querOuvir = false; VOZ.mostrarAviso("Não achei um microfone funcionando neste aparelho."); }
+        /* "no-speech" e "aborted": só silêncio ou fim de sessão; o onend religa */
+      };
+      rec.onend = () => {
+        /* o que ficou só como parcial (a sessão caiu no meio de uma frase) também é guardado */
+        dito += this.corrigir(final + (parcial ? parcial + " " : ""));
+        vazias = ouviu ? 0 : vazias + 1;
+        if (this.querOuvir && !this.enviando && vazias < 20) {
+          try { abrir(); return; } catch (e) {}
+        }
+        terminar();
+      };
+      rec.start();
+      this.rec = rec;
+    };
+    try { abrir(); } catch (e) { this.querOuvir = false; this.rec = null; return; }
+    this.botao = botao; botao.classList.add("ouvindo"); vibrar(20);
+  },
+  parar() { this.querOuvir = false; if (this.rec) { try { this.rec.stop(); } catch (e) {} } },
   /* "Deixar resposta mais concisa" (⚙): o Claude ajeita o que foi ditado (pontuação, palavras, nomes) e enxuga */
   corrigindo: false,
   async corrigirFala(botao, alvo, base, dito) {
     if (PREF.conciso === false) return;
     const op = { conciso: true };
     const cru = alvo.value;
-    this.corrigindo = true; alvo.readOnly = true; botao.disabled = true; botao.classList.add("corrigindo"); botao.textContent = "✎";
+    this.ocupar(botao, alvo, "✎");
     try {
       const r = await postar("/api/corrigir-transcricao", Object.assign(op, { texto: dito, antes: base,
         canal: alvo.id === "textoCriacao" ? "criacao" : "cena" }));
@@ -3499,23 +3684,33 @@ const MIC = {
         alvo.dispatchEvent(new Event("input", { bubbles: true }));
       }
     } catch (e) { VOZ.mostrarAviso("Não consegui corrigir a transcrição; ficou o texto como foi ditado."); }
-    finally {
-      this.corrigindo = false; alvo.readOnly = false; botao.disabled = false; botao.classList.remove("corrigindo"); botao.textContent = "🎤";
-    }
+    finally { this.liberar(botao, alvo); }
   },
 };
 /* "Deixar resposta mais concisa" (neste aparelho): ligada por padrão; já acerta pontuação, palavras e nomes */
 function mostrarCorrecao() {
   $("#cfgCorrConciso").checked = PREF.conciso !== false;
-  $("#blocoCorrecao").hidden = !MIC.Rec;
+  $("#blocoCorrecao").hidden = !(MIC.Rec || MIC.podeGravar);
 }
 $("#cfgCorrConciso").addEventListener("change", e => { PREF.conciso = e.target.checked; salvarPref(); });
 document.querySelectorAll("button.mic").forEach(b => {
-  b.hidden = !MIC.Rec;
+  b.hidden = !(MIC.Rec || MIC.podeGravar);
   b.addEventListener("click", () => MIC.iniciar(b));
+  /* ✕ à esquerda do 🎤: aparece quando há texto e limpa o campo; durante a gravação, cancela (descarta o áudio) */
+  const x = document.createElement("button"), alvo = $(b.dataset.mic);
+  x.type = "button"; x.className = "limpar"; x.textContent = "✕";
+  x.title = "Limpar o texto (durante a gravação: cancelar)"; x.setAttribute("aria-label", "Limpar o texto");
+  x.addEventListener("click", () => {
+    if (MIC.corrigindo) return;
+    if (MIC.gravador && MIC.botao === b) { MIC.cancelar(); return; }
+    if (MIC.rec && MIC.botao === b) { MIC.descartar = true; MIC.parar(); return; }
+    alvo.value = ""; alvo.dispatchEvent(new Event("input", { bubbles: true })); alvo.focus();
+  });
+  b.before(x);
 });
 ["#form", "#formCriacao", "#formDuvida"].forEach(f => $(f).addEventListener("submit", e => {
   if (MIC.corrigindo) { e.preventDefault(); e.stopImmediatePropagation(); return; }   /* espera a correção terminar */
+  if (MIC.gravador) { e.preventDefault(); e.stopImmediatePropagation(); MIC.pararGravacao(); return; }   /* transcreve; depois você envia */
   if (MIC.rec) { MIC.enviando = true; MIC.parar(); }
 }, true));
 

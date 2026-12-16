@@ -524,6 +524,17 @@ def testes_grupo(pasta, env):
               "pedido com defeito não derruba a mesa")
         srv.req("POST", "/api/declarar", {"texto": ""}, token=T["Bia"])
 
+        secao("🎤 transcrito no PC do anfitrião (Whisper)")
+        h = {"Content-Type": "audio/webm"}
+        check(srv.req("POST", "/api/transcrever", bruto=b"x" * 100, headers=h)[0] == 401,
+              "sem entrar na mesa, ninguém manda áudio para o PC")
+        st, r = srv.req("POST", "/api/transcritor", {}, token=T["Bia"])
+        check(st == 200 and "disponivel" in r, "o jogador pergunta se o PC transcreve", r)
+        st, r = srv.req("POST", "/api/transcrever", bruto=b"nao e audio", headers=h, token=T["Bia"])
+        check(st == 200 and r.get("erro"), "áudio com defeito: aviso, sem derrubar a mesa", r)
+        check(srv.req("POST", "/api/transcrever", bruto=b"", headers=h, token=T["Bia"])[0] == 400,
+              "gravação vazia é recusada")
+
         secao("Queda de energia no meio da narração")
         (controle / "lento.flag").write_text("1", encoding="utf-8")
         num = rodada(srv, T)[0]["numero"]
@@ -609,6 +620,23 @@ def testes_solo(pasta, env):
               "outro site aberto no navegador não manda ordens à mesa")
         check(srv.req("GET", "/api/estado", headers={"Cf-Ray": "teste"})[0] == 401,
               "pelo link da internet, só com a chave do anfitrião")
+
+        h = {"Content-Type": "audio/wav"}
+        check(srv.req("POST", "/api/transcrever", bruto=b"x" * 100, headers=h)[0] == 403,
+              "outro site aberto no navegador não manda áudio para transcrever")
+        check(srv.req("POST", "/api/transcrever", bruto=b"x" * 100, headers=dict(h, **{"Cf-Ray": "t"}))[0] == 401,
+              "pelo link da internet, áudio só com a chave do anfitrião")
+        st, r = srv.req("POST", "/api/transcritor", {}, headers=M)
+        if st == 200 and r.get("disponivel"):
+            import io
+            import wave
+            buf = io.BytesIO()
+            with wave.open(buf, "wb") as w:
+                w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(b"\0\0" * 16000)
+            st, r = srv.req("POST", "/api/transcrever", bruto=buf.getvalue(), headers=dict(M, **h))
+            check(st == 200 and r == {"texto": ""}, "gravação só com silêncio: nada escrito", r)
+        else:
+            check(st == 200 and r.get("disponivel") is False, "sem o Whisper, o 🎤 usa o reconhecimento do navegador", r)
 
         def enviar(texto):
             r = urllib.request.Request(srv.base + "/api/enviar", data=json.dumps({"texto": texto}).encode(),
