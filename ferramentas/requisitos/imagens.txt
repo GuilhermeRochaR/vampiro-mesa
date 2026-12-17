@@ -1,0 +1,9 @@
+# Imagens offline (FLUX.2 klein, 4 bits). Versões fixas: as mesmas testadas no PC de quem mantém a mesa.
+diffusers==0.43.0
+transformers==5.25.1
+accelerate==1.16.0
+bitsandbytes==0.51.0
+huggingface_hub==2.5.0
+safetensors==0.8.0
+tokenizers==0.23.3
+pillow==13.0.0

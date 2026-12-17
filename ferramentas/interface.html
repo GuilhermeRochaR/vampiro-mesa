@@ -1985,7 +1985,7 @@ async function atualizarModelos() {
       linha.appendChild(e);
     } else if (!c.disponivel) {
       const e = document.createElement("span"); e.className = "estado"; e.style.color = "var(--fraco)";
-      e.textContent = "sem placa NVIDIA"; linha.appendChild(e);
+      e.textContent = c.motivo || "sem placa NVIDIA"; linha.appendChild(e);
     } else {
       const b = document.createElement("button"); b.type = "button"; b.className = "sec";
       b.textContent = "Baixar"; b.disabled = !!s.rodando;

@@ -1,0 +1,7 @@
+# Microfone (Whisper). Versões fixas: as mesmas testadas no PC de quem mantém a mesa.
+faster-whisper==1.2.1
+ctranslate2==4.9.1
+av==19.0.2
+onnxruntime==1.32.0
+tokenizers==0.23.3
+huggingface_hub==2.5.0
