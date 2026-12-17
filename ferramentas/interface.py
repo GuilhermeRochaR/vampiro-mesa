@@ -89,6 +89,7 @@ CONFIG_PADRAO = {
     "qualidade_imagens": "medium",     # OpenAI: low, medium ou high (custo por imagem sobe junto)
     "estilo_desenho": "pontilhismo",   # desenho do Claude: traco, pontilhismo, quadradinhos ou caracteres
     "frequencia_imagens": "cenas",     # "cenas" (só cenas novas e momentos marcantes) ou "sempre" (toda resposta narrativa)
+    "arte_itens": "auto",              # arte de cada item: "auto" (sai sozinha), "manual" (só no botão) ou "nao"
     "trilha_no_pc": True,              # a trilha toca no PC (trilha.py); nos aparelhos, cada um liga a sua
     "prazo_rodada": 0,                 # modo grupo: segundos para a rodada fechar sozinha após a 1ª ação (0 = sem prazo)
 }
@@ -178,6 +179,8 @@ def salvar_config(novo):
         cfg["estilo_desenho"] = novo["estilo_desenho"]
     if novo.get("frequencia_imagens") in ("sempre", "cenas"):
         cfg["frequencia_imagens"] = novo["frequencia_imagens"]
+    if novo.get("arte_itens") in ("auto", "manual", "nao"):
+        cfg["arte_itens"] = novo["arte_itens"]
     if (novo.get("chave_deepseek") or "").strip():
         cfg["chave_deepseek"] = novo["chave_deepseek"].strip()
     if str(novo.get("chave_openai_img") or "").strip():        # a chave da OpenAI colada em ⚙ → Ilustrações
@@ -287,6 +290,137 @@ def ler_ficha(arq=None):
     return sistema.ler_ficha(arq.read_text(encoding="utf-8"), arq.name)
 
 
+_LIVRO_CACHE = {}
+_LIVRO_LINHAS = {}
+
+
+def _sem_acento(s):
+    return unicodedata.normalize("NFD", str(s or "")).encode("ascii", "ignore").decode().upper()
+
+
+def _palavra_caps(p):
+    letras = [c for c in p if c.isalpha()]
+    return bool(letras) and all(c.isupper() for c in letras)
+
+
+def _titulo_livro(linha):
+    """Linha que abre um verbete do livro: "ZOMBARIA VICIOSA Truque de…", "SONO 1° nível de…", "VERSATILIDADE"."""
+    ps = linha.split()
+    if not ps or len([c for c in ps[0] if c.isalpha()]) < 3 or not _palavra_caps(ps[0]):
+        return False
+    if len(ps) == 1 or all(_palavra_caps(p) or not any(c.isalpha() for c in p) for p in ps):
+        return True
+    return _palavra_caps(ps[1]) or bool(re.match(r"\d+\S*\s+n[ií]vel|Truque", " ".join(ps[1:3])))
+
+
+def _linhas_livro(arq):
+    if arq not in _LIVRO_LINHAS:
+        try:
+            _LIVRO_LINHAS[arq] = arq.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            _LIVRO_LINHAS[arq] = []
+    return _LIVRO_LINHAS[arq]
+
+
+_RE_FICHA_HAB = re.compile(r"^(Habilidade|Magia|Técnica)\b[^\n]{0,60}?[–-]")
+
+
+def _prox_texto(linhas, i):
+    for l in linhas[i:i + 4]:
+        if l.strip() and not l.startswith("=== PÁGINA"):
+            return l.strip()
+    return ""
+
+
+def _verbete_habilidade(linhas, i, alvo):
+    """Verbete no estilo do Mighty Blade: uma linha só com o nome (ou "Habilidade Automática: Nome") e, logo
+    abaixo, "Habilidade – Ação …" / "Magia – …"."""
+    l = linhas[i].strip()
+    if not l or len(l) > 90:
+        return False
+    nome = _sem_acento(l.split(":")[-1].strip()) if ":" in l else _sem_acento(l)
+    return nome == alvo and bool(_RE_FICHA_HAB.match(_prox_texto(linhas, i + 1)))
+
+
+def trecho_livro(termo, tipo=""):
+    """O verbete do livro (regras/livro*.txt) com esse título: magia, característica de classe, talento, poder.
+    Sem verbete no livro, a linha em negrito dos arquivos de regras da mesa (regras/*.md). {"texto", "pagina", "fonte"}."""
+    termo = re.sub(r"\s+", " ", str(termo or "")).strip()[:80]
+    chave = (termo.lower(), tipo)
+    if chave in _LIVRO_CACHE:
+        return _LIVRO_CACHE[chave]
+    alvo = _sem_acento(termo)
+    res = None
+    if len(alvo) >= 3:
+        achados = []
+        livros = sorted((RAIZ / "regras").glob("livro*.txt"), key=lambda p: (p.name != "livro.txt", p.name))
+        for arq in livros:
+            linhas, pagina = _linhas_livro(arq), ""
+            for i, l in enumerate(linhas):
+                if l.startswith("=== PÁGINA"):
+                    pagina = re.sub(r"\D", "", l)
+                    continue
+                if _verbete_habilidade(linhas, i, alvo):      # "Grito de Guerra 1" / "Habilidade – Ação Descrição: …"
+                    corpo, total = [], 0
+                    for j, l2 in enumerate(linhas[i:i + 30]):
+                        if l2.startswith("=== PÁGINA"):
+                            continue
+                        if j and (total > 1600 or _RE_FICHA_HAB.match(_prox_texto(linhas, i + j + 1)) or _titulo_livro(l2)
+                                  or l2.strip() in ("Descrição", "Descrição:")
+                                  or (any("Descrição:" in c or len(c) > 120 for c in corpo[1:]) and len(l2.strip()) > 220)):   # já é o texto seguinte
+                            break
+                        if l2.strip():
+                            corpo.append(re.sub(r"^.*?:\s*(?=" + re.escape(l2.split(":")[-1].strip()[:20]) + ")", "", l2.strip())
+                                         if j == 0 and ":" in l2 else l2.strip())
+                            total += len(l2)
+                    corpo = "\n".join(re.sub(r"\s*Descrição:\s*", "\n", c) for c in corpo).split("\n")
+                    achados.append((False, arq.name, pagina, corpo))
+                    continue
+                if not _sem_acento(l[:len(termo) + 2]).startswith(alvo) or not _palavra_caps(l[:len(termo)]):
+                    continue
+                resto = l[len(termo):]
+                if resto and not resto[0].isspace():
+                    continue
+                prox = resto.split()[:1]
+                if prox and _palavra_caps(prox[0]) and any(c.isalpha() for c in prox[0]) and len(prox[0]) > 1:
+                    continue                      # "SONO PROFUNDO" não é "SONO"
+                magia = bool(re.search(r"Tempo de Conjura|n[ií]vel de|Truque de", resto))
+                corpo, pag, total = [l.strip()], pagina, len(l)
+                for l2 in linhas[i + 1:i + 40]:
+                    if l2.startswith("=== PÁGINA"):
+                        continue
+                    if _titulo_livro(l2) or total > 1600:
+                        break
+                    if l2.strip():
+                        corpo.append(l2.strip())
+                        total += len(l2)
+                achados.append((magia, arq.name, pag, corpo))
+        if achados:
+            achados.sort(key=lambda a: (a[0] != (tipo == "magia"), a[1] != "livro.txt"))
+            magia, fonte, pag, corpo = achados[0]
+            texto = "\n".join(corpo).replace("\uf0b7", "•")
+            texto = re.sub(r" (Tempo de Conjuração|Alcance|Componentes|Duração):", r"\n\1:", texto, count=4)
+            if len(texto) > 1100:
+                corte = texto.rfind(". ", 0, 1100)
+                texto = texto[:corte + 1 if corte > 500 else 1100] + " (…)"
+            res = {"texto": texto, "pagina": pag, "fonte": fonte}
+    if not res and len(alvo) >= 3:
+        for arq in sorted((RAIZ / "regras").glob("*.md")):
+            try:
+                linhas = arq.read_text(encoding="utf-8").splitlines()
+            except OSError:
+                continue
+            for l in linhas:
+                negrito = re.findall(r"\*\*(.+?)\*\*", l)
+                if any(_sem_acento(n).endswith(alvo) or _sem_acento(n) == alvo for n in negrito):
+                    res = {"texto": re.sub(r"\*\*|^\s*[-*]\s*", "", l).strip()[:1200], "pagina": "", "fonte": arq.name}
+                    break
+            if res:
+                break
+    _LIVRO_CACHE[chave] = res or {}
+    return _LIVRO_CACHE[chave]
+
+
 def ler_cena():
     try:
         est = (CAMPANHA / "estado-atual.md").read_text(encoding="utf-8")
@@ -305,7 +439,10 @@ def versao(ficha=None):
             combate.ARQUIVO]
     if combate.ARQUIVO.exists():           # em combate, o painel mostra a vitalidade de todos: qualquer ficha conta
         arqs += [f for f in PERSONAGENS.glob("*.md") if f.name != "ficha-modelo.md"]
-    return str(sum(a.stat().st_mtime_ns for a in arqs if a and a.exists()))   # texto: número grande demais p/ JS
+    v = str(sum(a.stat().st_mtime_ns for a in arqs if a and a.exists()))   # texto: número grande demais p/ JS
+    if estado_itens:                       # arte de item sendo gerada (ou que deu erro): o cartão mostra
+        v += "-i" + str(abs(hash(tuple(sorted(estado_itens.items())))) % 10 ** 8)
+    return v
 
 
 def ler_combate():
@@ -376,6 +513,8 @@ def resumo_ferramenta(nome, entrada):
         return "item", "mexeu nos itens"
     if "combate.py" in cmd:
         return "combate", "atualizou o combate"
+    if "cena.py" in cmd:
+        return "nota", "atualizou o lugar e a hora"
     if nome in ("Edit", "Write"):
         caminho = pathlib.Path(entrada.get("file_path", "")).name
         return "edicao", f"atualizou {caminho}"
@@ -3044,7 +3183,192 @@ def item_meu(it, nome):
 
 
 def itens_visiveis(nome):
-    return [it for it in itens.ler() if item_meu(it, nome)]
+    lista = [it for it in itens.ler() if item_meu(it, nome)]
+    agendar_itens(lista)
+    return [item_publico(it) for it in lista]
+
+
+# ---------------------------------------------------------------- itens: explicação e arte de cada um
+# Cada item ganha uma explicação (o que é, como se usa nas regras, o que significa na história) e uma arte própria,
+# em segundo plano. A arte fica em campanha/itens-arte/<img>.jpg e o nome dela vai no próprio item (itens.json):
+# quando o item muda de dono (dar, roubar, largar e outro pegar), a arte vai junto.
+
+ITENS_ARTE = CAMPANHA / "itens-arte"
+estado_itens = {}          # id do item -> "explicando" | "gerando" | "erro: ..." (só enquanto a mesa está aberta)
+tentados_itens = set()     # (id, o quê) já tentados nesta abertura: não repete sozinho o que deu errado
+trava_itens = threading.Lock()
+fila_itens = []
+MODELO_ITENS = "haiku"
+
+
+def item_publico(it):
+    d = dict(it)
+    img = it.get("img") or ""
+    d["arte"] = f"/itens-arte/{img}.jpg" if re.fullmatch(r"[0-9a-f]{16}", img) and (ITENS_ARTE / f"{img}.jpg").exists() else ""
+    d["estado"] = estado_itens.get(it.get("id"), "")
+    return d
+
+
+def arte_itens_modo(cfg=None):
+    """auto (a arte sai sozinha quando o item chega), manual (só no botão) ou nao."""
+    m = (cfg or ler_config()).get("arte_itens", "auto")
+    return m if m in ("auto", "manual", "nao") else "auto"
+
+
+def agendar_itens(lista, forcar=None):
+    """Põe na fila o que falta: explicação (sempre) e arte (no modo auto). forcar = (id, prompt) para refazer a arte."""
+    modo = arte_itens_modo()
+    novos = []
+    for it in lista:
+        ident = it.get("id")
+        if not ident:
+            continue
+        if forcar and forcar[0] == ident:
+            novos.append((ident, "arte", forcar[1]))
+            continue
+        if not it.get("explica") and (ident, "explica") not in tentados_itens:
+            novos.append((ident, "explica", None))
+        elif modo == "auto" and not it.get("img") and (ident, "arte") not in tentados_itens:
+            novos.append((ident, "arte", None))
+    if not novos:
+        return
+    with trava_itens:
+        for n in novos:
+            tentados_itens.add(n[:2])
+            if n not in fila_itens:
+                fila_itens.append(n)
+        if len(fila_itens) == len(novos) and not any(t.name == "itens-arte" for t in threading.enumerate()):
+            threading.Thread(target=_trabalhar_itens, name="itens-arte", daemon=True).start()
+
+
+def _trabalhar_itens():
+    while True:
+        with trava_itens:
+            if not fila_itens:
+                return
+            ident, oque, prompt = fila_itens.pop(0)
+        it = next((i for i in itens.ler() if i.get("id") == ident), None)
+        if not it:
+            continue
+        try:
+            if oque == "explica":
+                estado_itens[ident] = "explicando"
+                r = explicar_item(it)
+                if r:
+                    it = itens.atualizar(ident, **{k: v for k, v in r.items() if v and not (k == "prompt" and it.get("prompt"))}) or it
+                estado_itens.pop(ident, None)
+                if arte_itens_modo() == "auto" and not it.get("img") and (ident, "arte") not in tentados_itens:
+                    tentados_itens.add((ident, "arte"))
+                    with trava_itens:
+                        fila_itens.append((ident, "arte", None))
+            else:
+                estado_itens[ident] = "gerando"
+                prompt = (prompt or it.get("prompt") or "").strip() or f"{it.get('nome')}: {it.get('desc') or ''}"
+                dados = gerar_arte_item(prompt)
+                ITENS_ARTE.mkdir(parents=True, exist_ok=True)
+                img = secrets.token_hex(8)            # nome novo: a pilha que se separou continua com a arte antiga
+                tmp = ITENS_ARTE / f"{img}.tmp"
+                tmp.write_bytes(dados)
+                os.replace(tmp, ITENS_ARTE / f"{img}.jpg")
+                itens.atualizar(ident, img=img, prompt=prompt[:600])
+                estado_itens.pop(ident, None)
+        except Exception as e:                        # sem internet, sem chave, cota: fica o aviso no cartão
+            log_imagem(f"item {ident} ({oque}): {e}")
+            estado_itens[ident] = "erro: " + (str(e)[:160] or "não deu certo")
+
+
+def claude_curto(sistema_prompt, entrada, modelo=MODELO_ITENS, timeout=90):
+    """Uma pergunta rápida ao Claude Code, sem ferramentas e longe da mesa. Devolve o texto, ou levanta RuntimeError."""
+    exe = shutil.which("claude")
+    if not exe and (pathlib.Path.home() / ".local/bin/claude.exe").exists():
+        exe = str(pathlib.Path.home() / ".local/bin/claude.exe")
+    if not exe:
+        raise RuntimeError("não achei o Claude Code")
+    cfg = ler_config()
+    env = dict(os.environ)
+    if cfg["provedor"] == "deepseek":
+        chave = cfg.get("chave_deepseek") or os.environ.get("DEEPSEEK_API_KEY", "")
+        if not chave:
+            raise RuntimeError("falta a chave da DeepSeek")
+        modelo = cfg.get("modelo_deepseek") or "deepseek-chat"
+        env.pop("ANTHROPIC_API_KEY", None)
+        env.update({"ANTHROPIC_BASE_URL": DEEPSEEK_URL, "ANTHROPIC_AUTH_TOKEN": chave, "ANTHROPIC_MODEL": modelo,
+                    "ANTHROPIC_SMALL_FAST_MODEL": modelo, "ANTHROPIC_DEFAULT_HAIKU_MODEL": modelo,
+                    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"})
+    import tempfile
+    args = [exe, "-p", "--output-format", "json", "--model", modelo, "--tools", "", "--no-session-persistence",
+            "--strict-mcp-config", "--system-prompt", sistema_prompt]
+    r = subprocess.run(args, input=entrada, capture_output=True, text=True, encoding="utf-8", timeout=timeout,
+                       env=env, cwd=tempfile.gettempdir(), creationflags=0x08000000 if os.name == "nt" else 0)
+    try:
+        res = json.loads(r.stdout or "{}")
+    except ValueError:
+        raise RuntimeError("resposta estranha do Claude Code")
+    if res.get("is_error") or not str(res.get("result") or "").strip():
+        raise RuntimeError(str(res.get("result") or "o Claude Code não respondeu")[:160])
+    return str(res["result"]).strip()
+
+
+def explicar_item(it):
+    """{"explica": ..., "prompt": ...}: a explicação do item (português) e a descrição da arte (inglês)."""
+    sp = (f"Você ajuda numa mesa de RPG: {sistema.NOME_COMPLETO}. Dado um item do inventário de um personagem, "
+          "responda SÓ um JSON {\"explica\": \"...\", \"prompt\": \"...\"}, sem mais nada.\n"
+          "explica: em português do Brasil, 1 a 3 frases curtas: o que é, como se usa nas regras deste jogo "
+          "(ação, dano, bônus, cura, propriedades, custo) e, se for objeto de história, para que serve ou o que "
+          "significa. Use o que a descrição diz; não invente regra que o jogo não tem. Se não souber a regra "
+          "exata, explique o uso na ficção.\n"
+          "prompt: em inglês, uma frase descrevendo SÓ o objeto para uma ilustração de inventário (material, "
+          "forma, cores, detalhes), sem pessoas, sem cenário e sem texto.")
+    entrada = f"Item: {it.get('nome')}\nDescrição na ficha: {it.get('desc') or '(nenhuma)'}"
+    saida = claude_curto(sp, entrada)
+    m = re.search(r"\{.*\}", saida, re.S)
+    try:
+        d = json.loads(m.group(0)) if m else {}
+    except ValueError:
+        d = {}
+    explica = str(d.get("explica") or "").strip()[:600]
+    if not explica and saida and not saida.lstrip().startswith("{"):
+        explica = saida[:600]
+    return {"explica": explica, "prompt": str(d.get("prompt") or "").strip()[:600]}
+
+
+def gerar_arte_item(prompt):
+    """Os bytes da arte do item: pela OpenAI (qualidade baixa, barata) ou offline, se for o escolhido em ⚙;
+    senão, pelo Pollinations (grátis)."""
+    cfg = ler_config()
+    final = (f"Inventory item illustration for a tabletop roleplaying game: {prompt.strip().rstrip('.')}. "
+             f"A single object, centered, whole, on a plain dark background. Art style: {ESTILO_IMAGEM}. "
+             "No text, captions, letters, labels or watermarks.")
+    g = cfg.get("gerador_imagens")
+    usar_local = g == "local" or (not g and imagens_local.disponivel())
+    if (g == "openai" and imagens_openai.chave(cfg)) or usar_local:
+        motor = imagens_local if usar_local else imagens_openai
+        with vagas_openai:
+            return motor.gerar(final, "1024x1024", "low", (), cfg)
+    chave = (cfg.get("chave_imagens") or "").strip()
+    url = POLLINATIONS + urllib.parse.quote(final[:900], safe="") + "?" + urllib.parse.urlencode(
+        {"width": 512, "height": 512, "nologo": "true", "seed": secrets.randbelow(10 ** 6)})
+    cab = {"User-Agent": "MesaDeRPG/1.0"}
+    if chave:
+        cab["Authorization"] = f"Bearer {chave}"
+    for tentativa in range(3):         # o Pollinations às vezes responde 502/503: tenta de novo daqui a pouco
+        with trava_imagem:             # o plano gratuito: uma imagem por vez, com intervalo
+            if not chave:
+                falta = ultima_imagem[0] + ESPACO_GRATIS - time.time()
+                if falta > 0:
+                    time.sleep(falta)
+            ultima_imagem[0] = time.time()
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, headers=cab), timeout=120) as r:
+                    dados, tipo = r.read(), r.headers.get("Content-Type", "")
+                break
+            except urllib.error.HTTPError as e:
+                if e.code < 500 or tentativa == 2:
+                    raise RuntimeError(f"o Pollinations recusou ({e.code}); tente de novo mais tarde")
+        time.sleep(15)
+    if not tipo.startswith("image/") or len(dados) < 2000:
+        raise RuntimeError("o Pollinations não devolveu uma imagem")
+    return dados
 
 
 def avisar_narrador(nome, texto):
@@ -3081,6 +3405,25 @@ def mexer_item(nome, corpo):
     elif acao == "descartar":
         itens.tirar(it["dono"], it["id"], tudo=True)
         avisar_narrador(nome, f"descartou/gastou o item: {itens.texto_item(it)}")
+    elif acao == "gastar":
+        itens.tirar(it["dono"], it["id"], 1)
+        avisar_narrador(nome, f"usou/gastou 1 de: {it['nome']}")
+    elif acao == "largar":
+        onde = ler_cena().get("Local", "").split(";")[0].strip()
+        itens.largar(it["dono"], it["id"], None, onde)
+        avisar_narrador(nome, f"largou no chão ({onde or 'onde está'}): {itens.texto_item(it)} "
+                              f"(está em itens.py --listar --de chão; quem pegar: itens.py pegar)")
+    elif acao == "arte":
+        if arte_itens_modo() == "nao":
+            return "A arte dos itens está desligada em ⚙ → Ilustrações."
+        prompt = str(corpo.get("prompt") or "").strip()[:600]
+        if prompt:
+            itens.atualizar(it["id"], prompt=prompt)
+        agendar_itens([it], forcar=(it["id"], prompt or it.get("prompt") or ""))
+    elif acao == "explicar":
+        tentados_itens.discard((it["id"], "explica"))
+        itens.atualizar(it["id"], explica=None)
+        agendar_itens([dict(it, explica="")])
     elif acao == "dar":
         if not MODO_GRUPO:
             return "Para dar um item a alguém da história, diga ao Narrador na cena."
@@ -3596,6 +3939,14 @@ class Manipulador(BaseHTTPRequestHandler):
             else:
                 self.responder(404, {"erro": "ainda não"})
             return True
+        m = re.fullmatch(r"/itens-arte/([0-9a-f]{16})\.jpg", caminho)   # a arte de cada item
+        if m:
+            arq = ITENS_ARTE / f"{m.group(1)}.jpg"
+            if arq.exists():
+                self.responder(200, arq.read_bytes(), "image/jpeg", cache=True)
+            else:
+                self.responder(404, {"erro": "imagem não encontrada"})
+            return True
         m = re.fullmatch(r"/visual/([0-9a-f]{16})\.jpg", caminho)       # retrato e concept art dos personagens
         if m:
             arq = VISUAL / f"{m.group(1)}.jpg"
@@ -3665,6 +4016,12 @@ class Manipulador(BaseHTTPRequestHandler):
         if caminho == "/sistema.css":
             self.responder(200, (AQUI / "sistema.css").read_bytes(), "text/css; charset=utf-8")
             return
+        if caminho == "/favicon.ico":       # o ícone da mesa (o mesmo do atalho): na barra de título e na de tarefas
+            try:
+                self.responder(200, (AQUI / "icone.ico").read_bytes(), "image/x-icon")
+            except OSError:
+                self.responder(404, {"erro": "sem ícone"})
+            return
         if caminho == "/api/modo":
             self.responder(200, {"grupo": MODO_GRUPO})
             return
@@ -3687,6 +4044,8 @@ class Manipulador(BaseHTTPRequestHandler):
             arq = pathlib.Path(q.get("arquivo") or "nada").name
             self.responder(200 if (PERSONAGENS / arq).exists() and arq.endswith(".md") else 404,
                            visual_publico(None, arq) if (PERSONAGENS / arq).exists() else {"erro": "Ficha não encontrada."})
+        elif caminho == "/api/livro":
+            self.responder(200, trecho_livro(q.get("termo", ""), q.get("tipo", "")))
         elif caminho == "/api/npcs":
             self.responder(200, npcs_publico(None))
         elif caminho == "/api/criacao":
@@ -3736,6 +4095,8 @@ class Manipulador(BaseHTTPRequestHandler):
             arq = pathlib.Path(q.get("arquivo") or "nada").name
             self.responder(200 if (PERSONAGENS / arq).exists() and arq.endswith(".md") else 404,
                            visual_publico(nome, arq) if (PERSONAGENS / arq).exists() else {"erro": "Ficha não encontrada."})
+        elif caminho == "/api/livro":
+            self.responder(200, trecho_livro(q.get("termo", ""), q.get("tipo", "")))
         elif caminho == "/api/npcs":
             self.responder(200, npcs_publico(nome))
         elif caminho == "/api/historico":

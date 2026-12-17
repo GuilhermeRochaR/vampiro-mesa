@@ -8,6 +8,10 @@
     "elisio": "misterio",
     "sagrado": "triste",
     "cidade": "calmo",
-    "natureza": "calmo"
+    "natureza": "calmo",
+    "cacada": "tensao",
+    "frenesi": "combate",
+    "boate": "cidade",
+    "refugio": "calmo"
   }
 }

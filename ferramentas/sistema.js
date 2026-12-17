@@ -80,7 +80,7 @@ function fichaHtml(f, cena) {
     <div class="bloco" data-k="xp" data-v="${f.xp.disp}/${f.xp.total}"><h3${D("Experiência")}>Experiência</h3>
       <div class="trilha"><span class="rot">Disponível</span><span class="num">${f.xp.disp} (total ganho ${f.xp.total})</span></div></div>
 
-    ${Object.entries(f.extras).map(([k, v]) => `<div class="bloco"><details><summary>${esc(k)}</summary><div class="txt">${esc(v)}</div></details></div>`).join("")}
+    ${Object.entries(f.extras).map(([k, v]) => `<div class="bloco"><details><summary${D(k)}>${esc(k)}</summary><div class="txt">${esc(v)}</div></details></div>`).join("")}
   `;
 }
 

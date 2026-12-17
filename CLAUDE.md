@@ -128,8 +128,11 @@ compra, acha, gasta, perde, entrega a um NPC ou tem furtado. Use o nome do perso
 py -3.12 ferramentas/itens.py dar "Isadora" "Faca de caça" --desc "lâmina serrilhada"   (--qtd N)
 py -3.12 ferramentas/itens.py tirar "Isadora" "Bolsa de sangue"                         (--qtd N | --tudo)
 py -3.12 ferramentas/itens.py mover "Isadora" "Seu Raimundo" "Faca de caça"             (furto, troca, presente)
+py -3.12 ferramentas/itens.py largar "Isadora" "Tocha" --onde "corredor da cripta"            (fica no chão, até alguém pegar)
+py -3.12 ferramentas/itens.py pegar "Isadora" "Tocha"                                          (pega o que estava no chão)
 py -3.12 ferramentas/itens.py --listar [--de "Isadora"]
 ```
+Ao dar um item, acrescente `--explica "..."`: em 1 a 3 frases, o que ele é, como se usa nas regras (ação, dano, bônus, cura) e o que significa na história. É o que o jogador lê no ⓘ do item; sem ela, a mesa escreve uma sozinha. Cada item também ganha uma arte (a interface cuida disso) que vai junto quando ele muda de dono: por isso, para furto, troca ou presente use `mover` (não `tirar` + `dar`), e para o que foi largado use `largar`/`pegar` (o `--listar --de chão` mostra o que ficou no chão).
 Só registre o que importa (armas, chaves, provas, dinheiro relevante, objetos com história), não cada moeda.
 Furto: o ladrão declara (de preferência numa ação privada), você pede o teste (ex.: Destreza + Furtividade contra a
 Percepção + Prontidão da vítima), rola, e se der certo faz o `mover`. A vítima não recebe aviso: ela só nota quando
@@ -218,9 +221,13 @@ Quando a mensagem começa com `[MODO GRUPO · Rodada N]`, há vários jogadores 
 ## Trilha sonora
 
 Música de fundo em loop: `ferramentas/trilha.py` (faixas do jogador em `ferramentas/trilha/<clima>/`; veja o LEIA-ME lá).
-Climas: calmo, misterio, tensao, medo, combate, triste, natureza, cidade, sagrado, elisio.
+Climas: calmo, misterio, tensao, medo, combate, triste, natureza, cidade, sagrado, elisio, cacada, frenesi, boate, refugio.
 A cada resposta narrativa em que o clima da cena **mudar**, rode em segundo plano
 `py -3.12 ferramentas/trilha.py <clima>` (repetir o mesmo clima não reinicia a música; pasta vazia usa reserva ou silêncio).
+Use **elisio** na corte do Príncipe e no Elísio; **cacada** quando o personagem sai para se alimentar ou segue alguém;
+**frenesi** quando a Besta toma conta (frenesi de fome, de fúria ou Rötschreck); **boate** em boates, festas e bares
+(o Rack, os refúgios dos Toreador e Brujah); **refugio** no abrigo antes do amanhecer, no descanso e nas lembranças;
+**sagrado** em igrejas e diante da Fé verdadeira.
 Ao abrir, continuar ou começar uma crônica, a mesa já põe para tocar o último clima dela (ou mistério, numa
 campanha nova): no início da sessão, só rode `trilha.py` se a cena de abertura pedir outro clima.
 "trilha desligada"/"sem música" do jogador: `trilha.py --desligar` e pare de chamar; anote em `estado-atual.md`.
@@ -235,6 +242,7 @@ interprete pelo sentido; só pergunte se a dúvida mudar o que o personagem faz.
 
 ## Fim de cena e fim de sessão
 
+- **Lugar ou hora mudaram** (viagem, outra sala, outra cidade, horas que passaram), mesmo no meio da cena: na mesma resposta, rode em segundo plano `py -3.12 ferramentas/cena.py --tempo "3ª noite, ~2h" --local "Elysium do Teatro Municipal"` (só os campos que mudaram). É o que aparece no topo da interface; não espere o fim da cena.
 - **Fim de cena:** atualize `estado-atual.md` e, se mudou algo, `npcs.md`, `locais.md`, `pontas-soltas.md`.
 - **Fim de sessão** (quando o jogador disser "vamos parar"/"fim da sessão"):
   1. Escreva `campanha/sessoes/sessao-NN.md`: o que aconteceu, decisões do jogador, consequências pendentes.

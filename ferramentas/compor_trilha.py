@@ -8,7 +8,7 @@ As suas próprias músicas nas mesmas pastas continuam valendo; este script nunc
 um arquivo que não tenha criado.
 
 Uso:
-  py -3.12 ferramentas/compor_trilha.py              # compõe o que falta (2 faixas por clima)
+  py -3.12 ferramentas/compor_trilha.py              # compõe o que falta (4 faixas por clima)
   py -3.12 ferramentas/compor_trilha.py misterio medo  # só esses climas
   py -3.12 ferramentas/compor_trilha.py --refazer    # compõe de novo (outras melodias) por cima das compostas
   py -3.12 ferramentas/compor_trilha.py --faixas 3   # quantas faixas por clima
@@ -16,7 +16,15 @@ Uso:
   py -3.12 ferramentas/compor_trilha.py --segundos 150
 
 Climas: os do jogo (CLIMAS no sistema.py). O compositor sabe fazer: calmo, misterio, tensao, medo, combate,
-triste, natureza, cidade, sagrado, elisio, umbra, ritual, horror, investigacao.
+triste, natureza, cidade, sagrado, elisio, umbra, ritual, horror, investigacao, e os momentos próprios de cada jogo:
+cacada, frenesi, boate, refugio (Vampiro); caern, furia, perseguicao, wyrm (Lobisomem); biblioteca, loucura, mar,
+revelacao (Cthulhu); taverna, masmorra, viagem, chefe, vitoria (Mighty Blade, D&D, Edital); estudo, prova (Edital).
+
+Cada jogo tem a sua cara (ESTILOS, pelo ID do sistema.py): os instrumentos, a tonalidade, o espaço (reverberação)
+e uma camada própria. Vampiro: órgão, piano gótico, cravo e um pulso eletrônico nas ruas. Lobisomem: flauta,
+tambores de pele e uivos. Cthulhu: piano de época desafinado, teremim e o chiado do gramofone. Mighty Blade: cravo
+dedilhado (alaúde), metais e caixa de marcha. D&D: harpa, cordas, flauta e o burburinho nas cidades. Edital: piano
+com celesta, cordas claras e o tique-taque do relógio da prova.
 """
 import argparse
 import pathlib
@@ -40,12 +48,15 @@ NOTAS = {"C": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "F": 5, "F#
          "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10, "B": 11}
 
 
+TRANSP = [0]          # semitons somados a toda nota (o estilo do jogo + a variação da faixa)
+
+
 def hz(nota):
     """"A4" -> 440.0; também aceita número MIDI."""
     if isinstance(nota, (int, float, np.integer, np.floating)):
-        return 440.0 * 2 ** ((nota - 69) / 12)
+        return 440.0 * 2 ** ((nota + TRANSP[0] - 69) / 12)
     nome, oit = nota[:-1], int(nota[-1])
-    return 440.0 * 2 ** ((NOTAS[nome] + 12 * (oit + 1) - 69) / 12)
+    return 440.0 * 2 ** ((NOTAS[nome] + 12 * (oit + 1) + TRANSP[0] - 69) / 12)
 
 
 def midi(nota):
@@ -253,6 +264,122 @@ def tique(seed=0):
     return np.stack([s, s], 1) * 0.25
 
 
+def flauta(f, dur=1.5, vel=0.7):
+    """Flauta de madeira: poucos harmônicos, vibrato e o sopro (ruído na altura da nota)."""
+    chave = ("flauta", round(f, 3), round(dur, 2), round(vel, 2))
+    if chave in CACHE:
+        return CACHE[chave]
+    n = int((dur + 0.35) * SR)
+    s = aditivo(f, n, [(1, 1), (2, 0.32), (3, 0.14), (4, 0.05), (5, 0.02)], vib=0.005, vib_hz=5.2)
+    sopro = passa_banda(ruido(n, int(f) % 997, False), min(f * 2, 9000), f * 0.8) * 0.5
+    s = (s + sopro) * adsr(n, 0.07, 0.15, 0.8, 0.3) * (0.6 + 0.4 * vel)
+    res = np.stack([s, s * 0.97], 1) * 0.42
+    CACHE[chave] = res
+    return res
+
+
+def harpa(f, dur=2.6, vel=0.7):
+    """Harpa / lira: corda beliscada, brilhante no ataque e que some devagar."""
+    chave = ("harpa", round(f, 3), round(dur, 2), round(vel, 2))
+    if chave in CACHE:
+        return CACHE[chave]
+    n = int(dur * SR)
+    t = t_(n)
+    s = np.zeros(n)
+    for k in range(1, 8):
+        if f * k < 14000:
+            s += (vel ** (0.6 + 0.2 * k)) / k ** 1.6 * np.sin(2 * np.pi * f * k * t + k) * np.exp(-t * (1.1 + 0.9 * k + f / 900))
+    s *= adsr(n, 0.002, 0.03, 1, 0.2)
+    res = np.stack([s * 0.95, s], 1) * 0.5
+    CACHE[chave] = res
+    return res
+
+
+def metais(f, dur, brilho=1.0, a=0.25, r=0.7):
+    """Metais (trompa, trombeta): serra que abre o brilho na entrada, com vibrato leve."""
+    chave = ("metais", round(f, 3), round(dur, 2), brilho, a, r)
+    if chave in CACHE:
+        return CACHE[chave]
+    n = int((dur + r) * SR)
+    s = aditivo(f, n, serra(16, brilho), vib=0.003, vib_hz=5.5) + 0.5 * aditivo(f, n, serra(10, brilho * 0.6), detune=0.003)
+    s = passa_baixa(s, 900 + 2600 * brilho, 1) * adsr(n, a, 0.25, 0.75, r)
+    res = np.stack([s, s * 0.96], 1) * 0.28
+    CACHE[chave] = res
+    return res
+
+
+def teremim(f, dur=3.0, vel=0.7):
+    """Teremim (o som da ficção científica antiga): seno que desliza até a nota e treme muito."""
+    n = int((dur + 0.6) * SR)
+    t = t_(n)
+    inst = f * (0.94 + 0.06 * (1 - np.exp(-t * 6))) * (1 + 0.012 * np.sin(2 * np.pi * 6.3 * t))
+    ph = 2 * np.pi * np.cumsum(inst) / SR
+    s = (np.sin(ph) + 0.15 * np.sin(2 * ph)) * adsr(n, 0.25, 0.2, 0.85, 0.6) * vel
+    return np.stack([s, s * 0.95], 1) * 0.3
+
+
+def caixa(seed=0, vol=1.0):
+    """Caixa de marcha: esteira (ruído) + o corpo do tambor."""
+    n = int(0.25 * SR)
+    t = t_(n)
+    s = (passa_banda(ruido(n, seed, False), 2600, 1600) * np.exp(-t * 22) + np.sin(2 * np.pi * 190 * t) * np.exp(-t * 35) * 0.6) * vol
+    return np.stack([s, s], 1) * 0.35
+
+
+def chimbal(seed=0, aberto=False):
+    n = int((0.25 if aberto else 0.06) * SR)
+    s = passa_alta(ruido(n, seed, False), 7000) * np.exp(-t_(n) * (14 if aberto else 70))
+    return np.stack([s, s], 1) * 0.22
+
+
+def bumbo():
+    return tambor(130, 42, 0.45, 0.12, 7) * 0.9
+
+
+def uivo(dur=3.5, seed=0):
+    """Uivo de lobo ao longe: voz em "u" que sobe, segura e cai."""
+    n = int(dur * SR)
+    x = np.linspace(0, 1, n)
+    base = np.random.default_rng(seed).uniform(380, 460)
+    fr = base * (1 + 0.45 * np.sin(np.pi * np.minimum(x * 1.4, 1)) - 0.25 * np.maximum(x - 0.7, 0) / 0.3)
+    fr *= 1 + 0.01 * np.sin(2 * np.pi * 5.5 * x * dur)
+    ph = 2 * np.pi * np.cumsum(fr) / SR
+    s = (np.sin(ph) + 0.25 * np.sin(2 * ph) + 0.08 * np.sin(3 * ph)) * adsr(n, dur * 0.25, 0.2, 0.9, dur * 0.35)
+    s = passa_baixa(s, 1500, 1)
+    return np.stack([s, s * 0.9], 1) * 0.3
+
+
+def murmurio(n, seed):
+    """Burburinho de gente conversando (taverna, mercado): ruído na faixa da voz que sobe e desce rápido."""
+    return passa_banda(ruido(n, seed), 650, 380) * (0.5 + 0.5 * lfo_lento(n, seed + 1, 2.5, 0.2))[:, None]
+
+
+def chiado_vinil(n, seed):
+    """O chiado e os estalos de um disco de gramofone."""
+    rng = np.random.default_rng(seed)
+    x = passa_baixa(passa_alta(ruido(n, seed), 1200), 6000) * 0.05
+    caida = np.exp(-np.arange(60) / 8)[:, None]
+    for _ in range(int(n / SR * 9)):
+        i = int(rng.integers(0, n - 200))
+        x[i:i + 60] += rng.uniform(-0.6, 0.6) * caida
+    return x
+
+
+def ondas(n, seed, periodo=9.0):
+    """Mar: ondas que quebram e voltam (ruído grave e médio que respira)."""
+    resp = (0.5 + 0.5 * np.sin(2 * np.pi * t_(n) / periodo + seed)) ** 2.2
+    x = passa_baixa(ruido(n, seed), 900, 2) * (0.25 + resp)[:, None]
+    return x + passa_banda(ruido(n, seed + 1), 2800, 1500) * (resp ** 2)[:, None] * 0.5
+
+
+def gota(seed=0):
+    m = int(0.18 * SR)
+    f0 = np.random.default_rng(seed).uniform(900, 1800)
+    fr = f0 * (1 + 0.6 * np.exp(-t_(m) * 40))
+    s = np.sin(2 * np.pi * np.cumsum(fr) / SR) * np.exp(-t_(m) * 28)
+    return np.stack([s, s], 1) * 0.3
+
+
 # ================================================================ filtros, ruído e espaço
 
 def filtro_fft(x, ganho):
@@ -293,8 +420,12 @@ def lfo_lento(n, seed, vel=0.1, minimo=0.0):
     return minimo + (1 - minimo) * c
 
 
+REV = [1.0, 1.0]      # multiplicadores do estilo: tamanho da sala e quanto de reverberação
+
+
 def reverb(x, seg=3.0, molhado=0.35, brilho=4000, seed=11, pre=0.02):
     """Reverberação por convolução com uma resposta de ruído que decai (sala grande, igreja)."""
+    seg, molhado = seg * REV[0], min(0.85, molhado * REV[1])
     n = int(seg * SR)
     rng = np.random.default_rng(seed)
     t = t_(n)
@@ -393,8 +524,8 @@ def normalizar(x, rms_alvo=0.11, pico=0.93):
     rms = np.sqrt((x ** 2).mean()) + 1e-9
     x = x * (rms_alvo / rms)
     p = np.abs(x).max()
-    if p > pico:                     # limitador suave
-        x = np.tanh(x / pico * 1.1) * pico / np.tanh(1.1)
+    if p > pico:                     # limitador suave: o som baixo passa igual, o pico nunca passa de `pico`
+        x = np.tanh(x / pico) * pico
     return x.astype(np.float32)
 
 
@@ -833,18 +964,653 @@ def c_investigacao(seg, rng, v):
     return f.fechar({"seg": 2.6, "molhado": 0.3, "brilho": 3500})
 
 
+# ---- momentos próprios de cada jogo (veja ESTILOS, mais abaixo, para a cara de cada um)
+
+def c_taverna(seg, rng, v):
+    """Taverna: giga em 6/8 com alaúde, flauta e pandeiro; burburinho e canecas batendo."""
+    f = Faixa(seg)
+    f.camada(ambiente_loop(lambda n: murmurio(n, 70 + v), seg) * 0.35)
+    ton = midi("D3") if v % 2 == 0 else midi("G3")
+    prog = [(0, "M"), (5, "M"), (7, "M"), (0, "M"), (-3, "m"), (5, "M"), (7, "7"), (0, "M")]
+    b = 60 / (118 if v % 2 == 0 else 104)             # tempo = semínima pontuada; 6 colcheias por compasso
+    col = b / 3
+    comp = 6 * col
+    esc = escala(ton + 12, "maior" if v % 2 == 0 else "dorico", 0, 19)
+    t, k = 0.0, 0
+    while t < seg - 0.05:
+        r, tp = prog[k % len(prog)]
+        notas = acorde(ton + r, tp)
+        f.por(harpa(hz(notas[0] - 12), comp * 1.3, 0.7), t, 0.45)
+        for i in (1, 2, 4, 5):
+            f.por(cravo(hz(notas[1 + i % 2]), 0.9, 0.45), t + i * col, 0.3, pan=0.25)
+        for i in range(6):
+            f.por(chimbal(i + k, aberto=i == 3), t + i * col, 0.5 if i in (0, 3) else 0.25, pan=-0.3)
+        for i, m in enumerate(melodia(rng, esc, 6, ton + 19, pausa=0.15)):
+            if m:
+                f.por(flauta(hz(m + 12), col * 1.4, 0.7), t + i * col, 0.28, pan=-0.15)
+        t += comp
+        k += 1
+    for _ in range(int(seg / 6)):                     # canecas
+        m = int(0.08 * SR)
+        s = sum(np.sin(2 * np.pi * fr * t_(m)) for fr in rng.uniform(2200, 4200, 3)) * np.exp(-t_(m) * 45)
+        f.por(np.stack([s, s], 1), rng.uniform(0, seg), 0.04, pan=rng.uniform(-0.8, 0.8))
+    return f.fechar({"seg": 1.6, "molhado": 0.25})
+
+
+def c_viagem(seg, rng, v):
+    """Estrada: marcha folclórica, tambor que anda junto e uma melodia de quem vai longe."""
+    f = Faixa(seg)
+    f.camada(ambiente_loop(lambda n: passa_banda(ruido(n, 80 + v), 500, 380) * lfo_lento(n, 81 + v, 0.15, 0.2)[:, None], seg) * 0.35)
+    ton = midi("E3") if v % 2 == 0 else midi("A2")
+    prog = [(0, "m"), (-2, "M"), (-4, "M"), (-2, "M")] if v % 2 == 0 else [(0, "m"), (3, "M"), (5, "m"), (-2, "M")]
+    b = 60 / 96
+    comp = 4 * b
+    esc = escala(ton + 12, "dorico", 0, 19)
+    t, k = 0.0, 0
+    while t < seg - 0.05:
+        r, tp = prog[k % len(prog)]
+        notas = acorde(ton + r, tp)
+        for i in range(4):
+            f.por(tambor(85, 45, 0.6, 0.3, i + k), t + i * b, 0.4 if i % 2 == 0 else 0.25)
+            f.por(piano(hz(notas[i % 3]), b * 1.6, 0.55), t + i * b + b / 2, 0.18, pan=0.2)
+        for nn in notas:
+            f.por(pad(hz(nn), comp, brilho=0.4, a=0.8, r=1.2), t, 0.05)
+        if k % 2 == 1:
+            for i, m in enumerate(melodia(rng, esc, 8, ton + 19, pausa=0.25)):
+                if m:
+                    f.por(flauta(hz(m + 12), b * 0.9, 0.7), t + i * b / 2, 0.22, pan=-0.2)
+        t += comp
+        k += 1
+    return f.fechar({"seg": 2.4, "molhado": 0.3})
+
+
+def c_vitoria(seg, rng, v):
+    """Vitória: fanfarra em maior, metais, tímpanos e um coro que se abre."""
+    f = Faixa(seg)
+    ton = midi("C3") if v % 2 == 0 else midi("F3")
+    prog = [(0, "M"), (5, "M"), (7, "M"), (0, "M"), (-3, "m"), (5, "M"), (2, "m"), (7, "sus4")]
+    b = 60 / 92
+    comp = 4 * b
+    esc = escala(ton + 12, "maior", 0, 19)
+    t, k = 0.0, 0
+    while t < seg - 0.05:
+        r, tp = prog[k % len(prog)]
+        notas = acorde(ton + r, tp)
+        for nn in notas:
+            f.por(metais(hz(nn), comp * 0.9, 0.9, a=0.12), t, 0.22)
+        f.por(tambor(90, 50, 1.6, 0.2, k), t, 0.6)
+        if k % 2:
+            for i in range(4):
+                f.por(tambor(100, 55, 0.6, 0.15, i), t + comp - b + i * b / 4, 0.25)
+        for i, m in enumerate(melodia(rng, esc, 4, ton + 19, pausa=0.1)):
+            if m:
+                f.por(metais(hz(m + 12), b * 0.9, 1.0, a=0.04, r=0.3), t + i * b, 0.2, pan=0.15)
+        for nn in notas[:2]:
+            f.por(coro(hz(nn + 12), comp, "a", a=0.8, r=1.2), t, 0.05)
+        t += comp
+        k += 1
+    return f.fechar({"seg": 3.0, "molhado": 0.35})
+
+
+def c_chefe(seg, rng, v):
+    """Chefe: andamento pesado, coro grave, metais e tambores enormes."""
+    f = Faixa(seg)
+    ton = midi("C2") if v % 2 == 0 else midi("D2")
+    b = 60 / 104
+    prog = [(0, "m"), (1, "M"), (0, "m"), (-4, "M"), (0, "m"), (1, "M"), (3, "M"), (-1, "dim")]
+    comp = 4 * b
+    padrao = [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1]
+    t, k = 0.0, 0
+    while t < seg - 0.05:
+        r, tp = prog[k % len(prog)]
+        notas = acorde(ton + r, tp)
+        for i, on in enumerate(padrao):
+            if on:
+                f.por(tambor(75 if i % 4 == 0 else 105, 38, 1.2, 0.5, i + k), t + i * b / 4, 0.8 if i % 4 == 0 else 0.45)
+            m = int(b / 4 * 0.85 * SR)
+            s = aditivo(hz(notas[0] + 12), m, serra(14, 0.9)) * adsr(m, 0.004, 0.05, 0.5, 0.03)
+            f.por(np.stack([s, s], 1), t + i * b / 4, 0.06)
+        for nn in notas:
+            f.por(metais(hz(nn), comp, 0.7, a=0.1), t, 0.16)
+            f.por(coro(hz(nn + 12), comp, "o" if k % 2 else "a", vozes=5, a=0.3, r=0.8), t, 0.07)
+        t += comp
+        k += 1
+    return f.fechar({"seg": 3.5, "molhado": 0.35, "brilho": 3000})
+
+
+def c_masmorra(seg, rng, v):
+    """Masmorra: pedra fria, gotas, correntes ao longe, um grave que não para e notas soltas no escuro."""
+    f = Faixa(seg)
+    n = int((seg + 2) * SR)
+    ton = midi("A1") if v % 2 == 0 else midi("C2")
+    d = aditivo(hz(ton), n, [(1, 1), (2, 0.4), (3, 0.2)]) * lfo_lento(n, 90 + v, 0.08, 0.4)
+    f.camada(np.stack([d, d * 0.97], 1) * 0.1)
+    f.camada(ambiente_loop(lambda m: passa_banda(ruido(m, 91 + v), 300, 200) * lfo_lento(m, 92, 0.1, 0.3)[:, None], seg) * 0.5)
+    for _ in range(int(seg / 2.5)):
+        f.por(gota(int(rng.integers(0, 10 ** 6))), rng.uniform(0, seg), rng.uniform(0.05, 0.15), pan=rng.uniform(-0.9, 0.9))
+    t = 5.0
+    while t < seg - 4:                                    # correntes
+        for c in range(int(rng.integers(3, 7))):
+            m = int(0.12 * SR)
+            s = passa_banda(ruido(m, int(t * 10) + c, False), 3500, 2000) * np.exp(-t_(m) * 30)
+            f.por(np.stack([s, s], 1), t + c * rng.uniform(0.08, 0.2), 0.12, pan=rng.uniform(-0.6, 0.6))
+        t += rng.uniform(14, 26)
+    esc = escala(ton + 24, "frigio", 0, 12)
+    t = 2.0
+    while t < seg - 4:
+        f.por(piano(hz(int(rng.choice(esc))), 4.0, 0.5), t, 0.2, pan=rng.uniform(-0.5, 0.5))
+        t += rng.uniform(4, 9)
+    return f.fechar({"seg": 5.0, "molhado": 0.55, "brilho": 2500})
+
+
+def c_estudo(seg, rng, v):
+    """Estudo: arpejos calmos e claros, chuva fina na janela e o relógio da biblioteca, para concentrar."""
+    f = Faixa(seg)
+    f.camada(ambiente_loop(lambda n: passa_alta(passa_baixa(ruido(n, 100 + v), 6000), 1200), seg) * 0.05)
+    ton = midi("F3") if v % 2 == 0 else midi("C3")
+    prog = [(0, "M7"), (-3, "m7"), (5, "M7"), (7, "add9")] if v % 2 == 0 else [(0, "add9"), (4, "m7"), (5, "M7"), (-5, "M7")]
+    b = 60 / 72
+    comp = 8 * b
+    esc = escala(ton + 12, "maior", 0, 19)
+    t, k = 0.0, 0
+    while t < seg - 0.1:
+        r, tp = prog[k % len(prog)]
+        notas = acorde(ton + r, tp)
+        for nn in notas:
+            f.por(pad(hz(nn), comp, brilho=0.35, a=2, r=2.5), t, 0.06)
+        arp = notas + [notas[1] + 12, notas[2] + 12]
+        for i in range(16):
+            if rng.random() < 0.75:
+                f.por(piano(hz(arp[(i * 2) % len(arp)] + 12), 2.2, 0.45), t + i * b / 2, 0.18, pan=rng.uniform(-0.3, 0.3))
+        for i, m in enumerate(melodia(rng, esc, 4, ton + 19, pausa=0.5)):
+            if m:
+                f.por(caixinha(hz(m + 12)), t + i * comp / 4, 0.14, pan=0.25)
+        t += comp
+        k += 1
+    for i in range(int(seg)):                             # relógio de parede, baixinho
+        f.por(tique(i % 2), i, 0.12 if i % 2 else 0.16, pan=0.5)
+    return f.fechar({"seg": 2.4, "molhado": 0.35})
+
+
+def c_prova(seg, rng, v):
+    """Prova: o relógio alto, um ostinato que acelera a respiração e acordes que sobem sem resolver."""
+    f = Faixa(seg)
+    ton = midi("D3") if v % 2 == 0 else midi("B2")
+    b = 60 / 120
+    for i in range(int(seg / b)):
+        f.por(tique(i % 2), i * b, 0.35 if i % 2 == 0 else 0.25, pan=0.3)
+    prog = [(0, "m"), (0, "sus4"), (-2, "M"), (-4, "M"), (0, "m"), (1, "M"), (3, "M"), (-1, "dim")]
+    comp = 8 * b
+    t, k = 0.0, 0
+    while t < seg - 0.05:
+        r, tp = prog[k % len(prog)]
+        notas = acorde(ton + r, tp)
+        for i in range(16):
+            m = int(b / 2 * 0.8 * SR)
+            s = aditivo(hz(notas[i % 3] + 12 * (i % 2) + 12), m, serra(10, 0.7)) * adsr(m, 0.004, 0.05, 0.5, 0.04)
+            f.por(np.stack([s, s * 0.9], 1), t + i * b / 2, 0.05, pan=0.2 * ((i % 2) - 0.5))
+        for nn in notas:
+            f.por(pad(hz(nn), comp, brilho=0.8, a=comp * 0.6, r=1.5, vib=0.004), t, 0.06)
+        if k % 2:
+            f.por(coracao(), t + comp - 1.0, 0.4)
+        t += comp
+        k += 1
+    return f.fechar({"seg": 2.0, "molhado": 0.3})
+
+
+def c_cacada(seg, rng, v):
+    """Caçada (Vampiro): a cidade grave ao fundo, o coração da presa e cordas beliscadas que espreitam."""
+    f = Faixa(seg)
+    f.camada(ambiente_loop(lambda n: passa_baixa(ruido(n, 110 + v), 260, 2) * lfo_lento(n, 111, 0.1, 0.3)[:, None], seg) * 0.8)
+    ton = midi("E2") if v % 2 == 0 else midi("G2")
+    b = 60 / 88
+    for i in range(int(seg / b)):
+        f.por(coracao(0.7), i * b, 0.35 + 0.15 * ((i // 8) % 2))
+    prog = [(0, "m"), (1, "M"), (0, "m"), (-2, "M")]
+    comp = 8 * b
+    t, k = 0.0, 0
+    while t < seg - 0.05:
+        r, tp = prog[k % len(prog)]
+        for i in range(8):
+            if (i + k) % 3:
+                f.por(cravo(hz(ton + r + (0, 7, 12, 7)[i % 4]), 0.7, 0.4), t + i * comp / 8, 0.3, pan=-0.3)
+        for nn in acorde(ton + r + 12, tp):
+            f.por(pad(hz(nn), comp, brilho=0.5, a=3, r=2, vib=0.006), t, 0.06)
+        t += comp
+        k += 1
+    return f.fechar({"seg": 2.8, "molhado": 0.35})
+
+
+def c_frenesi(seg, rng, v):
+    """Frenesi (Vampiro): a Besta solta. Tambores rápidos, serra rasgada, coração disparado e um grito de metal."""
+    f = Faixa(seg)
+    ton = midi("C2") if v % 2 == 0 else midi("F#1")
+    b = 60 / 168
+    prog = [(0, "m"), (1, "M"), (0, "m"), (6, "dim")]
+    comp = 4 * b
+    t, k = 0.0, 0
+    while t < seg - 0.05:
+        r, _ = prog[k % len(prog)]
+        for i in range(16):
+            if i % 4 == 0 or rng.random() < 0.35:
+                f.por(tambor(110, 40, 0.5, 0.6, i + k), t + i * b / 4, 0.55)
+            m = int(b / 4 * 0.9 * SR)
+            s = np.tanh(3 * aditivo(hz(ton + r + 12), m, serra(18, 1.4))) * adsr(m, 0.002, 0.03, 0.7, 0.02)
+            f.por(np.stack([s, s], 1), t + i * b / 4, 0.05)
+        f.por(coracao(0.45), t, 0.5)
+        f.por(coracao(0.45), t + comp / 2, 0.5)
+        if k % 4 == 3:
+            m = int(1.2 * SR)
+            s = np.tanh(2 * np.sin(2 * np.pi * np.cumsum(np.linspace(2600, 900, m)) / SR)) * adsr(m, 0.05, 0.1, 0.7, 0.4)
+            f.por(np.stack([s, s], 1), t + comp / 2, 0.05, pan=rng.uniform(-0.7, 0.7))
+        t += comp
+        k += 1
+    return f.fechar({"seg": 1.6, "molhado": 0.22})
+
+
+def c_boate(seg, rng, v):
+    """Boate (Vampiro): batida eletrônica escura, baixo pulsante e acordes de sintetizador. Na faixa par, ouvida
+    do lado de fora (abafada pela parede)."""
+    f = Faixa(seg)
+    ton = midi("A1") if v % 2 == 0 else midi("D2")
+    b = 60 / 122
+    prog = [(0, "m7"), (-4, "M7"), (-2, "M"), (-5, "m")]
+    comp = 8 * b
+    t, k = 0.0, 0
+    while t < seg - 0.05:
+        r, tp = prog[k % len(prog)]
+        for i in range(8):
+            f.por(bumbo(), t + i * b, 0.7)
+            f.por(chimbal(i + k, aberto=True), t + i * b + b / 2, 0.45)
+        for i in range(16):
+            m = int(b / 2 * 0.8 * SR)
+            s = passa_baixa(aditivo(hz(ton + r + 12 * (i % 2)), m, serra(12, 1.0)), 500, 2) * adsr(m, 0.003, 0.08, 0.4, 0.05)
+            f.por(np.stack([s, s], 1), t + i * b / 2, 0.16)
+        for nn in acorde(ton + r + 24, tp):
+            f.por(pad(hz(nn), comp, brilho=0.9, a=0.6, r=1.5, vib=0.004), t, 0.05)
+        t += comp
+        k += 1
+    x = f.fechar({"seg": 1.4, "molhado": 0.2})
+    return passa_baixa(x, 700, 2) if v % 2 else x
+
+
+def c_refugio(seg, rng, v):
+    """Refúgio (Vampiro): o abrigo antes do sol. Chuva na janela, órgão baixinho e um piano cansado."""
+    f = Faixa(seg)
+    f.camada(ambiente_loop(lambda n: passa_alta(passa_baixa(ruido(n, 120 + v), 5000), 800), seg) * 0.09)
+    ton = midi("D3") if v % 2 == 0 else midi("F3")
+    prog = [(0, "m"), (-4, "M"), (-2, "M"), (-7, "m")]
+    comp = 4 * 60 / 52
+    esc = escala(ton + 12, "menor", 0, 19)
+    t, k = 0.0, 0
+    while t < seg - 0.1:
+        r, tp = prog[k % len(prog)]
+        for nn in acorde(ton + r, tp):
+            f.por(orgao(hz(nn - 12), comp, a=1.5, r=2.5), t, 0.05)
+        for i, m in enumerate(melodia(rng, esc, 4, ton + 17, pausa=0.45)):
+            if m:
+                f.por(piano(hz(m), 3.5, 0.45), t + i * comp / 4, 0.25)
+        t += comp
+        k += 1
+    return f.fechar({"seg": 4.0, "molhado": 0.45})
+
+
+def c_caern(seg, rng, v):
+    """Caern (Lobisomem): o lugar sagrado. Vento no alto, tambor lento de pele, coro grave e flauta."""
+    f = Faixa(seg)
+    f.camada(ambiente_loop(lambda n: passa_banda(ruido(n, 130 + v), 600, 420) * lfo_lento(n, 131, 0.12, 0.2)[:, None], seg) * 0.6)
+    ton = midi("D2") if v % 2 == 0 else midi("E2")
+    b = 1.0
+    comp = 8 * b
+    esc = escala(ton + 24, "pentamenor", 0, 12)
+    prog = [(0, "sus4"), (-2, "M"), (0, "m"), (5, "sus4")]
+    t, k = 0.0, 0
+    while t < seg - 0.05:
+        r, tp = prog[k % len(prog)]
+        for i in range(0, 8, 2):
+            f.por(tambor(70, 38, 1.6, 0.25, i + k), t + i * b, 0.6 if i % 4 == 0 else 0.35)
+        for nn in acorde(ton + r + 12, tp):
+            f.por(coro(hz(nn), comp, "o", vozes=4, a=2, r=2), t, 0.08)
+        for i, m in enumerate(melodia(rng, esc, 4, ton + 31, pausa=0.4)):
+            if m:
+                f.por(flauta(hz(m + 12), 1.8, 0.6), t + i * comp / 4, 0.25, pan=-0.2)
+        t += comp
+        k += 1
+    return f.fechar({"seg": 4.5, "molhado": 0.45, "brilho": 4000})
+
+
+def c_furia(seg, rng, v):
+    """Fúria (Lobisomem): tambores de guerra muito rápidos, um rosnado grave e uma serra que rasga."""
+    f = Faixa(seg)
+    n = int((seg + 2) * SR)
+    rosnado = passa_baixa(ruido(n, 140 + v), 180, 2) * (0.4 + 0.6 * np.abs(np.sin(2 * np.pi * 9 * t_(n))))[:, None]
+    f.camada(rosnado * 0.8)
+    ton = midi("E1") if v % 2 == 0 else midi("G1")
+    b = 60 / 156
+    comp = 4 * b
+    padrao = [1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 1]
+    t, k = 0.0, 0
+    while t < seg - 0.05:
+        for i, on in enumerate(padrao):
+            if on:
+                f.por(tambor(90 if i % 4 == 0 else 130, 40, 0.6, 0.7, i + k), t + i * b / 4, 0.65 if i % 4 == 0 else 0.4,
+                      pan=0.4 * (1 if i % 2 else -1))
+        m = int(comp * SR)
+        s = np.tanh(4 * aditivo(hz(ton + (0, 0, 3, 1)[k % 4] + 12), m, serra(16, 1.2))) * adsr(m, 0.01, 0.2, 0.6, 0.1)
+        f.por(np.stack([s, s], 1), t, 0.06)
+        t += comp
+        k += 1
+    return f.fechar({"seg": 1.5, "molhado": 0.2})
+
+
+def c_perseguicao(seg, rng, v):
+    """Perseguição (Lobisomem): correndo pela mata. Galope, respiração, galhos quebrando e um ostinato apressado."""
+    f = Faixa(seg)
+    ton = midi("A1") if v % 2 == 0 else midi("C2")
+    b = 60 / 148
+    for i in range(int(seg / (b / 2))):
+        if i % 4 in (0, 1):
+            f.por(tambor(95, 45, 0.4, 0.5, i), i * b / 2, 0.45 if i % 4 == 0 else 0.3)
+    for i in range(int(seg / (b * 2))):
+        m = int(b * 0.9 * SR)
+        s = passa_banda(ruido(m, i, False), 1400, 900) * np.hanning(m)
+        f.por(np.stack([s, s], 1), i * b * 2, 0.2)
+    prog = [0, -2, -4, -5]
+    comp = 4 * b
+    t, k = 0.0, 0
+    while t < seg - 0.05:
+        r = prog[k % len(prog)]
+        for i in range(8):
+            m = int(b / 2 * 0.8 * SR)
+            s = aditivo(hz(ton + r + 12 + (0, 12, 7, 12)[i % 4]), m, serra(10, 0.7)) * adsr(m, 0.003, 0.05, 0.5, 0.04)
+            f.por(np.stack([s, s], 1), t + i * b / 2, 0.05)
+        t += comp
+        k += 1
+    for _ in range(int(seg / 3)):
+        m = int(0.05 * SR)
+        s = passa_alta(ruido(m, int(rng.integers(0, 10 ** 6)), False), 1500) * np.exp(-t_(m) * 90)
+        f.por(np.stack([s, s], 1), rng.uniform(0, seg), 0.25, pan=rng.uniform(-1, 1))
+    return f.fechar({"seg": 1.4, "molhado": 0.2})
+
+
+def c_wyrm(seg, rng, v):
+    """Wyrm (Lobisomem): a corrupção industrial. Máquinas, metal batendo, zumbido tóxico e acordes doentes."""
+    f = Faixa(seg)
+    n = int((seg + 2) * SR)
+    z = aditivo(hz(midi("A1")), n, [(1, 1), (2, 0.6), (3, 0.5), (5, 0.3), (7, 0.2)]) * (0.7 + 0.3 * np.sin(2 * np.pi * 0.37 * t_(n)))
+    f.camada(np.stack([z, np.roll(z, 700)], 1) * 0.05)
+    b = 60 / 96
+    for i in range(int(seg / b)):
+        f.por(tambor(160, 60, 0.3, 0.9, i), i * b, 0.3 if i % 2 == 0 else 0.15)
+        if i % 4 == 3:
+            m = int(0.4 * SR)
+            s = sum(np.sin(2 * np.pi * fr * t_(m)) for fr in (523, 1187, 2311)) * np.exp(-t_(m) * 10)
+            f.por(np.stack([s, s], 1), i * b + b / 2, 0.05, pan=rng.uniform(-0.6, 0.6))
+    ton = midi("A2") if v % 2 == 0 else midi("C3")
+    t = 3.0
+    while t < seg - 6:
+        for nn in (ton, ton + 1, ton + 6):
+            f.por(pad(hz(nn), 6, brilho=1.1, a=2, r=2.5, vib=0.015), t, 0.05)
+        t += rng.uniform(8, 12)
+    return f.fechar({"seg": 3.0, "molhado": 0.4, "brilho": 2500})
+
+
+def c_biblioteca(seg, rng, v):
+    """Biblioteca (Cthulhu): relógio de pêndulo, lareira, páginas virando e um piano de época bem baixo."""
+    f = Faixa(seg)
+    f.camada(ambiente_loop(lambda n: chiado_vinil(n, 150 + v) * 0.6 + passa_baixa(ruido(n, 151 + v), 500, 1) * 0.15, seg))
+    for i in range(int(seg)):
+        f.por(tique(i % 2), i, 0.28 if i % 2 == 0 else 0.2, pan=-0.4)
+    for _ in range(int(seg / 11)):
+        m = int(0.5 * SR)
+        s = passa_banda(ruido(m, int(rng.integers(0, 10 ** 6)), False), 3000, 2000) * np.hanning(m)
+        f.por(np.stack([s, s], 1), rng.uniform(0, seg), 0.15, pan=rng.uniform(-0.5, 0.5))
+    ton = midi("D3") if v % 2 == 0 else midi("A2")
+    prog = [(0, "m7"), (5, "m7"), (-2, "M7"), (-5, "7")]
+    comp = 4 * 60 / 56
+    esc = escala(ton + 12, "dorico", 0, 19)
+    t, k = 0.0, 0
+    while t < seg - 0.1:
+        r, tp = prog[k % len(prog)]
+        for nn in acorde(ton + r, tp):
+            f.por(piano(hz(nn), comp, 0.3), t + rng.normal(0, 0.01), 0.12)
+        for i, m in enumerate(melodia(rng, esc, 4, ton + 19, pausa=0.55)):
+            if m:
+                f.por(piano(hz(m + 12), 2.5, 0.4), t + i * comp / 4, 0.16, pan=0.2)
+        t += comp
+        k += 1
+    return f.fechar({"seg": 2.2, "molhado": 0.3})
+
+
+def c_loucura(seg, rng, v):
+    """Loucura (Cthulhu): a Sanidade indo embora. Uma valsa de caixinha que desafina, sussurros e teremim."""
+    f = Faixa(seg)
+    n = int((seg + 2) * SR)
+    f.camada(passa_banda(ruido(n, 160 + v), 2500, 1200) * (lfo_lento(n, 161, 1.5, 0.0) ** 3)[:, None] * 0.25)
+    ton = midi("C3") if v % 2 == 0 else midi("F3")
+    b = 60 / 84
+    comp = 3 * b
+    prog = [(0, "M"), (6, "M"), (1, "m"), (-1, "dim")]
+    t, k = 0.0, 0
+    while t < seg - 0.05:
+        r, tp = prog[k % len(prog)]
+        notas = acorde(ton + r, tp)
+        desafina = 1 + 0.03 * np.sin(k * 1.7)
+        f.por(_caixinha(hz(notas[0]) * desafina, 2.0), t, 0.35)
+        for i in (1, 2):
+            for nn in notas[1:]:
+                f.por(_caixinha(hz(nn + 12) * desafina * (1 + rng.normal(0, 0.01)), 1.2), t + i * b, 0.18)
+        if rng.random() < 0.3:
+            f.por(teremim(hz(ton + 24 + int(rng.integers(0, 12))), 3, 0.6), t, 0.2, pan=rng.uniform(-0.8, 0.8))
+        t += comp
+        k += 1
+    x = f.fechar({"seg": 5.0, "molhado": 0.55})
+    m = len(x)                                            # tudo oscila (como fita derretendo)
+    idx = np.arange(m) + (0.004 * SR) * np.sin(2 * np.pi * 0.25 * np.arange(m) / SR)
+    return np.stack([np.interp(idx, np.arange(m), x[:, c], period=m) for c in range(2)], 1)
+
+
+def c_mar(seg, rng, v):
+    """Mar (Cthulhu): ondas, o casco que range, a sirene de nevoeiro e algo grande cantando no fundo."""
+    f = Faixa(seg)
+    f.camada(ambiente_loop(lambda n: ondas(n, 170 + v, periodo=8 + v), seg) * 0.55)
+    t = 6.0
+    while t < seg - 8:
+        m = int(4 * SR)
+        s = aditivo(hz(midi("A1")), m, [(1, 1), (2, 0.5), (3, 0.3)]) * adsr(m, 0.6, 0.3, 0.8, 1.5)
+        f.por(np.stack([s, s], 1), t, 0.1, pan=rng.uniform(-0.5, 0.5))
+        t += rng.uniform(25, 40)
+    for _ in range(int(seg / 7)):
+        m = int(1.2 * SR)
+        fr = rng.uniform(180, 320) * (1 + 0.2 * np.sin(np.linspace(0, 3, m)))
+        s = passa_banda(np.sign(np.sin(2 * np.pi * np.cumsum(fr) / SR)) * 0.3, 900, 500) * np.hanning(m)
+        f.por(np.stack([s, s], 1), rng.uniform(0, seg), 0.1, pan=rng.uniform(-0.7, 0.7))
+    t = 10.0
+    while t < seg - 10:
+        f.por(coro(hz(midi("D2") + int(rng.choice([0, 1, 6]))), 7, "u", vozes=3, a=3, r=3), t, 0.06)
+        t += rng.uniform(20, 30)
+    return f.fechar({"seg": 4.0, "molhado": 0.4, "brilho": 3000})
+
+
+def c_revelacao(seg, rng, v):
+    """Revelação (Cthulhu): o mistério se mostra. Ondas de coro e metais que crescem e caem, com tambor."""
+    f = Faixa(seg)
+    ton = midi("C2") if v % 2 == 0 else midi("E2")
+    ciclo = 24.0
+    t = 0.0
+    while t < seg - 0.1:
+        for nn in (ton + 12, ton + 13, ton + 19, ton + 24):
+            f.por(coro(hz(nn), ciclo * 0.8, "a", vozes=5, a=ciclo * 0.6, r=ciclo * 0.2), t, 0.06)
+        f.por(metais(hz(ton), ciclo * 0.8, 0.8, a=ciclo * 0.6, r=2), t, 0.15)
+        for i in range(8):
+            f.por(tambor(70, 35, 1.5, 0.3, i), t + ciclo * 0.6 + i * 0.4, 0.15 + 0.08 * i)
+        f.por(sino(hz(ton + 36)), t + ciclo * 0.8, 0.3)
+        t += ciclo
+    return f.fechar({"seg": 7.0, "molhado": 0.55, "brilho": 2800})
+
+
 CLIMAS = {"calmo": c_calmo, "misterio": c_misterio, "tensao": c_tensao, "medo": c_medo, "combate": c_combate,
           "triste": c_triste, "natureza": c_natureza, "cidade": c_cidade, "sagrado": c_sagrado, "elisio": c_elisio,
-          "umbra": c_umbra, "ritual": c_ritual, "horror": c_horror, "investigacao": c_investigacao}
+          "umbra": c_umbra, "ritual": c_ritual, "horror": c_horror, "investigacao": c_investigacao,
+          "taverna": c_taverna, "viagem": c_viagem, "vitoria": c_vitoria, "chefe": c_chefe, "masmorra": c_masmorra,
+          "estudo": c_estudo, "prova": c_prova, "cacada": c_cacada, "frenesi": c_frenesi, "boate": c_boate,
+          "refugio": c_refugio, "caern": c_caern, "furia": c_furia, "perseguicao": c_perseguicao, "wyrm": c_wyrm,
+          "biblioteca": c_biblioteca, "loucura": c_loucura, "mar": c_mar, "revelacao": c_revelacao}
+
+# ================================================================ a cara de cada jogo
+
+_piano, _pad, _caixinha = piano, pad, caixinha
+AMBIENTES = ("natureza", "cidade", "mar", "masmorra", "biblioteca")
+
+
+def _somar(a, b, ga=1.0, gb=1.0):
+    out = np.zeros((max(len(a), len(b)), 2))
+    out[:len(a)] += a * ga
+    out[:len(b)] += b * gb
+    return out
+
+
+def _bloco(pedacos, seg):
+    """Camada extra do estilo, montada numa Faixa (dá a volta sem emenda)."""
+    f = Faixa(seg)
+    for som, quando, vol, pan in pedacos:
+        f.por(som, quando, vol, pan)
+    return f.fechar()
+
+
+def extra_pulso(seg, rng, clima):          # Vampiro: o pulso eletrônico da noite urbana
+    if clima not in ("cidade", "combate", "cacada", "tensao"):
+        return None
+    b = 60 / (128 if clima == "combate" else 100)
+    ped = []
+    for i in range(int(seg / b)):
+        ped.append((bumbo(), i * b, 0.2 if clima == "tensao" else 0.35, 0))
+        if clima != "tensao":
+            ped.append((chimbal(i, aberto=i % 2 == 1), i * b + b / 2, 0.25, 0.3))
+    return _bloco(ped, seg)
+
+
+def extra_tribal(seg, rng, clima):         # Lobisomem: tambores de pele e uivos ao longe
+    ped = []
+    if clima in ("combate", "tensao", "ritual", "perseguicao", "natureza"):
+        b = 60 / (92 if clima in ("tensao", "natureza") else 120)
+        for i in range(int(seg / (b / 2))):
+            if i % 8 in (0, 3, 6) and (clima != "natureza" or (i // 32) % 2):
+                ped.append((tambor(80 if i % 8 == 0 else 110, 42, 0.7, 0.45, i), i * b / 2,
+                            0.3 if i % 8 == 0 else 0.18, 0.3 * (1 if i % 2 else -1)))
+    if clima in ("natureza", "umbra", "medo", "caern", "calmo", "triste"):
+        t = rng.uniform(10, 30)
+        while t < seg - 5:
+            ped.append((uivo(rng.uniform(3, 5), int(t)), t, 0.25, rng.uniform(-0.8, 0.8)))
+            t += rng.uniform(35, 70)
+    return _bloco(ped, seg) if ped else None
+
+
+def extra_vinil(seg, rng, clima):          # Cthulhu: tudo soa como um disco de 1920
+    if clima in ("natureza", "mar", "biblioteca"):
+        return None
+    return ambiente_loop(lambda n: chiado_vinil(n, 200 + int(rng.integers(0, 1000))), seg)
+
+
+def extra_marcha(seg, rng, clima):         # Mighty Blade: caixa de marcha nas lutas e na estrada
+    if clima not in ("combate", "chefe", "viagem", "tensao", "vitoria"):
+        return None
+    b = 60 / (96 if clima in ("viagem", "tensao") else 120)
+    ped = []
+    for i in range(int(seg / (b / 2))):
+        if clima == "tensao" and (i // 16) % 2 == 0:
+            continue
+        if i % 2 == 0 or i % 8 == 7:
+            ped.append((caixa(i, 0.8 if i % 4 == 0 else 0.5), i * b / 2, 0.3, 0.15))
+    return _bloco(ped, seg)
+
+
+def extra_burburinho(seg, rng, clima):     # D&D: gente conversando nas cidades
+    if clima != "cidade":
+        return None
+    return ambiente_loop(lambda n: murmurio(n, 300 + int(rng.integers(0, 1000))), seg)
+
+
+def extra_relogio(seg, rng, clima):        # Edital: o relógio da prova
+    if clima not in ("tensao", "misterio", "combate"):
+        return None
+    return _bloco([(tique(i % 2), i, 0.2, 0.4) for i in range(int(seg))], seg)
+
+
+def _pad_orgao(f, dur, brilho=0.7, vozes=3, a=1.8, r=2.2, vib=0.002):
+    return _somar(_pad(f, dur, brilho * 0.8, vozes, a, r, vib), orgao(f, dur, min(a, 1.0), r), 0.6, 0.5)
+
+
+def _pad_lobo(f, dur, brilho=0.7, vozes=3, a=1.8, r=2.2, vib=0.002):
+    return _pad(f, dur, brilho * 0.55, vozes, a, r, vib * 2)
+
+
+def _pad_desafinado(f, dur, brilho=0.7, vozes=3, a=1.8, r=2.2, vib=0.002):
+    return _somar(_pad(f, dur, brilho, vozes, a, r, vib), _pad(f * 1.029, dur, brilho * 0.7, 2, a, r, vib * 3), 1.0, 0.3)
+
+
+def _pad_metais(f, dur, brilho=0.7, vozes=3, a=1.8, r=2.2, vib=0.002):
+    return _somar(_pad(f, dur, brilho * 1.2, 2, a, r, vib), metais(f, dur, min(1.0, brilho * 1.3), max(0.2, a * 0.5), r), 0.6, 0.6)
+
+
+def _pad_cordas(f, dur, brilho=0.7, vozes=3, a=1.8, r=2.2, vib=0.002):
+    return _pad(f, dur, brilho * 1.15, 4, a, r, max(vib, 0.004))
+
+
+def _pad_claro(f, dur, brilho=0.7, vozes=3, a=1.8, r=2.2, vib=0.002):
+    return _pad(f, dur, brilho * 1.25, vozes, a, r, vib)
+
+
+ESTILOS = {
+    "vampiro": {"transpor": -2, "rev": (1.3, 1.15), "extra": extra_pulso, "pad": _pad_orgao,
+                "piano": lambda f, dur=3.0, vel=0.8: _somar(_piano(f, dur * 1.3, vel), _piano(f / 2, dur, vel * 0.6), 0.8, 0.35),
+                "caixinha": lambda f, dur=2.5: cravo(f, min(dur, 1.8), 0.5) * 1.3},
+    "lobisomem": {"transpor": -3, "rev": (1.1, 1.0), "extra": extra_tribal, "pad": _pad_lobo,
+                  "piano": lambda f, dur=3.0, vel=0.8: flauta(f if f > 180 else f * 2, min(dur, 2.4), vel) * 1.3,
+                  "caixinha": lambda f, dur=2.5: harpa(f / 2, dur, 0.6)},
+    "cthulhu": {"transpor": 0, "rev": (1.3, 1.2), "extra": extra_vinil, "pad": _pad_desafinado,
+                "piano": lambda f, dur=3.0, vel=0.8: passa_baixa(_somar(_piano(f * 1.0045, dur, vel), _piano(f * 0.9955, dur, vel), 0.55, 0.55), 3800, 1),
+                "caixinha": lambda f, dur=2.5: teremim(f / 2, dur, 0.7)},
+    "mightyblade": {"transpor": 2, "rev": (0.9, 0.9), "extra": extra_marcha, "pad": _pad_metais,
+                    "piano": lambda f, dur=3.0, vel=0.8: cravo(f, min(dur, 2.2), 0.3) * 1.7,
+                    "caixinha": lambda f, dur=2.5: harpa(f, dur, 0.7)},
+    "dnd": {"transpor": 0, "rev": (1.0, 1.0), "extra": extra_burburinho, "pad": _pad_cordas,
+            "piano": lambda f, dur=3.0, vel=0.8: harpa(f, min(dur, 3.0), vel) * 1.1,
+            "caixinha": lambda f, dur=2.5: flauta(f, min(dur, 1.4), 0.7)},
+    "edital": {"transpor": 3, "rev": (1.0, 0.95), "extra": extra_relogio, "pad": _pad_claro,
+               "piano": lambda f, dur=3.0, vel=0.8: _somar(_piano(f, dur, vel), _caixinha(f * 2, min(dur, 2.0)), 0.6, 0.3)},
+}
+VARIA = (0, 0, 3, -2)                      # as faixas 3 e 4 de cada clima: outra semente e outra tonalidade
+
+
+def aplicar_estilo(nome):
+    """Troca os instrumentos das receitas pelos do jogo (as receitas chamam piano, pad e caixinha pelo nome)."""
+    global piano, pad, caixinha
+    e = ESTILOS.get((nome or "").lower(), {})
+    piano, pad, caixinha = e.get("piano", _piano), e.get("pad", _pad), e.get("caixinha", _caixinha)
+    REV[0], REV[1] = e.get("rev", (1.0, 1.0))
+    return e
+
 
 
 # ================================================================ linha de comando
 
-def compor(clima, v, segundos, semente):
+def compor(clima, v, segundos, semente, estilo=None):
     CACHE.clear()
-    rng = np.random.default_rng(semente)
-    x = CLIMAS[clima](segundos, rng, v)
-    return normalizar(x, rms_alvo=0.075 if clima in ("natureza", "cidade") else 0.1)
+    e = aplicar_estilo(estilo if estilo is not None else getattr(sistema, "ID", ""))
+    TRANSP[0] = e.get("transpor", 0) + VARIA[v % len(VARIA)]
+    try:
+        rng = np.random.default_rng(semente)
+        x = CLIMAS[clima](segundos, rng, v)
+        extra = e.get("extra")
+        camada = extra(segundos, rng, clima) if extra else None
+        if camada is not None:
+            k = min(len(x), len(camada))
+            ganho = np.sqrt((x ** 2).mean()) / (np.sqrt((camada ** 2).mean()) + 1e-9) * 0.35
+            x = x[:k] + camada[:k] * ganho
+    finally:
+        TRANSP[0] = 0
+    return normalizar(x, rms_alvo=0.075 if clima in AMBIENTES else 0.1)
 
 
 def main():
@@ -852,7 +1618,7 @@ def main():
         sys.stdout.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(description="Compõe a trilha sonora da mesa (MP3 em ferramentas/trilha/<clima>/)")
     p.add_argument("climas", nargs="*", help="só estes climas (padrão: todos)")
-    p.add_argument("--faixas", type=int, default=2)
+    p.add_argument("--faixas", type=int, default=4)
     p.add_argument("--segundos", type=float, default=150)
     p.add_argument("--refazer", action="store_true", help="compõe de novo (outras melodias) por cima das compostas")
     p.add_argument("--apagar", action="store_true", help="apaga só as faixas compostas por este script")
@@ -878,7 +1644,7 @@ def main():
             semente = random.randrange(10 ** 9) if a.refazer else (hash(c) % 10 ** 6) * 10 + v
             x = compor(c, v, a.segundos, semente)
             tmp = arq.with_suffix(".tmp.mp3")
-            sf.write(str(tmp), x, SR, format="MP3", subtype="MPEG_LAYER_III")
+            sf.write(str(tmp), x, SR, format="MP3", subtype="MPEG_LAYER_III", compression_level=0.6)
             tmp.replace(arq)
             print(f"composta: {arq.relative_to(AQUI)}  ({a.segundos:.0f} s, {arq.stat().st_size // 1024} KB, "
                   f"{time.time() - ini:.0f} s para compor)")

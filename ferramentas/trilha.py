@@ -63,6 +63,8 @@ def ler_config():
         cfg.update(json.loads(CONFIG.read_text(encoding="utf-8")))
     except (OSError, ValueError):
         pass
+    # climas novos do jogo ganham a reserva padrão mesmo que o config.json seja de antes deles
+    cfg["reserva"] = {**sistema.RESERVA_TRILHA, **(cfg.get("reserva") or {})}
     return cfg
 
 

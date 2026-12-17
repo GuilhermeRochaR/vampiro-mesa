@@ -3,6 +3,7 @@
     "allow": [
       "Bash(py -3.12 ferramentas/rolar.py:*)",
       "Bash(py -3.12 ferramentas/trilha.py:*)",
+      "Bash(py -3.12 ferramentas/cena.py:*)",
       "Bash(py -3.12 ferramentas/anotar.py:*)",
       "Bash(py -3.12 ferramentas/combate.py:*)",
       "Bash(py -3.12 ferramentas/itens.py:*)",

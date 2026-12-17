@@ -12,7 +12,15 @@ Uso (Narrador):
   py -3.12 ferramentas/itens.py mover "Marcus" "Seu Raimundo" "Faca de caça"  # de um dono para outro (NPC também)
   py -3.12 ferramentas/itens.py --listar                                    # todos
   py -3.12 ferramentas/itens.py --listar --de "Marcus"
+  py -3.12 ferramentas/itens.py dar "Marcus" "Faca" --explica "ataque corpo a corpo, 1d4 perfurante; dá para arremessar"
+  py -3.12 ferramentas/itens.py largar "Marcus" "Faca de caça" --onde "beco atrás do bar"   # fica no chão da cena
+  py -3.12 ferramentas/itens.py pegar "Bia" "Faca de caça"                  # alguém pega o que estava no chão
+  py -3.12 ferramentas/itens.py explicar "Marcus" "Faca de caça" "o que é, como se usa, o que significa"
 O nome do item pode ser trocado pelo id que aparece em --listar.
+
+Cada item guarda também a explicação (explica: o que é, como se usa nas regras, o que significa na história),
+a arte dele (img: campanha/itens-arte/<img>.jpg) e o prompt da arte. Tudo isso vai junto com o item quando ele
+muda de dono (dar, roubar, largar e outro pegar), inclusive quando só parte da pilha passa adiante.
 """
 import argparse
 import json
@@ -27,6 +35,8 @@ import unicodedata
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 ARQUIVO = RAIZ / "campanha" / "itens.json"
 MAX_ITENS = 800
+CHAO = "chão"            # dono dos itens largados na cena: ficam lá (com a arte) até alguém pegar
+HERDADOS = ("explica", "img", "prompt")     # o que vai junto quando o item muda de dono
 
 
 def normalizar(s):
@@ -66,7 +76,8 @@ def achar(itens, dono, item):
     return None
 
 
-def dar(dono, nome, desc="", qtd=1, por="Narrador"):
+def dar(dono, nome, desc="", qtd=1, por="Narrador", explica="", herdar=None):
+    """Dá o item (ou soma à pilha que o dono já tem). herdar: o item de onde ele veio (a explicação e a arte vêm junto)."""
     dono, nome = str(dono or "").strip()[:60], str(nome or "").strip()[:80]
     if not dono or not nome:
         return None
@@ -81,6 +92,11 @@ def dar(dono, nome, desc="", qtd=1, por="Narrador"):
         it = {"id": secrets.token_hex(4), "nome": nome, "desc": str(desc or "").strip()[:400], "qtd": qtd,
               "dono": dono, "por": por, "hora": time.strftime("%Y-%m-%d %H:%M")}
         itens.append(it)
+    if explica:
+        it["explica"] = str(explica).strip()[:600]
+    for k in HERDADOS:                     # a pilha que já existia fica com a arte dela; só completa o que faltar
+        if herdar and herdar.get(k) and not it.get(k):
+            it[k] = herdar[k]
     gravar(itens)
     return it
 
@@ -116,10 +132,41 @@ def mover(de, para, item, qtd=None):
         return it
     it["qtd"] = total - qtd
     gravar(itens)
-    return dar(para, it["nome"], it.get("desc", ""), qtd, it.get("por", "Narrador"))
+    return dar(para, it["nome"], it.get("desc", ""), qtd, it.get("por", "Narrador"), herdar=it)
 
 
-def editar(ident, nome=None, desc=None, qtd=None):
+def largar(dono, item, qtd=None, onde=""):
+    """O item fica no chão da cena (dono "chão"), com a arte e tudo, até alguém pegar."""
+    it = mover(dono, CHAO, item, qtd)
+    if it and onde:
+        it = atualizar(it["id"], onde=str(onde).strip()[:120]) or it
+    return it
+
+
+def pegar(quem, item, qtd=None):
+    """Alguém pega um item que estava no chão."""
+    it = mover(CHAO, quem, item, qtd)
+    if it:
+        it = atualizar(it["id"], onde=None) or it
+    return it
+
+
+def atualizar(ident, **campos):
+    """Muda só esses campos do item (None apaga o campo). Devolve o item, ou None se ele não existe mais."""
+    itens = ler()
+    for it in itens:
+        if it.get("id") == ident:
+            for k, v in campos.items():
+                if v is None:
+                    it.pop(k, None)
+                else:
+                    it[k] = v
+            gravar(itens)
+            return it
+    return None
+
+
+def editar(ident, nome=None, desc=None, qtd=None, explica=None):
     itens = ler()
     for it in itens:
         if it.get("id") == ident:
@@ -129,6 +176,8 @@ def editar(ident, nome=None, desc=None, qtd=None):
                 it["desc"] = str(desc).strip()[:400]
             if qtd is not None:
                 it["qtd"] = max(1, min(999, int(qtd)))
+            if explica is not None:
+                it["explica"] = str(explica).strip()[:600]
             gravar(itens)
             return it
     return None
@@ -143,9 +192,11 @@ def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(description="Itens dos personagens (aba Notas → Itens da interface)")
-    p.add_argument("acao", nargs="?", choices=["dar", "tirar", "mover"])
+    p.add_argument("acao", nargs="?", choices=["dar", "tirar", "mover", "largar", "pegar", "explicar"])
     p.add_argument("args", nargs="*")
     p.add_argument("--desc", default="")
+    p.add_argument("--explica", default="", help="o que é, como se usa nas regras, o que significa na história")
+    p.add_argument("--onde", default="", help="largar: onde o item ficou")
     p.add_argument("--qtd", type=int, default=None)
     p.add_argument("--tudo", action="store_true")
     p.add_argument("--listar", action="store_true")
@@ -155,12 +206,14 @@ def main():
         for it in ler():
             if a.de and not mesmo_dono(it.get("dono"), a.de):
                 continue
-            print(f"[{it.get('id')}] {it.get('dono')}: {texto_item(it)}" + (f" — {it['desc']}" if it.get("desc") else ""))
+            onde = f" ({it['onde']})" if it.get("onde") else ""
+            print(f"[{it.get('id')}] {it.get('dono')}{onde}: {texto_item(it)}" + (f" — {it['desc']}" if it.get("desc") else "")
+                  + (" [sem explicação]" if not it.get("explica") else ""))
         return
     if a.acao == "dar":
         if len(a.args) < 2:
             sys.exit('Uso: itens.py dar "Dono" "Item" [--desc ...] [--qtd N]')
-        it = dar(a.args[0], a.args[1], a.desc, a.qtd or 1)
+        it = dar(a.args[0], a.args[1], a.desc, a.qtd or 1, explica=a.explica)
         print(f"{a.args[0]} recebeu {a.args[1]}" + (f" ×{a.qtd}" if a.qtd and a.qtd > 1 else "") + f" (agora: {texto_item(it)}).")
     elif a.acao == "tirar":
         if len(a.args) < 2:
@@ -175,6 +228,28 @@ def main():
         print(f"{a.args[2]} passou de {a.args[0]} para {a.args[1]}." if it
               else f"{a.args[0]} não tem '{a.args[2]}' (veja --listar).")
         return 0 if it else 1
+    elif a.acao == "largar":
+        if len(a.args) < 2:
+            sys.exit('Uso: itens.py largar "Dono" "Item" [--qtd N] [--onde "lugar"]')
+        it = largar(a.args[0], a.args[1], a.qtd, a.onde)
+        print(f"{a.args[1]} ficou no chão" + (f" ({a.onde})" if a.onde else "") + "." if it
+              else f"{a.args[0]} não tem '{a.args[1]}' (veja --listar).")
+        return 0 if it else 1
+    elif a.acao == "pegar":
+        if len(a.args) < 2:
+            sys.exit('Uso: itens.py pegar "Quem" "Item" [--qtd N]')
+        it = pegar(a.args[0], a.args[1], a.qtd)
+        print(f"{a.args[0]} pegou {a.args[1]}." if it else f"Não há '{a.args[1]}' no chão (veja --listar --de chão).")
+        return 0 if it else 1
+    elif a.acao == "explicar":
+        if len(a.args) < 3:
+            sys.exit('Uso: itens.py explicar "Dono" "Item" "explicação"')
+        it = achar(ler(), a.args[0], a.args[1])
+        if not it:
+            print(f"{a.args[0]} não tem '{a.args[1]}' (veja --listar).")
+            return 1
+        editar(it["id"], explica=a.args[2])
+        print(f"Explicação de {it['nome']} guardada.")
     return 0
 
 

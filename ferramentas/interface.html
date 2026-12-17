@@ -6,6 +6,7 @@
 <meta name="theme-color" content="%%COR_TEMA%%">
 <meta name="format-detection" content="telephone=no">
 <title>%%MESA%%</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="%%FONTES%%" rel="stylesheet">
 <style>
@@ -174,6 +175,7 @@ details .txt { white-space: pre-wrap; font-size: 14.5px; color: var(--suave); ma
 .vazio { color: var(--fraco); font-style: italic; }
 #ficha [data-dica] { cursor: help; }
 #ficha [data-dica]:hover { color: #fff; }
+#dica.larga { max-width: 440px; font-size: 13.5px; }
 #dica {
   position: fixed; z-index: 20; max-width: 320px; pointer-events: none; opacity: 0; transition: opacity .12s;
   background: #241d1f; color: var(--texto); border: 1px solid #4a3a3d; border-left: 3px solid var(--ouro);
@@ -617,6 +619,26 @@ body.sem-ilustra .ilustra { display: none; }
 .item-card.nova { animation: brilho 2.2s ease-out; }
 .item-card .nome { font-size: 16.5px; font-weight: 600; } .item-card .nome b { font-family: var(--mono); font-size: 13px; color: var(--ouro); margin-left: 6px; }
 .item-card .desc { color: var(--suave); font-size: 14.5px; margin-top: 2px; white-space: pre-wrap; word-break: break-word; }
+/* arte do item: miniatura à esquerda; aberto, a arte grande, a explicação e o regerar */
+.item-card.com-arte, .item-card:has(.mini) { padding-left: 62px; min-height: 58px; }
+.item-card .mini { position: absolute; left: 9px; top: 9px; width: 44px; height: 44px; border-radius: 7px; object-fit: cover;
+  border: 1px solid var(--linha); background: #0006; display: grid; place-items: center; font-size: 18px; }
+.item-card:not(.fechada) .mini { display: none; }
+.item-card:not(.fechada):has(.mini) { padding-left: 11px; }
+.item-card.fechada { padding-right: 54px; }
+.item-card .info { position: absolute; right: 30px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; border-radius: 50%;
+  border: 1px solid var(--fraco); color: var(--suave); font: italic 600 12px/16px Georgia, serif; text-align: center; cursor: help; }
+.item-card .info:hover, .item-card .info.tocado { border-color: var(--ouro); color: var(--ouro); }
+.item-card:not(.fechada) .info { top: 10px; right: 10px; transform: none; }
+.item-card.fechada .item-aberto { display: none; }
+.item-card .item-aberto .explica { margin-top: 6px; font-size: 14px; line-height: 1.45; border-left: 2px solid var(--ouro); padding-left: 8px; white-space: pre-wrap; }
+.item-card .arte-grande { display: block; width: 100%; max-width: 260px; aspect-ratio: 1; object-fit: cover; margin: 8px auto 0; border-radius: 8px;
+  border: 1px solid var(--linha); cursor: zoom-in; }
+.item-card .arte-linha { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-top: 6px; font-family: var(--mono); font-size: 11.5px; color: var(--fraco); }
+.item-card .arte-linha a { cursor: pointer; color: var(--suave); }
+.item-card .arte-linha textarea { width: 100%; font-size: 13px; }
+.item-card .arte-linha .meta { width: 100%; }
+.item-card .erro-arte { color: #e08a7a; width: 100%; }
 .item-card .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; font-family: var(--mono); font-size: 11.5px; color: var(--fraco); }
 .item-card .meta span { flex: 1; }
 .item-card .meta a { cursor: pointer; color: var(--suave); padding: 0 2px; } .item-card .meta a:hover { color: var(--texto); } .item-card .meta a.sim { color: var(--sangue-vivo); }
@@ -1434,6 +1456,12 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
             <option value="sempre">Em toda resposta do Narrador</option>
             <option value="cenas">Só em cenas novas e momentos marcantes</option>
           </select></label>
+        <label class="campo">Arte dos itens (aba Notas → Itens)
+          <select id="cfgArteItens">
+            <option value="auto">Automática: cada item novo ganha a sua arte</option>
+            <option value="manual">Só quando eu tocar em "gerar arte" no item</option>
+            <option value="nao">Desligada</option>
+          </select></label>
       </div>
     </details>
 
@@ -1937,7 +1965,7 @@ async function abrirConfig() {
   $("#cfgMicPC").checked = c.microfone_pc !== false;
   $("#cfgIlustra").checked = !!c.ilustracoes;
   $("#cfgGerador").value = c.gerador_imagens || "pollinations"; $("#cfgEstiloDesenho").value = c.estilo_desenho || "pontilhismo";
-  $("#cfgFreqImg").value = c.frequencia_imagens || "cenas"; $("#cfgQualidadeImg").value = c.qualidade_imagens || "medium";
+  $("#cfgFreqImg").value = c.frequencia_imagens || "cenas"; $("#cfgArteItens").value = c.arte_itens || "auto"; $("#cfgQualidadeImg").value = c.qualidade_imagens || "medium";
   $("#cfgChaveOpenaiImg").value = "";
   $("#notaChaveOpenaiImg").textContent = c.tem_chave_openai ? "Chave já salva. Deixe em branco para manter a atual." : "Crie a chave em platform.openai.com → API keys.";
   trocarGerador();
@@ -2052,6 +2080,7 @@ $("#formConfig").addEventListener("submit", async e => {
     chave_openai_img: $("#cfgChaveOpenaiImg").value.trim(),
     estilo_desenho: $("#cfgEstiloDesenho").value,
     frequencia_imagens: $("#cfgFreqImg").value,
+    arte_itens: $("#cfgArteItens").value,
     trilha_no_pc: $("#cfgTrilhaPC").checked,
     provedor: $("#cfgProvedor").value,
     modelo_claude: $("#cfgModeloClaude").value,
@@ -2091,8 +2120,33 @@ const D = (chave, extra) => {
   const t = [GLOSSARIO[chave], extra].filter(Boolean).join("\n\n");
   return t ? ` data-dica="${attr(t)}"` : "";
 };
+/* L: a explicação vem do livro da mesa (magia, característica de classe, talento, poder), buscada quando o mouse passa
+   (ou no toque) e guardada. Enquanto não chega (ou sem verbete), vale o glossário + o que a ficha diz (extra). */
+const L = (termo, tipo, extra) => ` data-livro="${attr(termo)}"${tipo ? ` data-livro-tipo="${attr(tipo)}"` : ""}${
+  D(termo, extra) || ` data-dica="${attr(extra || termo)}"`}`;
+const LIVRO = {};
+function carregarLivro(alvo) {
+  if (!alvo || !alvo.dataset.livro || alvo.dataset.livroOk) return Promise.resolve(false);
+  const termo = alvo.dataset.livro, tipo = alvo.dataset.livroTipo || "", k = tipo + "|" + termo;
+  LIVRO[k] = LIVRO[k] || api("/api/livro?termo=" + encodeURIComponent(termo) + "&tipo=" + encodeURIComponent(tipo))
+    .then(r => r.json()).catch(() => ({}));
+  return LIVRO[k].then(j => {
+    if (alvo.dataset.livroOk) return false;
+    alvo.dataset.livroOk = "1";
+    if (!j || !j.texto) return false;
+    const base = alvo.dataset.dica || "", gl = GLOSSARIO[termo] || "";
+    const ficha = base.replace(gl, "").trim();
+    const fonte = j.pagina ? ` (${j.fonte && j.fonte !== "livro.txt" ? j.fonte.replace(/^livro-?|\.txt$/g, "") + ", " : ""}p. ${j.pagina})` : "";
+    alvo.dataset.dica = j.texto + fonte + (ficha && ficha !== termo && !j.texto.includes(ficha) ? "\n\nNa sua ficha: " + ficha : "");
+    return true;
+  });
+}
+/* os termos de regra dentro dos textos da ficha (efeitos, notas das magias) ganham a explicação própria */
+function marcarTermosFicha(el) {
+  el.querySelectorAll(".efeito, .magia .suave, .mg-efeito, .mg-etqs").forEach(n => marcarTermos(n));
+}
 function grupoHtml(grupos, chave) {
-  return `<div class="grade">${grupos.map(g => `<div><h4>${esc(g.grupo)}</h4>${g.itens.map(it =>
+  return `<div class="grade">${grupos.map(g => `<div><h4${D(g.grupo)}>${esc(g.grupo)}</h4>${g.itens.map(it =>
     `<div class="carac ${it.valor ? "" : "zero"}" data-k="${chave}:${attr(it.nome)}" data-v="${it.valor}"${D(it.nome, it.nota)}>
        <span class="n">${esc(it.nome)}</span>${pontos(it.valor)}</div>`).join("")}</div>`).join("")}</div>`;
 }
@@ -2123,6 +2177,7 @@ function render(f, cena) {
     anterior = {}; return;
   }
   el.innerHTML = '<div id="cartaoVisual"></div>' + fichaHtml(f, cena) + '<div class="dica-toque">Toque em qualquer item para ver o que ele significa.</div>';   /* sistema.js */
+  marcarTermosFicha(el);
   VISUALP.montar(f.arquivo);
   const alt = $("#altZeros");
   if (alt) alt.addEventListener("click", () => {
@@ -2373,7 +2428,7 @@ const notasAbertas = new Set(), itensAbertos = new Set();   /* o que você abriu
 function abreFecha(c, id, abertos) {
   c.classList.toggle("fechada", !abertos.has(id));
   c.addEventListener("click", e => {
-    if (e.target.closest("a, input, textarea, select, button") || c.querySelector("textarea, input")) return;
+    if (e.target.closest("a, input, textarea, select, button, .info, .arte-grande") || c.querySelector("textarea, input")) return;
     if (getSelection && String(getSelection()).length) return;          /* estava selecionando texto para copiar */
     if (abertos.has(id)) abertos.delete(id); else abertos.add(id);
     c.classList.toggle("fechada", !abertos.has(id));
@@ -2470,20 +2525,45 @@ function renderItens(lista_, forcar) {
   if (!lista_.length) { el.innerHTML = '<div class="vazio" style="margin-top:14px">Nenhum item ainda.</div>'; return; }
   el.innerHTML = "";
   for (const it of [...lista_].reverse()) {
-    const c = document.createElement("div"); c.className = "item-card" + (novos.includes(it) ? " nova" : "");
-    c.innerHTML = `<div class="nome"></div><div class="desc"></div><div class="meta"><span>${it.por === "Narrador" ? "📜 do Narrador" : ""}</span>
-      ${GRUPO ? '<a data-op="dar">dar</a>' : ""}<a data-op="editar">editar</a><a data-op="descartar">descartar</a></div>`;
+    const c = document.createElement("div"); c.className = "item-card" + (novos.includes(it) ? " nova" : "") + (it.arte ? " com-arte" : "");
+    if (it.estado) arteEsperando.delete(it.id);          /* o servidor já respondeu (criando ou deu erro) */
+    const gerando = it.estado === "gerando" || arteEsperando.has(it.id), erro = (it.estado || "").startsWith("erro") ? it.estado.slice(6) : "";
+    const explica = it.explica || (it.estado === "explicando" ? "Preparando a explicação…" : "A explicação deste item está sendo preparada.");
+    c.innerHTML = `${it.arte ? `<img class="mini" alt="" src="${attr(it.arte)}">` : gerando ? '<span class="mini vazio-arte">⏳</span>' : ""}
+      <span class="info" role="button" tabindex="0" aria-label="O que é este item" data-dica="${attr(explica)}">i</span>
+      <div class="nome"></div><div class="desc"></div>
+      <div class="item-aberto">
+        ${it.explica ? `<div class="explica"></div>` : ""}
+        ${it.arte ? `<img class="arte-grande" alt="" src="${attr(it.arte)}" title="Abrir a imagem">` : ""}
+        <div class="arte-linha">${gerando ? "<span>⏳ Criando a arte do item… leva de 20 segundos a 2 minutos.</span>"
+          : `${erro ? `<span class="erro-arte">A arte não saiu: ${esc(erro)}</span>` : ""}<a data-op="arte">${it.arte ? "↻ regerar arte" : "🎨 gerar arte"}</a><a data-op="prompt">✎ prompt</a>`}</div>
+      </div>
+      <div class="meta"><span>${it.por === "Narrador" ? "📜 do Narrador" : ""}</span>
+      ${GRUPO ? '<a data-op="dar">dar</a>' : ""}<a data-op="editar">editar</a><a data-op="gastar" title="Usou ou gastou um (poção, munição, ração…)">gastar 1</a><a data-op="largar" title="Deixa no chão da cena: fica lá, com a arte, até alguém pegar">largar</a></div>`;
     c.querySelector(".nome").textContent = it.nome;
     if ((it.qtd || 1) > 1) { const b = document.createElement("b"); b.textContent = "×" + it.qtd; c.querySelector(".nome").appendChild(b); }
     c.querySelector(".desc").textContent = it.desc || ""; if (!it.desc) c.querySelector(".desc").remove();
+    if (it.explica) c.querySelector(".explica").textContent = it.explica;
+    if (!TOQUE.matches) c.querySelector(".nome").dataset.dica = explica;       /* no mouse: passar em cima do nome também explica */
+    const grande = c.querySelector(".arte-grande"); if (grande) grande.onclick = () => window.open(it.arte, "_blank");
     abreFecha(c, it.id, itensAbertos);
     const meta = c.querySelector(".meta");
-    meta.querySelector("[data-op=descartar]").onclick = e => {
-      const a = e.target;
-      if (a.dataset.conf !== "1") { a.dataset.conf = "1"; a.textContent = "descartar? sim"; a.classList.add("sim");
-        const nao = document.createElement("a"); nao.textContent = "não"; nao.onclick = () => renderItens(ultimosItens, true); a.after(nao); return; }
-      mexerItem({ acao: "descartar", id: it.id });
+    const pedirArte = prompt => { arteEsperando.add(it.id);
+      setTimeout(() => { if (arteEsperando.delete(it.id)) renderItens(ultimosItens, true); }, 8000);
+      mexerItem({ acao: "arte", id: it.id, prompt: prompt || "" }); };
+    const bArte = c.querySelector("[data-op=arte]"); if (bArte) bArte.onclick = () => pedirArte("");
+    const bPrompt = c.querySelector("[data-op=prompt]");
+    if (bPrompt) bPrompt.onclick = () => {
+      const linha = c.querySelector(".arte-linha"); linha.innerHTML = "";
+      const tx = document.createElement("textarea"); tx.rows = 3; tx.maxLength = 600; tx.value = it.prompt || "";
+      tx.placeholder = "Descreva a arte do item (em inglês sai melhor): material, forma, cores, detalhes. Ex.: an old brass key with a ruby";
+      const m2 = document.createElement("div"); m2.className = "meta"; m2.innerHTML = '<span></span><a data-op="gerar" class="sim">gerar com este prompt</a><a data-op="cancelar">cancelar</a>';
+      linha.append(tx, m2); tx.focus();
+      m2.querySelector("[data-op=gerar]").onclick = () => { if (tx.value.trim()) pedirArte(tx.value.trim()); };
+      m2.querySelector("[data-op=cancelar]").onclick = () => renderItens(ultimosItens, true);
     };
+    meta.querySelector("[data-op=gastar]").onclick = e => confirmarItem(e.target, (it.qtd || 1) > 1 ? "gastar 1? sim" : "gastar (acaba)? sim", () => mexerItem({ acao: "gastar", id: it.id }));
+    meta.querySelector("[data-op=largar]").onclick = e => confirmarItem(e.target, "largar no chão? sim", () => mexerItem({ acao: "largar", id: it.id }));
     meta.querySelector("[data-op=editar]").onclick = () => {
       c.classList.remove("fechada");
       c.innerHTML = ""; const n = document.createElement("input"); n.value = it.nome; n.maxLength = 80;
@@ -2511,6 +2591,12 @@ function renderItens(lista_, forcar) {
     };
     el.appendChild(c);
   }
+}
+const arteEsperando = new Set();      /* pediu a arte agora: mostra "criando" até o servidor confirmar */
+function confirmarItem(a, pergunta, fazer) {
+  if (a.dataset.conf !== "1") { a.dataset.conf = "1"; a.textContent = pergunta; a.classList.add("sim");
+    const nao = document.createElement("a"); nao.textContent = "não"; nao.onclick = () => renderItens(ultimosItens, true); a.after(nao); return; }
+  fazer();
 }
 async function mexerItem(dados) {
   const r = await postar("/api/itens", dados);
@@ -2606,9 +2692,12 @@ const dica = document.createElement("div"); dica.id = "dica"; document.body.appe
 document.addEventListener("mouseover", e => {
   if (TOQUE.matches) return;                      // no toque, a explicação abre com um toque (mais abaixo)
   const alvo = e.target.closest("[data-dica]");
-  if (!alvo || !alvo.dataset.dica) { dica.style.opacity = 0; return; }
-  dica.textContent = alvo.dataset.dica; dica.style.opacity = 1;
+  if (!alvo || !alvo.dataset.dica) { dica.style.opacity = 0; dicaSobre = null; return; }
+  dica.textContent = alvo.dataset.dica; dica.style.opacity = 1; dicaSobre = alvo;
+  dica.classList.toggle("larga", !!alvo.dataset.livro);
+  carregarLivro(alvo).then(mudou => { if (mudou && dicaSobre === alvo) dica.textContent = alvo.dataset.dica; });
 });
+let dicaSobre = null;
 document.addEventListener("mousemove", e => {
   if (dica.style.opacity !== "1") return;
   const r = dica.getBoundingClientRect();
@@ -3492,6 +3581,8 @@ document.addEventListener("click", e => {
   let titulo = (nomeEl ? nomeEl.textContent : [...alvo.childNodes].filter(x => x.nodeType === 3).map(x => x.textContent).join("")).trim();
   if (alvo.id === "cenaTopo" || titulo.length > 40 || alvo.dataset.dica.startsWith(titulo)) titulo = "";
   dica.innerHTML = (titulo ? `<b class="dica-tit">${esc(titulo)}</b>` : "") + esc(alvo.dataset.dica); dica.classList.add("folha"); dica.style.opacity = 1; dica.scrollTop = 0;
+  carregarLivro(alvo).then(mudou => { if (mudou && alvoDica === alvo)
+    dica.innerHTML = (titulo ? `<b class="dica-tit">${esc(titulo)}</b>` : "") + esc(alvo.dataset.dica); });
   requestAnimationFrame(() => dica.classList.add("visivel"));
 });
 document.addEventListener("scroll", e => { if (alvoDica && !(e.target.id === "dica")) esconderDica(); }, { capture: true, passive: true });

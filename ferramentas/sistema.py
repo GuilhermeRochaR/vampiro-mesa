@@ -54,9 +54,11 @@ VOCABULARIO = ("Vampiro: A Máscara, Narrador, Nosferatu, Camarilla, Membros, Fo
                "Pontos de Sangue, Ofuscação, Animalismo, Sabá, Anarquistas, Príncipe, Senhor, Cria, Besta, Frenesi.")
 
 # trilha sonora: climas (uma pasta cada em ferramentas/trilha/) e a reserva de quem estiver vazio
-CLIMAS = ("calmo", "misterio", "tensao", "medo", "combate", "triste", "natureza", "cidade", "sagrado", "elisio")
+CLIMAS = ("calmo", "misterio", "tensao", "medo", "combate", "triste", "natureza", "cidade", "sagrado", "elisio",
+          "cacada", "frenesi", "boate", "refugio")
 RESERVA_TRILHA = {"combate": "medo", "medo": "tensao", "tensao": "misterio", "elisio": "misterio",
-                  "sagrado": "triste", "cidade": "calmo", "natureza": "calmo"}
+                  "sagrado": "triste", "cidade": "calmo", "natureza": "calmo", "cacada": "tensao",
+                  "frenesi": "combate", "boate": "cidade", "refugio": "calmo"}
 CLIMA_INICIAL = "misterio"
 
 # criação de personagem conversando com o Narrador

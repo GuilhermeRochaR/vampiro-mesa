@@ -15,6 +15,10 @@ Pastas (e o que procurar):
   cidade    - rua à noite, centro histórico, ônibus, multidão             (busca: "city night ambience", "urban ambient")
   sagrado   - igreja, culto, hino, coral, órgão                           (busca: "church organ", "choir ambient")
   elisio    - corte vampírica, elegância, intriga política                (busca: "dark classical", "baroque strings")
+  cacada    - a caçada: seguir a presa pela noite, a fome                (busca: "dark stalking", "predator")
+  frenesi   - frenesi: a Besta solta, fúria ou terror vermelho           (busca: "dark aggressive", "frenzy")
+  boate     - boate, festa, rave, bar escuro (Rosa e Toreador)           (busca: "darkwave club", "gothic techno")
+  refugio   - o refúgio antes do sol, descanso, lembrança                (busca: "gothic piano", "rainy night")
 
 Trilha composta pelo Claude (já vem nas pastas, como "composta-<clima>-N.mp3"):
   py -3.12 ferramentas/compor_trilha.py --refazer         compõe de novo, com outras melodias
