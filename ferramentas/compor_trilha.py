@@ -1602,11 +1602,17 @@ def compor(clima, v, segundos, semente, estilo=None):
     try:
         rng = np.random.default_rng(semente)
         x = CLIMAS[clima](segundos, rng, v)
+        # o grave abaixo de ~45 Hz não sai em caixinha de PC nem de celular: só rouba volume do resto
+        x = passa_alta(x, 45, 2)
+        x = x - passa_baixa(x, 120, 2) * 0.5      # e o grave grosso pela metade: a música aparece no volume normal
         extra = e.get("extra")
         camada = extra(segundos, rng, clima) if extra else None
         if camada is not None:
             k = min(len(x), len(camada))
-            ganho = np.sqrt((x ** 2).mean()) / (np.sqrt((camada ** 2).mean()) + 1e-9) * 0.35
+            # a camada (chiado, burburinho, relógio) acompanha a parte que se ouve (acima de ~180 Hz), bem por baixo,
+            # para nunca cobrir a música numa faixa feita quase só de grave (medo, tensão)
+            audivel = np.sqrt((passa_alta(x, 180, 2) ** 2).mean())
+            ganho = audivel / (np.sqrt((camada ** 2).mean()) + 1e-9) * 0.18
             x = x[:k] + camada[:k] * ganho
     finally:
         TRANSP[0] = 0

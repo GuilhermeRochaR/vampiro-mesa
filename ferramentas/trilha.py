@@ -14,7 +14,8 @@ Uso:
   py -3.12 ferramentas/trilha.py --volume 0.2  # volume de 0 a 1 (fica salvo no config.json)
   py -3.12 ferramentas/trilha.py --listar      # mostra os climas e quantas faixas cada um tem
   py -3.12 ferramentas/trilha.py --estado      # o que está tocando agora
-  py -3.12 ferramentas/trilha.py --desligar    # fecha o tocador
+  py -3.12 ferramentas/trilha.py --desligar    # desliga a trilha da campanha (em todos os aparelhos) e fecha o tocador
+  py -3.12 ferramentas/trilha.py --fechar      # só fecha o tocador do PC (a campanha continua com a trilha)
 
 Pedir o mesmo clima que já está tocando não reinicia a música.
 Com mais de uma faixa na pasta, ao fim de cada faixa entra outra da mesma pasta (com transição).
@@ -351,6 +352,10 @@ def main():
     if args[0] == "--parar":
         anotar_estado("")
         print(enviar({"cmd": "parar"}) or "Tocador não estava aberto.")
+        return
+    if args[0] == "--fechar":                       # a mesa fechou: fecha o tocador do PC, sem mudar a escolha da campanha
+        anotar_estado("")
+        print(enviar({"cmd": "desligar"}) or "Tocador não estava aberto.")
         return
     if args[0] == "--desligar":
         anotar_estado("")

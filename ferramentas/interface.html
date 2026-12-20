@@ -1857,6 +1857,13 @@ function addFerramenta(n, ev, vivo) {
   if (ev.cat === "dados") {
     const rols = lerRolagens(ev.texto || "");
     if (!rols.length) {
+      /* o comando deu erro (Exit code, usage:, Traceback): um aviso curto no lugar do texto técnico */
+      if (/exit code|usage:|error:|traceback|erro:/i.test(ev.texto || "")) {
+        let c = n.extras.querySelector(".chips");
+        if (!c) { c = document.createElement("div"); c.className = "chips"; n.extras.appendChild(c); }
+        const s = document.createElement("span"); s.className = "chip"; s.title = ev.texto;
+        s.textContent = "⚠ uma rolagem deu erro (o Narrador refaz)"; c.appendChild(s); return;
+      }
       const p = document.createElement("div"); p.className = "dado"; p.textContent = "🎲 " + ev.texto; n.extras.appendChild(p); return;
     }
     /* no grupo, uma rolagem do histórico que ainda espera o dono rolar volta com o botão */
