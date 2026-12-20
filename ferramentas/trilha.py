@@ -35,10 +35,13 @@ import threading
 import time
 
 AQUI = pathlib.Path(__file__).resolve().parent
-RAIZ = AQUI.parent
+RAIZ = pathlib.Path(os.environ.get("MESA_DADOS") or AQUI.parent)   # dados da mesa (MESA_DADOS: perfil do menu)
 PASTA = AQUI / "trilha"
 CONFIG = PASTA / "config.json"
 ESTADO = PASTA / "estado.json"           # clima atual, lido pela interface (trilha nos aparelhos)
+if os.environ.get("MESA_DADOS"):
+    ESTADO = RAIZ / ".trilha-estado.json"   # cada perfil do menu tem o seu clima (não toca nos aparelhos dos outros)
+CONVIDADO = bool(os.environ.get("MESA_CONVIDADO"))   # mesa de um convidado (menu principal): nunca toca no PC do dono
 CONFIG_MESA = AQUI / "config-interface.json"
 ULTIMO = RAIZ / "campanha" / ".trilha-clima"   # último clima desta campanha (a mesa retoma ao reabrir)
 sys.path.insert(0, str(AQUI))
@@ -107,6 +110,8 @@ def clima_para_retomar():
 
 
 def toca_no_pc():
+    if CONVIDADO:
+        return False
     try:
         return json.loads(CONFIG_MESA.read_text(encoding="utf-8")).get("trilha_no_pc", True) is not False
     except (OSError, ValueError):

@@ -8,6 +8,7 @@ A campanha em jogo é sempre a que está em campanha/ e personagens/.
 """
 import datetime
 import json
+import os
 import pathlib
 import re
 import seguro  # gravação à prova de queda de energia
@@ -15,15 +16,41 @@ import sistema  # o que é próprio do jogo (campo de tempo da cena)
 import shutil
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
-CAMPANHA = RAIZ / "campanha"
-PERSONAGENS = RAIZ / "personagens"
+DADOS = pathlib.Path(os.environ.get("MESA_DADOS") or RAIZ)   # campanhas e fichas (MESA_DADOS: perfil do menu principal)
+CAMPANHA = DADOS / "campanha"
+PERSONAGENS = DADOS / "personagens"
 MODELO = RAIZ / "modelos" / "campanha-em-branco"
-SALVAS = RAIZ / "campanhas-salvas"
+SALVAS = DADOS / "campanhas-salvas"
 ID = CAMPANHA / ".id"
 FICHA_MODELO = "ficha-modelo.md"
 
 PEDIDO_CONTINUAR = "Vamos continuar a crônica."
 PEDIDO_NOVA = "Vamos começar a Sessão Zero."
+# One-shot: uma história fechada, para jogar numa tarde (3 a 4 horas). O formato fica em campanha/.formato
+# ("oneshot", "oneshot-encerrada" ou nada = campanha) e vai junto quando a campanha é guardada.
+FORMATO = ".formato"
+PEDIDO_NOVA_ONESHOT = ("Vamos começar uma ONE-SHOT: uma história curta e fechada, para jogar numa tarde. "
+                       "Siga \"One-shot\" do CLAUDE.md (Sessão Zero rápida e uma aventura com começo, meio e fim).")
+PEDIDO_VIRAR_CAMPANHA = ("A one-shot vai virar CAMPANHA. Siga \"One-shot\" do CLAUDE.md, parte \"Virar campanha\": "
+                         "amarre o que ficou em aberto como ganchos e diga como a história pode continuar.")
+PEDIDO_ENCERRAR_ONESHOT = ("Vamos ENCERRAR a one-shot por aqui. Siga \"One-shot\" do CLAUDE.md, parte \"Encerrar\": "
+                           "narre o epílogo e feche a história.")
+
+
+def formato(pasta_campanha=None):
+    """"oneshot", "oneshot-encerrada" ou "campanha"."""
+    try:
+        f = ((pasta_campanha or CAMPANHA) / FORMATO).read_text(encoding="utf-8").strip()
+    except OSError:
+        return "campanha"
+    return f if f in ("oneshot", "oneshot-encerrada") else "campanha"
+
+
+def marcar_formato(fmt):
+    if fmt in ("oneshot", "oneshot-encerrada"):
+        seguro.gravar(CAMPANHA / FORMATO, fmt)
+    else:
+        (CAMPANHA / FORMATO).unlink(missing_ok=True)
 
 
 # ---------- informações da campanha atual ----------

@@ -22,7 +22,7 @@ AQUI = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 import sistema  # noqa: E402
 
-ARQUIVO = AQUI.parent / "campanha" / "estado-atual.md"
+ARQUIVO = pathlib.Path(os.environ.get("MESA_DADOS") or AQUI.parent) / "campanha" / "estado-atual.md"
 
 
 def atualizar(texto, campos):

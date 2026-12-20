@@ -19,7 +19,7 @@ import secrets
 import sys
 import time
 
-RAIZ = pathlib.Path(__file__).resolve().parent.parent
+RAIZ = pathlib.Path(os.environ.get("MESA_DADOS") or pathlib.Path(__file__).resolve().parent.parent)   # dados da mesa (MESA_DADOS: perfil do menu)
 ARQUIVO = RAIZ / "campanha" / "anotacoes.json"
 MAX_TEXTO = 1500
 MAX_NOTAS = 500

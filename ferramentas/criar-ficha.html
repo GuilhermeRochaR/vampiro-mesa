@@ -503,13 +503,13 @@ function markdown(){
 // ---------- aberto pela mesa (interface.py): envia a ficha direto, sem copiar e colar ----------
 let NA_MESA=false;
 if(/^https?:$/.test(location.protocol)){
- fetch('/api/modo').then(r=>r.ok?r.json():null).then(j=>{if(j&&'grupo' in j){NA_MESA=true;if(typeof render==='function')render()}}).catch(()=>{});
+ fetch('api/modo').then(r=>r.ok?r.json():null).then(j=>{if(j&&'grupo' in j){NA_MESA=true;if(typeof render==='function')render()}}).catch(()=>{});
 }
 async function enviarParaMesa(){
  const h={'Content-Type':'application/json','X-Mesa':'1'};
- const tok=localStorage.getItem('grupoToken');if(tok)h['X-Token']=tok;const chv=localStorage.getItem('grupoChave');if(chv)h['X-Chave']=chv;
+ const tok=localStorage.getItem((location.pathname.replace(/[^/]*$/,'')==='/'?'':location.pathname.replace(/[^/]*$/,''))+'grupoToken');if(tok)h['X-Token']=tok;const chv=localStorage.getItem((location.pathname.replace(/[^/]*$/,'')==='/'?'':location.pathname.replace(/[^/]*$/,''))+'grupoChave');if(chv)h['X-Chave']=chv;
  try{
-  const r=await fetch('/api/enviar-ficha',{method:'POST',headers:h,body:JSON.stringify({markdown:markdown()})});
+  const r=await fetch('api/enviar-ficha',{method:'POST',headers:h,body:JSON.stringify({markdown:markdown()})});
   const j=await r.json().catch(()=>({}));
   if(r.status===401){aviso('Entre na mesa primeiro (na outra janela) e tente de novo.');return}
   if(!r.ok||j.erro){aviso(j.erro||'A mesa recusou a ficha.');return}
@@ -517,7 +517,7 @@ async function enviarParaMesa(){
    window.opener.postMessage({tipo:'ficha-enviada',resposta:j},location.origin);
    aviso('Ficha enviada! Ela já está na mesa. Esta janela vai fechar.');
    setTimeout(()=>{window.close()},1800);
-  }else{aviso('Ficha enviada! Voltando para a mesa…');setTimeout(()=>{location.href='/'},1800)}
+  }else{aviso('Ficha enviada! Voltando para a mesa…');setTimeout(()=>{location.href='./'},1800)}
  }catch(e){aviso('Não consegui falar com a mesa: use Copiar ficha.')}
 }
 async function baixar(){

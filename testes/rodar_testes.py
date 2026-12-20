@@ -575,6 +575,51 @@ def testes_grupo(pasta, env):
         check(st == 200 and "Canivete" in txt(srv.req("GET", "/api/estado", token=T["Caio"])[1]),
               "o Caio anota um item e ele aparece no inventário")
 
+        secao("Conversa: áudio, reações e \"digitando\"")
+        ha = {"Content-Type": "audio/webm"}
+        st, r = srv.req("POST", "/api/audio?para=Caio&dur=3", bruto=b"OGGFALSO" * 50, headers=ha, token=T["Bia"])
+        check(st == 200, "a Bia manda um áudio só para o Caio", r)
+        au = [m for m in rodada(srv, T, "Caio")[1]["mensagens"] if m.get("audio")]
+        check(au and au[-1]["quem"] == "cochicho" and au[-1].get("dur") == 3, "o Caio vê o áudio na conversa", au)
+        arqa = au[-1]["audio"] if au else "nada"
+        st, corpo = srv.req("GET", "/api/audio/" + arqa, token=T["Caio"])
+        check(st == 200 and "OGGFALSO" in txt(corpo), "o Caio ouve o áudio", st)
+        check(srv.req("GET", "/api/audio/" + arqa, token=T["Ana"])[0] == 404, "nem a anfitriã ouve o áudio que não é para ela")
+        check(srv.req("GET", "/api/audio/" + arqa)[0] == 401, "sem entrar na mesa, ninguém baixa o áudio")
+        check(not [m for m in rodada(srv, T, "Ana")[1]["mensagens"] if m.get("audio") == arqa],
+              "o áudio cochichado não aparece na conversa da Ana")
+        check(srv.req("GET", "/api/audio/..%2Fchat-grupo.jsonl", token=T["Caio"])[0] == 404, "o endereço do áudio não abre outros arquivos")
+        st, r = srv.req("POST", "/api/audio", bruto=b"x" * 10, headers={"Content-Type": "text/html"}, token=T["Bia"])
+        check(st == 400, "arquivo que não é áudio é recusado", r)
+        st, r = srv.req("POST", "/api/audio?dur=2", bruto=b"OGGPARATODOS" * 20, headers=ha, token=T["Caio"])
+        check(st == 200 and esperar(lambda: "OGGPARATODOS" not in ouv["Ana"].texto() and
+                                    any(e.get("msg", {}).get("audio") for e in ouv["Ana"].eventos if e.get("tipo") == "chat"), 5),
+              "áudio para todos chega na conversa dos outros", r)
+        narr = [m for m in rodada(srv, T, "Ana")[1]["mensagens"] if m.get("quem") == "narrador"]
+        alvo = narr[-1]["id"] if narr else ""
+        st, r = srv.req("POST", "/api/reagir", {"id": alvo, "emoji": "🔥"}, token=T["Caio"])
+        check(st == 200 and esperar(lambda: any(e.get("tipo") == "reacao" and e.get("id") == alvo for e in ouv["Ana"].eventos), 5),
+              "o Caio reage à narração e a Ana vê na hora", r)
+        check(rodada(srv, T, "Bia")[1].get("reacoes", {}).get(alvo) == {"🔥": ["Caio"]}, "a reação fica guardada",
+              rodada(srv, T, "Bia")[1].get("reacoes"))
+        srv.req("POST", "/api/reagir", {"id": alvo, "emoji": "🔥"}, token=T["Caio"])
+        check(alvo not in rodada(srv, T, "Bia")[1].get("reacoes", {}), "o mesmo emoji de novo tira a reação")
+        rod = [m for m in rodada(srv, T, "Ana")[1]["mensagens"] if m.get("quem") == "rodada"]
+        if rod:
+            st, r = srv.req("POST", "/api/reagir", {"id": rod[-1]["id"] + ":0", "emoji": "😂"}, token=T["Ana"])
+            check(st == 200, "dá para reagir a uma ação declarada", r)
+        check(srv.req("POST", "/api/reagir", {"id": au[-1]["id"] if au else "x", "emoji": "👍"}, token=T["Ana"])[0] == 400,
+              "ninguém reage a um cochicho que não leu")
+        check(srv.req("POST", "/api/reagir", {"id": alvo, "emoji": "<b>"}, token=T["Caio"])[0] == 400, "só os emojis da lista")
+        srv.req("POST", "/api/digitando", {"onde": "conversa", "estado": "gravando", "para": "Caio"}, token=T["Bia"])
+        srv.req("POST", "/api/digitando", {"onde": "cena", "estado": "digitando"}, token=T["Caio"])
+        dig = lambda n, quem, est: any(e.get("tipo") == "digitando" and e.get("nome") == quem and e.get("estado") == est
+                                       for e in ouv[n].eventos)
+        check(esperar(lambda: dig("Caio", "Bia", "gravando"), 5), "o Caio vê \"Bia está gravando áudio\" (para ele)")
+        check(esperar(lambda: dig("Ana", "Caio", "digitando"), 5), "a Ana vê \"Caio está digitando\" na cena")
+        time.sleep(0.5)
+        check(not dig("Ana", "Bia", "gravando"), "o aviso de um cochicho não chega a quem não é o destinatário")
+
         secao("Robustez")
         check(srv.req("POST", "/api/declarar", {"texto": "x" * 50000}, token=T["Bia"])[0] == 200,
               "ação gigante não derruba a mesa")
@@ -604,8 +649,14 @@ def testes_grupo(pasta, env):
         srv.derrubar()
         (controle / "lento.flag").unlink()
         srv.abrir()
-        T = {"Ana": entrar(srv, "Ana", aparelhos, anfitriao=True), "Bia": entrar(srv, "Bia", aparelhos),
-             "Caio": entrar(srv, "Caio", aparelhos)}
+        T = {"Ana": entrar(srv, "Ana", aparelhos, anfitriao=True)}
+        _, h = rodada(srv, T)
+        st, ant = srv.req("GET", "/api/historico-anterior", token=T["Ana"])
+        juntos = txt(h.get("mensagens")) + txt(ant)
+        check("Todos ouvem o sino" in juntos, "a anfitriã vê a cena das rodadas de antes (agora ou na sessão anterior)")
+        check("SEGREDO-DA-BIA" not in juntos and "PRIVADO-DA-BIA" not in juntos,
+              "mesa recém-aberta, Bia ainda fora: a anfitriã NÃO vê as partes privadas da Bia", juntos[:400])
+        T.update(Bia=entrar(srv, "Bia", aparelhos), Caio=entrar(srv, "Caio", aparelhos))
         r = rodada(srv, T)[0]
         check(r["numero"] == num and sum(1 for a in r["acoes"] if "ACAO-QUEDA" in a["texto"]) == 3,
               "ao reabrir, a rodada interrompida volta inteira", r)
@@ -654,6 +705,36 @@ def testes_grupo(pasta, env):
         st, r = srv.req("POST", "/api/criacao-recomecar", {}, token=dani)
         check(st == 200 and not srv.req("GET", "/api/criacao", token=dani)[1].get("mensagens"),
               "recomeçar apaga a conversa da criação")
+
+        secao("Sessão encerrada: a próxima começa pelo resumo")
+        antes = [m for m in rodada(srv, T)[1]["mensagens"] if m.get("quem") in ("narrador", "rodada")]
+        (pasta / "campanha" / ".sessao-encerrada").write_text("ontem", encoding="utf-8")
+        velho = time.time() - 5 * 3600
+        os.utime(pasta / "campanha" / ".sessao-encerrada", (velho, velho))
+        _, h = rodada(srv, T)
+        check(antes and not [m for m in h["mensagens"] if m.get("quem") in ("narrador", "rodada")] and h.get("tem_anterior"),
+              "horas depois do \"Encerrar sessão\", a cena recomeça vazia (o Narrador retoma com um resumo)", len(antes))
+        st, ant = srv.req("GET", "/api/historico-anterior", token=T["Caio"])
+        check(st == 200 and len(ant.get("mensagens", [])) >= 1 and "SEGREDO-DA-BIA" not in txt(ant),
+              "a conversa da sessão anterior continua à vista (botão), sem os segredos dos outros", len(ant.get("mensagens", [])))
+        check((pasta / "campanha" / ".sessao-grupo").read_text(encoding="utf-8").strip() == "NOVA",
+              "e o Narrador começa uma conversa nova, relendo a campanha")
+
+        secao("Retomar sem todos os jogadores")
+        (pasta / "personagens" / "teste-zeca.md").write_text(ficha("Teste Zeca", "Zeca"), encoding="utf-8")
+        donos_arq = pasta / "campanha" / ".donos-fichas.json"
+        donos = json.loads(donos_arq.read_text(encoding="utf-8")) if donos_arq.exists() else {}
+        donos["teste-zeca.md"] = "Zeca"
+        donos_arq.write_text(json.dumps(donos), encoding="utf-8")
+        st, r = srv.req("POST", "/api/abrir-sessao", {}, token=T["Ana"])
+        check(st == 200 and r.get("confirmar") and any(a.get("jogador") == "Zeca" for a in r.get("ausentes", [])),
+              "falta o Zeca: a mesa pergunta antes de continuar", r)
+        check(not rodada(srv, T)[0]["narrando"], "sem a confirmação, o Narrador não começa")
+        st, r = srv.req("POST", "/api/abrir-sessao", {"sem_todos": True}, token=T["Ana"])
+        check(st == 200 and r.get("ok"), "a anfitriã confirma e a crônica continua sem ele", r)
+        check(esperar(lambda: "Ausentes nesta sessão" in ultimo_pedido(controle) and "Teste Zeca" in ultimo_pedido(controle), 15),
+              "o Narrador fica sabendo quem faltou e cuida do personagem em segundo plano", ultimo_pedido(controle)[:400])
+        esperar(lambda: not rodada(srv, T)[0]["narrando"], 20)
 
         secao("Proteção contra chute de senha (por último: bloqueia a entrada por 1 minuto)")
         for i in range(11):
@@ -763,17 +844,25 @@ def testes_solo(pasta, env):
               "a descrição entra na ficha (o Narrador lê)")
         vis = lambda: srv.req("GET", "/api/visual?arquivo=" + arq, headers=M)[1]
         check(esperar(lambda: vis().get("retrato") and not vis().get("gerando"), 20), "o retrato fica pronto", vis())
+        prr = [x for x in api.pedidos if x["caminho"].endswith("/images/generations")][-1]["corpo"]["prompt"]
+        check("Exactly one person" in prr and "faces the viewer from the front" in prr and "waist-up" in prr
+              and "turnaround" not in prr.replace("no turnaround", ""),
+              "uma imagem só do personagem, de frente (sem vários ângulos nem expressões)", prr[:300])
         ger = [x for x in api.pedidos if x["caminho"].endswith("/images/generations")]
         check(len(ger) >= 2 and ger[0]["corpo"]["model"] == "gpt-image-2.6-flare" and ger[-1]["corpo"]["model"] != "gpt-image-2.6-flare"
               and ger[-1]["corpo"]["size"] == "1024x1536" and desc in ger[-1]["corpo"]["prompt"]
               and ger[-1]["corpo"]["quality"] == "low",
               "sem acesso ao modelo mais novo, a mesa tenta o seguinte; retrato em pé, com a descrição", [g["corpo"] for g in ger])
         primeiro = vis()["retrato"]
-        with urllib.request.urlopen(srv.base + primeiro, timeout=10) as resp:
+        check(primeiro and not primeiro.startswith("/"), "o endereço da arte é relativo (funciona pelo menu principal)", primeiro)
+        with urllib.request.urlopen(srv.base + "/" + primeiro.lstrip("/"), timeout=10) as resp:
             check(resp.read().startswith(b"\xff\xd8"), "o retrato é servido como imagem")
-        srv.req("POST", "/api/visual", {"arquivo": arq, "acao": "retrato"}, headers=M)
+        srv.req("POST", "/api/visual", {"arquivo": arq, "acao": "retrato", "enquadramento": "corpo"}, headers=M)
         check(esperar(lambda: vis().get("retrato") not in ("", primeiro) and not vis().get("gerando"), 20)
-              and srv.req("GET", primeiro)[0] == 404, "não gostou: gera outro (o anterior é apagado)", vis())
+              and "full-body framing" in [x for x in api.pedidos if x["caminho"].endswith("/images/generations")][-1]["corpo"]["prompt"]
+              and vis().get("enquadramento") == "corpo", "o jogador escolhe o enquadramento (corpo inteiro)", vis())
+        check(esperar(lambda: vis().get("retrato") not in ("", primeiro) and not vis().get("gerando"), 20)
+              and srv.req("GET", "/" + primeiro.lstrip("/"))[0] == 404, "não gostou: gera outro (o anterior é apagado)", vis())
         srv.req("POST", "/api/visual", {"arquivo": arq, "acao": "conceito"}, headers=M)
         check(esperar(lambda: vis().get("conceito") and not vis().get("gerando"), 20), "confirmado: a arte do personagem fica pronta", vis())
         ed = [x for x in api.pedidos if x["caminho"].endswith("/images/edits")]
@@ -1150,7 +1239,8 @@ def main():
         for etapa in (lambda: testes_de_unidade(pasta, env), testes_pagina, testes_ficha,
                       lambda: testes_config_openai(pasta, env), lambda: testes_link_no_ar(pasta, env),
                       lambda: testes_grupo(pasta, env),
-                      lambda: testes_solo(montar_solo(pasta), env)):
+                      lambda: testes_solo(montar_solo(pasta), env),
+                      lambda: testes_perfil_e_oneshot(pasta, env)):
             try:
                 etapa()
             except Exception:
@@ -1167,6 +1257,105 @@ def main():
     if not FALHAS:
         print("Tudo certo: a mesa está pronta para jogar.")
     return 1 if FALHAS else 0
+
+
+def testes_perfil_e_oneshot(pasta, env):
+    """A mesa aberta pelo menu principal para um convidado: dados numa pasta própria (MESA_DADOS), a IA e as chaves
+    do dono, o link e o túnel do menu. E a one-shot: começar, virar campanha, encerrar."""
+    secao("Perfil de convidado (menu principal) e one-shot")
+    dados = pasta / "_perfil-convidado"
+    (dados / "personagens").mkdir(parents=True)
+    shutil.copytree(pasta / "modelos" / "campanha-em-branco", dados / "campanha")
+    (dados / "campanha" / "sessoes").mkdir(exist_ok=True)
+    (dados / "campanha" / ".trilha-clima").write_text("desligada", encoding="utf-8")
+    shutil.copy2(pasta / "personagens" / "ficha-modelo.md", dados / "personagens" / "ficha-modelo.md")
+    chave = "CHAVE-DO-CONVIDADO-123"
+    (dados / "config-interface.json").write_text(json.dumps({"chave_anfitriao": chave, "trilha_no_pc": True,
+                                                            "provedor": "deepseek"}), encoding="utf-8")
+    dono_antes = (pasta / "ferramentas" / "config-interface.json").read_text(encoding="utf-8")
+    formato_dono = (pasta / "campanha" / ".formato").exists()
+    salvas_dono = sorted(p.name for p in (pasta / "campanhas-salvas").glob("*")) if (pasta / "campanhas-salvas").exists() else []
+    srv = Servidor(pasta, dict(env, MESA_DADOS=str(dados), MESA_HUB="1", MESA_CONVIDADO="1"), grupo=False).abrir()
+    try:
+        M = {"X-Mesa": "1"}
+        st, m = srv.req("GET", "/api/modo", headers={"X-Chave": chave})
+        check(st == 200 and m.get("chave") == chave, "pelo menu, o dono da mesa é reconhecido (a página guarda a chave)", m)
+        st, m = srv.req("GET", "/api/modo", headers={"X-Chave": "errada"})
+        check("chave" not in m, "com outra chave, a mesa não entrega a chave do anfitrião", m)
+        check(srv.req("GET", "/api/estado", headers={"X-Remoto": "1"})[0] == 401,
+              "pedido de fora repassado pelo menu: sem a chave, não entra")
+        check(srv.req("GET", "/api/estado", headers={"X-Remoto": "1", "X-Chave": chave})[0] == 200,
+              "pedido de fora repassado pelo menu: com a chave do anfitrião, entra")
+        st, c = srv.req("GET", "/api/config")
+        check(c.get("convidado") is True and c.get("provedor") == "claude" and c.get("trilha_no_pc") is False,
+              "convidado usa a IA do dono e nunca toca música no PC do dono", c)
+        st, r = srv.req("POST", "/api/config", {"provedor": "deepseek", "chave_deepseek": "sk-x", "senha_grupo": "abcd9"}, headers=M)
+        check(st == 200 and r["config"]["provedor"] == "claude" and not r["config"]["tem_chave_deepseek"],
+              "convidado não troca a IA nem as chaves", r.get("config", {}).get("provedor"))
+        st, r = srv.req("POST", "/api/config", {"modelo_claude": "opus", "esforco": "max"}, headers=M)
+        check(st == 200 and r["config"]["modelo_claude"] == "sonnet" and r["config"]["esforco"] == "medium",
+              "convidado não passa de Sonnet nem de esforço médio (Opus e máximo viram Sonnet e médio)", r.get("config"))
+        for modelo, esforco in (("", ""), ("fable", "high"), ("sonnet[1m]", "xhigh"), ("claude-opus-5-5", "low")):
+            st, r = srv.req("POST", "/api/config", {"modelo_claude": modelo, "esforco": esforco}, headers=M)
+            check(r["config"]["modelo_claude"] == "sonnet" and r["config"]["esforco"] in ("medium", "low"),
+                  f"convidado: '{modelo or 'padrão'}' / '{esforco or 'padrão'}' fica dentro do limite", r.get("config"))
+        st, r = srv.req("POST", "/api/config", {"modelo_claude": "haiku", "esforco": "low"}, headers=M)
+        check(r["config"]["modelo_claude"] == "haiku" and r["config"]["esforco"] == "low",
+              "convidado pode escolher menos: Haiku e esforço baixo", r.get("config"))
+        cfg_conv = json.loads((dados / "config-interface.json").read_text(encoding="utf-8"))
+        cfg_conv.update({"modelo_claude": "opus", "esforco": "max"})   # mesmo mexendo no arquivo, o limite vale
+        (dados / "config-interface.json").write_text(json.dumps(cfg_conv), encoding="utf-8")
+        check((pasta / "ferramentas" / "config-interface.json").read_text(encoding="utf-8") == dono_antes,
+              "a configuração do dono fica intacta")
+        check(srv.req("POST", "/api/modelos", {"componente": "imagens"}, headers=M)[0] == 403,
+              "convidado não instala modelos de IA no PC do dono")
+        st, cel = srv.req("GET", "/api/celular", headers={"X-Tunel": "ok", "X-Link-Pessoal": "https://x.test/?perfil=abc"})
+        check(cel.get("link") == "https://x.test/?perfil=abc", "📱 pelo menu: o link pessoal do perfil (abre o menu)", cel)
+        st, cel = srv.req("GET", "/api/celular", headers={"X-Tunel": "espera"})
+        check(not cel.get("link") and cel.get("no_ar_espera"), "📱 pelo menu: espera o link público do menu ficar no ar", cel)
+
+        st, r = srv.req("POST", "/api/cronica", {"acao": "nova", "formato": "oneshot"}, headers=M)
+        check(st == 200 and "ONE-SHOT" in r.get("pedido", ""), "nova one-shot: o pedido ao Narrador fala da one-shot", r)
+        controle = pathlib.Path(env["FAKE_DIR"])
+        r = urllib.request.Request(srv.base + "/api/enviar", data=json.dumps({"texto": "Começar"}).encode(), method="POST",
+                                   headers={"X-Mesa": "1", "Content-Type": "application/json"})
+        with urllib.request.urlopen(r, timeout=60) as resp:
+            resp.read()
+        cmd = (controle / "pedidos.log").read_text(encoding="utf-8").split("=== PEDIDO")[-1].splitlines()[0]
+        check("Read(**)," not in cmd and "Bash(grep" not in cmd and "--disallowedTools" in cmd and "config-interface.json" in cmd,
+              "o Narrador de um convidado não lê fora da pasta dele nem as chaves do dono", cmd[:300])
+        check("--model sonnet" in cmd and "--effort medium" in cmd and "opus" not in cmd and "--effort max" not in cmd,
+              "o Narrador de um convidado roda no máximo com Sonnet e esforço médio", cmd[:300])
+        check((dados / "campanha" / ".formato").read_text(encoding="utf-8").strip() == "oneshot",
+              "a one-shot fica marcada na campanha do convidado")
+        check((pasta / "campanha" / ".formato").exists() == formato_dono, "a campanha do dono não é tocada")
+        check(srv.req("GET", "/api/campanhas")[1].get("formato") == "oneshot", "o botão Campanha sabe que é uma one-shot")
+        st, r = srv.req("POST", "/api/oneshot", {"acao": "campanha"}, headers=M)
+        check(st == 400, "one-shot que ainda não começou não vira campanha (não há história ainda)", r)
+        cron = dados / "campanha" / "cronica.md"
+        cron.write_text(cron.read_text(encoding="utf-8") + "\n- Nome da crônica: One-shot de teste\n", encoding="utf-8")
+        st, r = srv.req("POST", "/api/oneshot", {"acao": "encerrar"}, headers=M)
+        check(st == 200 and "ENCERRAR" in r.get("pedido", "") and
+              (dados / "campanha" / ".formato").read_text(encoding="utf-8").strip() == "oneshot-encerrada",
+              "encerrar a one-shot: o Narrador narra o epílogo e ela fica marcada como encerrada", r)
+        st, r = srv.req("POST", "/api/oneshot", {"acao": "campanha"}, headers=M)
+        check(st == 200 and "CAMPANHA" in r.get("pedido", "") and not (dados / "campanha" / ".formato").exists(),
+              "a one-shot vira campanha (mesmo depois de encerrada)", r)
+        st, r = srv.req("POST", "/api/campanha", {"acao": "nova", "formato": "oneshot"}, headers=M)
+        salvas = list((dados / "campanhas-salvas").glob("*"))
+        agora_dono = sorted(p.name for p in (pasta / "campanhas-salvas").glob("*")) if (pasta / "campanhas-salvas").exists() else []
+        check(st == 200 and salvas and (dados / "campanha" / ".formato").exists() and agora_dono == salvas_dono,
+              "a campanha guardada vai para a pasta do convidado, não para a do dono", [p.name for p in salvas])
+        st, lc = srv.req("GET", "/api/cronicas")
+        check(any(c["formato"] == "campanha" for c in lc.get("cronicas", [])), "a lista de crônicas mostra o formato", lc)
+    finally:
+        srv.derrubar()
+    r = subprocess.run([sys.executable, str(pasta / "ferramentas" / "rolar.py"), *sistema_teste.ROLAGENS_EXEMPLO[-1], "--motivo", "perfil"],
+                       capture_output=True, text=True, encoding="utf-8", cwd=str(pasta),
+                       env=dict(env, MESA_DADOS=str(dados), PYTHONIOENCODING="utf-8"))
+    log = dados / "campanha" / "rolagens.log"
+    check(r.returncode == 0 and log.exists() and "perfil" in log.read_text(encoding="utf-8"),
+          "com MESA_DADOS, o rolar.py anota as rolagens na campanha do perfil", r.stderr)
 
 
 def montar_solo(pasta):

@@ -17,7 +17,7 @@ import shutil
 import time
 
 AQUI = pathlib.Path(__file__).resolve().parent
-RAIZ = AQUI.parent
+RAIZ = pathlib.Path(os.environ.get("MESA_DADOS") or AQUI.parent)   # dados da mesa (MESA_DADOS: perfil do menu)
 CAMPANHA = RAIZ / "campanha"
 PERSONAGENS = RAIZ / "personagens"
 PASTA_SEGURANCA = ".seguranca"

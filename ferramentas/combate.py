@@ -17,12 +17,13 @@ Uso:
   py -3.12 ferramentas/combate.py                       mostra o combate atual
 """
 import json
+import os
 import pathlib
 import re
 import sys
 
 AQUI = pathlib.Path(__file__).resolve().parent
-RAIZ = AQUI.parent
+RAIZ = pathlib.Path(os.environ.get("MESA_DADOS") or AQUI.parent)   # dados da mesa (MESA_DADOS: perfil do menu)
 ARQUIVO = RAIZ / "campanha" / "combate.json"
 sys.path.insert(0, str(AQUI))
 import seguro  # noqa: E402  gravação à prova de queda de energia

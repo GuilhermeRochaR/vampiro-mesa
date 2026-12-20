@@ -32,7 +32,7 @@ import sys
 import time
 import unicodedata
 
-RAIZ = pathlib.Path(__file__).resolve().parent.parent
+RAIZ = pathlib.Path(os.environ.get("MESA_DADOS") or pathlib.Path(__file__).resolve().parent.parent)   # dados da mesa (MESA_DADOS: perfil do menu)
 ARQUIVO = RAIZ / "campanha" / "itens.json"
 MAX_ITENS = 800
 CHAO = "chão"            # dono dos itens largados na cena: ficam lá (com a arte) até alguém pegar

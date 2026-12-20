@@ -121,7 +121,8 @@ def vocabulario():
 
 def _nomes_da_campanha(base):
     import re
-    camp = AQUI.parent / "campanha"
+    dados = pathlib.Path(os.environ.get("MESA_DADOS") or AQUI.parent)
+    camp = dados / "campanha"
     nomes = []
     try:
         m = re.search(r"^- Cidade e época:[ \t]*(.+)$", (camp / "cronica.md").read_text(encoding="utf-8"), re.M)
@@ -134,7 +135,7 @@ def _nomes_da_campanha(base):
             nomes += re.findall(r"^##\s+(.+)$", arq.read_text(encoding="utf-8"), re.M)
         except OSError:
             pass
-    for f in (AQUI.parent / "personagens").glob("*.md"):
+    for f in (dados / "personagens").glob("*.md"):
         if f.name != "ficha-modelo.md":
             m = re.search(r"^#\s*(?:Ficha\s*[—-]\s*)?(.+)$", f.read_text(encoding="utf-8"), re.M)
             if m:
