@@ -1143,6 +1143,49 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
 #seletorReacao .quem { font-size: 12.5px; color: var(--suave); padding: 4px 6px 0; max-width: 340px; }
 #btReagir { position: fixed; z-index: 7; width: 28px; height: 28px; padding: 0; border-radius: 50%; font-size: 15px; line-height: 1; opacity: .85; }
 #btReagir[hidden] { display: none; }
+/* os emojis são só o desenho: sem o fundo dos botões comuns */
+#seletorReacao .ems button, #seletorEmoji button { background-image: none !important; box-shadow: none !important; color: var(--texto); }
+#seletorReacao .ems button.mais { font-size: 21px; color: var(--suave); border: 1px solid var(--linha); width: 38px; height: 38px; margin: 2px; }
+#seletorReacao .acoes-r { display: flex; justify-content: center; padding-top: 4px; }
+#seletorReacao .acoes-r button { height: 32px; font-size: 13px; padding: 0 14px; }
+/* todos os emojis (o "+" do seletor): uma gaveta embaixo, com as categorias em cima */
+#seletorEmoji { position: fixed; z-index: 67; left: 50%; bottom: 0; transform: translateX(-50%); width: min(440px, 100vw); height: min(400px, 62vh);
+  background: var(--painel2); border: 1px solid var(--linha); border-bottom: 0; border-radius: 16px 16px 0 0; box-shadow: 0 -10px 34px #000d;
+  display: flex; flex-direction: column; }
+#seletorEmoji[hidden] { display: none; }
+#seletorEmoji .abas { display: flex; flex: none; overflow-x: auto; border-bottom: 1px solid var(--linha); padding: 0 4px; }
+#seletorEmoji .abas button { flex: none; background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; box-shadow: none;
+  background-image: none; font-size: 20px; height: 42px; padding: 0 9px; }
+#seletorEmoji .abas button.atual { border-bottom-color: var(--ouro); }
+#seletorEmoji .abas .fechar { margin-left: auto; font-size: 16px; color: var(--suave); }
+#seletorEmoji .grade { flex: 1; overflow-y: auto; padding: 0 6px 10px; overscroll-behavior: contain; }
+#seletorEmoji h4 { font-family: var(--mono); font-size: 11.5px; font-weight: 400; color: var(--fraco); margin: 10px 6px 4px; letter-spacing: .04em; }
+#seletorEmoji .g { display: grid; grid-template-columns: repeat(auto-fill, 44px); justify-content: center; }
+#seletorEmoji .g button { background: transparent; background-image: none; box-shadow: none; border: 0; border-radius: 10px; font-size: 27px;
+  width: 44px; height: 44px; padding: 0; line-height: 1; }
+#seletorEmoji .g button:hover { background: #ffffff12; }
+/* responder a uma mensagem: a citação na bolha, a barra "Respondendo a…" e o arrastar para o lado */
+#conversaLista .bolha-linha { position: relative; touch-action: pan-y; transition: transform .2s; }
+#conversaLista .bolha-linha.arrastando { transition: none; }
+#conversaLista .seta-resp { position: absolute; top: 50%; width: 30px; height: 30px; margin-top: -15px; border-radius: 50%; background: var(--painel2);
+  border: 1px solid var(--linha); color: var(--ouro); display: flex; align-items: center; justify-content: center; font-size: 15px; opacity: 0; pointer-events: none; }
+#conversaLista .bolha .cita { display: block; border-left: 3px solid var(--ouro); background: #0000003a; border-radius: 6px; padding: 4px 8px 5px;
+  margin: 2px 0 5px; font-size: 13px; line-height: 1.3; color: var(--suave); cursor: pointer; white-space: normal; overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+#conversaLista .bolha .cita b { display: block; color: var(--ouro); font-size: 12px; font-weight: 600; }
+#conversaLista .bolha.cochicho .cita { border-left-color: #b9a4dd; } #conversaLista .bolha.cochicho .cita b { color: #b9a4dd; }
+#conversaLista .bolha.realce { animation: realce 1.6s ease-out; }
+@keyframes realce { 0%, 45% { box-shadow: 0 0 0 3px var(--ouro); } 100% { box-shadow: 0 0 0 0 transparent; } }
+#conversaLista .bolha.enviando { opacity: .7; }
+#respondendo { display: flex; align-items: center; gap: 8px; border-left: 3px solid var(--ouro); background: var(--painel2); border-radius: 6px;
+  padding: 4px 4px 4px 10px; margin-bottom: 6px; font-size: 13px; color: var(--suave); }
+#respondendo[hidden] { display: none; }
+#respondendo .txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#respondendo .txt b { color: var(--ouro); font-weight: 600; margin-right: 6px; }
+#respondendo button { flex: none; width: 30px; height: 30px; padding: 0; font-size: 14px; }
+/* "Mostrar mensagens anteriores": as sessões já encerradas, uma de cada vez */
+.sessoes-ant { text-align: center; margin: 2px 0 16px; }
+.sessoes-ant button { height: 34px; font-size: 13px; padding: 0 16px; border-radius: 17px; }
 @media (hover: none) { .msg.narrador.pode-reagir, .msg.jogador.pode-reagir { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } }
 /* visual do personagem: o enquadramento */
 .visual .enq { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13.5px; color: var(--suave); margin-top: 10px; }
@@ -1278,6 +1321,7 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
     <div id="conversaLista"></div>
     <div class="digitando-aviso" id="digConversa" hidden></div>
     <form id="formConversa">
+      <div id="respondendo" hidden><span class="txt"></span><button type="button" class="sec" id="cancelarResposta" title="Não responder" aria-label="Não responder">✕</button></div>
       <div id="opcCochicho" hidden><span>Para</span><select id="cochichoPara"></select>
         <label id="rotCochichoNarr" hidden title="Ligado: o Narrador lê o cochicho na próxima rodada (pode usar na história). Desligado: só vocês dois sabem."><input type="checkbox" id="cochichoNarrador" checked> 📜 o Narrador fica sabendo</label></div>
       <div class="linha-envio">
@@ -1287,7 +1331,7 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
         <button type="button" id="audioConversa" class="sec" title="Gravar um áudio (toque de novo para enviar)" aria-label="Gravar um áudio">🎙</button>
         <button type="submit" id="enviarConversa">Enviar</button>
       </div>
-      <div class="nota">Conversa entre os jogadores, fora do jogo: o Narrador não lê (só os cochichos marcados com 📜). Segure uma mensagem (ou clique com o botão direito) para reagir.</div>
+      <div class="nota">Conversa entre os jogadores, fora do jogo: o Narrador não lê (só os cochichos marcados com 📜). Segure uma mensagem (ou clique com o botão direito) para reagir; arraste para a direita para responder.</div>
     </form>
   </div>
   <div class="aba" id="abaDuvidas" hidden>
@@ -2017,23 +2061,64 @@ function marcarTermos(el) {
 }
 function pintar(el, md) { el.innerHTML = markdown(md || ""); marcarTermos(el); }
 
+/* as sessões já encerradas, uma por vez: o botão fica no alto da cena; cada toque traz a sessão anterior inteira
+   (a mais recente primeiro) e o botão sobe para cima dela, até não haver mais */
+const ANTERIORES = {
+  ultimo: "", carregando: false, primeira: true,
+  botao(tem) {
+    this.ultimo = ""; this.primeira = true;
+    lista.querySelectorAll(".sessoes-ant").forEach(d => d.remove());
+    if (!tem) return;
+    const d = document.createElement("div"); d.className = "sessoes-ant";
+    d.innerHTML = '<button type="button" class="sec">⬆ Mostrar mensagens anteriores</button>';
+    d.querySelector("button").onclick = () => this.mostrar(d);
+    lista.prepend(d);
+  },
+  async mostrar(d) {
+    if (this.carregando) return;
+    this.carregando = true;
+    const bt = d.querySelector("button"); bt.disabled = true; bt.textContent = "Carregando…";
+    try {
+      const r = await (await api("api/sessao-anterior?antes=" + encodeURIComponent(this.ultimo))).json();
+      if (!r.mensagens || !r.mensagens.length) { d.remove(); return; }
+      this.ultimo = r.arquivo;
+      const altura = caixaMsgs.scrollHeight, topo = caixaMsgs.scrollTop;
+      d.remove();
+      const atuais = [...lista.childNodes];
+      lista.innerHTML = "";
+      const div = t => { const x = document.createElement("div"); x.className = "divisor"; x.textContent = t; lista.appendChild(x); };
+      SEM_REACAO = true;
+      try {
+        div("— SESSÃO DE " + r.data + " —");
+        r.mensagens.forEach(m => { if (GRUPO) addMsgGrupo(m); else addMsgSolo(m); });
+        if (this.primeira) div("— ESTA SESSÃO —");
+      } finally { SEM_REACAO = false; }
+      this.primeira = false;
+      lista.append(...atuais);
+      if (r.mais) { lista.prepend(d); bt.textContent = "⬆ Mostrar mensagens anteriores"; }
+      caixaMsgs.scrollTop = topo + (caixaMsgs.scrollHeight - altura);
+    } catch (e) {
+      bt.textContent = "⬆ Mostrar mensagens anteriores"; RECADO.mostrar("Não consegui carregar as mensagens anteriores.");
+    } finally { bt.disabled = false; this.carregando = false; }
+  },
+};
+function addMsgSolo(m) {
+  if (m.quem === "jogador") { addJogador(m.texto, m.hora); return null; }
+  const n = novaNarracao();
+  (m.ferramentas || []).forEach(f => addFerramenta(n, f));
+  pintar(n.corpo, m.texto);
+  return n.d;
+}
 async function carregarHistorico() {
   const r = await api("api/historico"); const j = await r.json();
   lista.innerHTML = "";
   let ultimaNarr = null;
-  for (const m of j.mensagens) {
-    if (m.quem === "jogador") { addJogador(m.texto, m.hora); ultimaNarr = null; }
-    else {
-      const n = novaNarracao();
-      (m.ferramentas || []).forEach(f => addFerramenta(n, f));
-      pintar(n.corpo, m.texto);
-      ultimaNarr = n.d;
-    }
-  }
+  for (const m of j.mensagens) ultimaNarr = addMsgSolo(m);
   ancorar(ultimaNarr);          /* ao abrir: a última narração aparece do começo */
   if (!j.mensagens.length) {
     lista.innerHTML = '<div class="msg narrador vazio">A conversa com o Narrador continua daqui. Escreva o que o seu personagem faz.<br><br>Quer outra história? Botão <b>Campanha</b> lá em cima. Jogar com amigos? <b>Jogar em grupo</b>.</div>';
   }
+  ANTERIORES.botao(j.tem_anterior);
   rolar(true);
   if (j.ocupado) esperarLivre();
   else if (j.inicial) enviar(j.inicial, true);
@@ -2569,12 +2654,23 @@ function ajustarTitulo() {
 new ResizeObserver(ajustarTitulo).observe($("#topo"));
 
 let ultimoConteudo = "";
+let ENCERRANDO_MENU = false;
+function avisoMenu(texto) {
+  const d = document.createElement("div");
+  d.className = "msg narrador vazio"; d.textContent = texto;
+  lista.appendChild(d); rolar(true);
+}
 async function atualizarFicha() {
   try {
     if (GRUPO && !TOKEN) return;
     const j = await (await api("api/estado?v=" + versao + (fichaVista ? "&ficha=" + encodeURIComponent(fichaVista) : ""))).json();
     if (j.igual) return;
     versao = String(j.versao);
+    if (j.encerrando && !GRUPO && !ENCERRANDO_MENU) {   /* o anfitrião encerrou a sessão pelo menu */
+      ENCERRANDO_MENU = true;
+      avisoMenu("O anfitrião encerrou a sessão pelo menu: o Narrador está escrevendo o resumo e a experiência.");
+      esperarLivre();
+    } else if (!j.encerrando) ENCERRANDO_MENU = false;
     if (j.notas) renderNotas(j.notas);
     if (j.itens) renderItens(j.itens);
     if (j.trilha) TRILHA.aplicar(j.trilha);
@@ -2938,19 +3034,40 @@ function addMsgGrupo(m) {
 }
 /* aba Conversa: a conversa entre os jogadores (💬 para todos, 🤫 cochicho para um), fora da cena */
 const CONVERSA = {
-  naoLidas: 0, carregando: false,
+  naoLidas: 0, carregando: false, msgs: {}, pendentes: {},
   el() { return $("#conversaLista"); },
   visivel() { return MOVEL.matches ? vista === "Conversa" : abaAtual === "Conversa"; },
-  limpar() { this.el().innerHTML = '<div class="vazio">Aqui os jogadores conversam entre si, fora do jogo. O Narrador não lê (só os cochichos marcados com 📜). A ação e as falas do seu personagem vão na aba Cena.</div>'; this.naoLidas = 0; this.contar(); },
+  limpar() { this.el().innerHTML = '<div class="vazio">Aqui os jogadores conversam entre si, fora do jogo. O Narrador não lê (só os cochichos marcados com 📜). A ação e as falas do seu personagem vão na aba Cena.</div>'; this.naoLidas = 0; this.contar();
+    this.msgs = {}; this.pendentes = {}; RESPOSTA.cancelar(); },
   contar() { const c = $("#contConversa"); c.textContent = this.naoLidas > 99 ? "99+" : String(this.naoLidas); c.hidden = !this.naoLidas; },
   lida() { this.naoLidas = 0; this.contar(); const l = this.el(); requestAnimationFrame(() => { l.scrollTop = l.scrollHeight; }); },
+  /* a bolha "enviando" (aparece na hora, antes de o PC confirmar) */
+  enviando(m) {
+    const cid = Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-4);
+    const d = new Date(), p = n => String(n).padStart(2, "0");
+    const b = this.add(Object.assign({ nome: EU.nome, personagem: EU.personagem, id: "", cid, enviando: true,
+      hora: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}` }, m));
+    this.pendentes[cid] = { linha: b.parentElement, blob: m._blob };
+    return cid;
+  },
+  falhou(cid) { const p = this.pendentes[cid]; if (p) { p.linha.remove(); delete this.pendentes[cid]; } },
+  resumo(m) { return m.audio || m._blob ? "🎙 Áudio (" + fmtTempo(m.dur) + ")" : (m.texto || "").slice(0, 160); },
+  irPara(id) {
+    const b = [...this.el().querySelectorAll(".bolha")].find(x => x.dataset.id === id);
+    if (!b) { RECADO.mostrar("Essa mensagem é de antes (não está mais nesta conversa)."); return; }
+    b.scrollIntoView({ block: "center", behavior: "smooth" });
+    b.classList.remove("realce"); void b.offsetWidth; b.classList.add("realce");
+  },
   add(m) {
     const l = this.el(), fim = l.scrollHeight - l.scrollTop - l.clientHeight < 80;
     const v = l.querySelector(".vazio"); if (v) v.remove();
     const meu = EU && m.nome === EU.nome;
-    const hora = document.createElement("span"); hora.className = "hora-c"; hora.textContent = (m.hora || "").slice(11, 16);
+    const pend = m.cid && !m.enviando ? this.pendentes[m.cid] : null;
+    if (pend) { delete this.pendentes[m.cid]; if (pend.blob && m.audio) m = Object.assign({}, m, { _blob: pend.blob }); }
+    if (m.id) this.msgs[m.id] = m;
+    const hora = document.createElement("span"); hora.className = "hora-c"; hora.textContent = m.enviando ? "🕓" : (m.hora || "").slice(11, 16);
     const linha = document.createElement("div"); linha.className = "bolha-linha" + (meu ? " minha" : "");
-    const b = document.createElement("div"); b.className = "bolha" + (m.quem === "cochicho" ? " cochicho" : "");
+    const b = document.createElement("div"); b.className = "bolha" + (m.quem === "cochicho" ? " cochicho" : "") + (m.enviando ? " enviando" : "");
     if (m.quem === "cochicho") {
       const q = document.createElement("span"); q.className = "quem-c";
       q.textContent = "🤫 " + (meu ? "Você → " + m.para + (m.para_personagem ? " · " + m.para_personagem : "")
@@ -2960,28 +3077,100 @@ const CONVERSA = {
       const a = document.createElement("span"); a.className = "autor"; a.textContent = m.nome + (m.personagem ? " · " + m.personagem : "");
       b.appendChild(a);
     }
-    if (m.audio) b.append(audioMsg(m), hora); else b.append(hora, document.createTextNode(m.texto || ""));
+    if (m.resp) {
+      const o = this.msgs[m.resp], c = document.createElement("span"); c.className = "cita";
+      const quem = document.createElement("b"); quem.textContent = o ? (EU && o.nome === EU.nome ? "Você" : o.nome) : "Mensagem";
+      c.append(quem, document.createTextNode(o ? this.resumo(o) : "uma mensagem de antes"));
+      c.onclick = e => { e.stopPropagation(); this.irPara(m.resp); };
+      b.appendChild(c);
+    }
+    if (m.audio || m._blob) b.append(audioMsg(m, !meu && !this.carregando), hora); else b.append(hora, document.createTextNode(m.texto || ""));
     if (m.quem === "cochicho") {
       const meta = document.createElement("span"); meta.className = "meta-c";
       meta.textContent = m.audio ? "só vocês dois ouvem" : m.narrador ? "📜 o Narrador também sabe" : "só vocês dois sabem (o Narrador não)";
       if (!meu) {
         const a = document.createElement("a"); a.textContent = "responder";
-        a.onclick = () => { $("#cochichoPara").value = m.nome; $("#cochichoNarrador").checked = !!m.narrador; paraConversa(); $("#textoConversa").focus(); };
+        a.onclick = () => { $("#cochichoPara").value = m.nome; $("#cochichoNarrador").checked = !!m.narrador; paraConversa(); RESPOSTA.iniciar(m.id); };
         meta.appendChild(a);
       }
       b.appendChild(meta);
     }
-    linha.appendChild(b); l.appendChild(linha);
+    linha.appendChild(b);
+    if (pend && pend.linha.isConnected) pend.linha.replaceWith(linha); else l.appendChild(linha);
     REACOES.marcar(b, m.id);
     DIGITANDO.parou(m.nome, "conversa");
+    if (m.enviando || pend) { l.scrollTop = l.scrollHeight; return b; }
     if (meu || this.visivel()) { if (meu || fim) l.scrollTop = l.scrollHeight; }
     if (!meu && !this.carregando && !(this.visivel() && !document.hidden)) {
       if (!this.visivel()) { this.naoLidas++; this.contar(); }
       if (AVISO.ligado("somConversa")) AVISO.somConversa();
       vibrar(25);
     }
+    return b;
   },
 };
+/* responder a uma mensagem da conversa (arrastar a bolha para a direita, ou "↩ Responder" no seletor de reações) */
+const RESPOSTA = {
+  id: "",
+  iniciar(id) {
+    const m = CONVERSA.msgs[id]; if (!m) return;
+    if (m.quem === "cochicho") {               /* resposta a um cochicho: vai só para a mesma pessoa */
+      const outro = EU && m.nome === EU.nome ? m.para : m.nome, sel = $("#cochichoPara");
+      if ([...sel.options].some(o => o.value === outro)) { sel.value = outro; paraConversa(); }
+      else { RECADO.mostrar(outro + " não está na mesa agora."); return; }
+    }
+    this.id = id;
+    const t = $("#respondendo .txt"); t.innerHTML = "";
+    const q = document.createElement("b"); q.textContent = EU && m.nome === EU.nome ? "Você" : m.nome;
+    t.append(q, document.createTextNode(CONVERSA.resumo(m)));
+    $("#respondendo").hidden = false;
+    if (MOVEL.matches && vista !== "Conversa") mostrarVista("Conversa");
+    $("#textoConversa").focus();
+  },
+  cancelar() { this.id = ""; const r = $("#respondendo"); if (r) r.hidden = true; },
+};
+$("#cancelarResposta").addEventListener("click", () => { RESPOSTA.cancelar(); $("#textoConversa").focus(); });
+$("#cochichoPara").addEventListener("change", () => {
+  const m = CONVERSA.msgs[RESPOSTA.id];
+  if (m && m.quem === "cochicho") RESPOSTA.cancelar();      /* a resposta a um cochicho só vai para quem cochichou */
+});
+/* arrastar uma bolha para a direita: responde a ela (como nos mensageiros do celular) */
+(() => {
+  const l = $("#conversaLista");
+  let lin = null, seta = null, x0 = 0, y0 = 0, dx = 0, lado = null, vibrou = false;
+  const soltar = () => {
+    if (!lin) return;
+    const el = lin, id = el.querySelector(".bolha").dataset.id;
+    el.classList.remove("arrastando"); el.style.transform = "";
+    if (seta) { const s = seta; setTimeout(() => s.remove(), 220); }
+    if (dx >= 56) RESPOSTA.iniciar(id);
+    lin = seta = null; dx = 0;
+  };
+  l.addEventListener("touchstart", e => {
+    lin = null;
+    if (e.touches.length !== 1) return;
+    const b = e.target.closest(".bolha"), t = e.touches[0];
+    if (!b || !b.dataset.id || e.target.closest("button, a, .reacoes, .audio-msg .barra") || t.clientX < 28 || t.clientX > innerWidth - 28) return;
+    lin = b.parentElement; x0 = t.clientX; y0 = t.clientY; dx = 0; lado = null; vibrou = false;
+  }, { passive: true });
+  l.addEventListener("touchmove", e => {
+    if (!lin) return;
+    const t = e.touches[0], ddx = t.clientX - x0, ddy = t.clientY - y0;
+    if (lado === null && (Math.abs(ddx) > 8 || Math.abs(ddy) > 8)) lado = ddx > 0 && Math.abs(ddx) > Math.abs(ddy) * 1.4;
+    if (lado === false) { lin = null; return; }
+    if (!lado) return;
+    if (!seta) {
+      seta = document.createElement("span"); seta.className = "seta-resp"; seta.textContent = "↩";
+      seta.style.left = (lin.querySelector(".bolha").offsetLeft - 38) + "px"; lin.appendChild(seta);
+      lin.classList.add("arrastando");
+    }
+    dx = Math.max(0, Math.min(84, ddx * .8));
+    lin.style.transform = `translateX(${dx}px)`; seta.style.opacity = Math.min(1, dx / 56);
+    if (dx >= 56 && !vibrou) { vibrou = true; vibrar(12); }
+  }, { passive: true });
+  l.addEventListener("touchend", soltar, { passive: true });
+  l.addEventListener("touchcancel", () => { dx = 0; soltar(); }, { passive: true });
+})();
 function paraConversa() {
   const para = $("#cochichoPara").value;
   $("#rotCochichoNarr").hidden = !para;
@@ -2993,11 +3182,15 @@ function fmtTempo(s) { s = Math.max(0, Math.round(+s || 0)); return Math.floor(s
 /* um áudio por vez: tocar outro pausa o que estava tocando */
 const AUDIO_MSG = { atual: null, tocar(a) { if (this.atual && this.atual !== a) this.atual.pause(); this.atual = a; } };
 /* a mensagem de voz: ▶, a barra (toque para pular) e o tempo. O arquivo vem com o token (só quem pode ouvir baixa) */
-function audioMsg(m) {
+function audioMsg(m, jaBaixar) {
   const w = document.createElement("div"); w.className = "audio-msg";
   w.innerHTML = `<button type="button" class="play sec" aria-label="Tocar o áudio">▶</button><span class="barra"><i></i></span><span class="tempo">${fmtTempo(m.dur)}</span>`;
   const bt = w.querySelector(".play"), barra = w.querySelector(".barra i"), tempo = w.querySelector(".tempo");
-  let a = null, carregando = false;
+  let a = null, carregando = false, baixando = m._blob ? Promise.resolve(m._blob) : null;
+  const baixar = () => baixando || (baixando = api("api/audio/" + encodeURIComponent(m.audio))
+    .then(r => { if (!r.ok) throw new Error("http " + r.status); return r.blob(); })
+    .catch(x => { baixando = null; throw x; }));
+  if (jaBaixar && m.audio) baixar().catch(() => {});
   const dur = () => (a && isFinite(a.duration) && a.duration > 0 ? a.duration : (+m.dur || 0));
   bt.onclick = async e => {
     e.stopPropagation();
@@ -3005,9 +3198,7 @@ function audioMsg(m) {
     if (carregando) return;
     carregando = true; bt.textContent = "…";
     try {
-      const r = await api("api/audio/" + encodeURIComponent(m.audio));
-      if (!r.ok) throw new Error("http " + r.status);
-      a = new Audio(URL.createObjectURL(await r.blob()));
+      a = new Audio(URL.createObjectURL(await baixar()));
       a.onplay = () => { bt.textContent = "❚❚"; };
       a.onpause = () => { bt.textContent = "▶"; };
       a.onended = () => { bt.textContent = "▶"; barra.style.width = "0"; tempo.textContent = fmtTempo(dur()); };
@@ -3058,12 +3249,15 @@ const GRAVA_AUDIO = {
     const seg = (Date.now() - this.ini) / 1000;
     if (this.cancelado || !this.partes.length || seg < 0.8) return;
     const blob = new Blob(this.partes, { type: rec.mimeType || this.tipo || "audio/webm" });
+    const resp = RESPOSTA.id; RESPOSTA.cancelar();
+    const cid = CONVERSA.enviando({ quem: this.para ? "cochicho" : "mesa", para: this.para, texto: "", dur: Math.round(seg), resp, _blob: blob });
     try {
-      const r = await api("api/audio?para=" + encodeURIComponent(this.para || "") + "&dur=" + Math.round(seg),
+      const r = await api("api/audio?para=" + encodeURIComponent(this.para || "") + "&dur=" + Math.round(seg)
+                          + "&resp=" + encodeURIComponent(resp) + "&cid=" + cid,
                           { method: "POST", headers: { "Content-Type": (blob.type || "audio/webm").split(";")[0] }, body: blob });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok || j.erro) RECADO.mostrar(j.erro || "Não consegui mandar o áudio.");
-    } catch (e) { RECADO.mostrar("Não consegui mandar o áudio: " + e.message); }
+      if (!r.ok || j.erro) { CONVERSA.falhou(cid); RECADO.mostrar(j.erro || "Não consegui mandar o áudio."); }
+    } catch (e) { CONVERSA.falhou(cid); RECADO.mostrar("Não consegui mandar o áudio: " + e.message); }
   },
 };
 $("#audioConversa").addEventListener("click", () => GRAVA_AUDIO.iniciar());
@@ -3110,17 +3304,22 @@ $("#textoConversa").addEventListener("input", e => { DIGITANDO.avisar("conversa"
 $("#textoConversa").addEventListener("blur", () => DIGITANDO.avisar("conversa", "", true));
 $("#textoDuvida").addEventListener("input", e => crescer(e.target));
 function crescer(el) { el.style.height = "auto"; el.style.height = Math.min(el.scrollHeight + 2, 160) + "px"; }
-/* reações: segure uma mensagem (ou clique com o botão direito; no PC, o ☺ que aparece ao passar o mouse) e escolha */
+/* reações: segure uma mensagem (ou clique com o botão direito; no PC, o ☺ que aparece ao passar o mouse) e escolha.
+   Em cima, os seis de sempre (os que você mais usa entram no lugar); o + abre todos os emojis */
+let SEM_REACAO = false;      /* mensagens de sessões anteriores: só para ler */
 const REACOES = {
-  lista: ["👍", "❤️", "😂", "😮", "😢", "🙏", "🔥", "😱"], dados: {}, painel: null,
+  lista: ["👍", "❤️", "😂", "😮", "😢", "🙏"], dados: {}, painel: null,
+  recentes() { try { const r = JSON.parse(LS.getItem("emojisRecentes") || "[]"); return Array.isArray(r) ? r.filter(e => typeof e === "string").slice(0, 24) : []; } catch (e) { return []; } },
+  lembrar(e) { try { LS.setItem("emojisRecentes", JSON.stringify([e, ...this.recentes().filter(x => x !== e)].slice(0, 24))); } catch (x) {} },
+  rapidos() { const fora = this.recentes().filter(e => !this.lista.includes(e)).slice(0, 2); return [...fora, ...this.lista].slice(0, 6); },
   carregar(d) { this.dados = d || {}; },
-  marcar(el, id) { if (!el || !id || !GRUPO) return; el.classList.add("pode-reagir"); el.dataset.id = id; this.pintar(el); },
+  marcar(el, id) { if (!el || !id || !GRUPO || SEM_REACAO) return; el.classList.add("pode-reagir"); el.dataset.id = id; this.pintar(el); },
   pintar(el) {
     const r = this.dados[el.dataset.id] || {}, ems = Object.keys(r).filter(e => (r[e] || []).length);
     let box = [...el.children].find(c => c.classList.contains("reacoes"));
     if (!ems.length) { if (box) box.remove(); return; }
     if (!box) { box = document.createElement("div"); box.className = "reacoes"; el.appendChild(box); }
-    box.innerHTML = ems.map(e => `<button type="button" class="reacao ${EU && r[e].includes(EU.nome) ? "minha" : ""}" data-e="${e}" title="${attr(r[e].join(", "))}">${e}${r[e].length > 1 ? `<b>${r[e].length}</b>` : ""}</button>`).join("");
+    box.innerHTML = ems.map(e => `<button type="button" class="reacao ${EU && r[e].includes(EU.nome) ? "minha" : ""}" data-e="${attr(e)}" title="${attr(r[e].join(", "))}">${esc(e)}${r[e].length > 1 ? `<b>${r[e].length}</b>` : ""}</button>`).join("");
     box.querySelectorAll(".reacao").forEach(b => b.onclick = ev => { ev.stopPropagation(); this.mandar(el.dataset.id, b.dataset.e); });
   },
   atualizar(id, r) {
@@ -3128,16 +3327,26 @@ const REACOES = {
     document.querySelectorAll(".pode-reagir").forEach(el => { if (el.dataset.id === id) this.pintar(el); });
   },
   async mandar(id, emoji) {
-    this.fechar();
+    this.fechar(); ESCOLHE_EMOJI.fechar();
+    const r0 = this.dados[id] || {};
+    if (emoji && !(EU && (r0[emoji] || []).includes(EU.nome))) this.lembrar(emoji);
     try { const r = await postar("api/reagir", { id, emoji }); if (r && r.erro) RECADO.mostrar(r.erro); } catch (e) {}
   },
   abrir(el, x, y) {
     this.fechar();
     const id = el.dataset.id, r = this.dados[id] || {}, minha = EU && Object.keys(r).find(e => r[e].includes(EU.nome));
     const p = document.createElement("div"); p.id = "seletorReacao";
-    const quem = Object.keys(r).map(e => r[e].map(n => `${esc(n)} ${e}`).join(", ")).filter(Boolean).join(" · ");
-    p.innerHTML = `<div class="ems">${this.lista.map(e => `<button type="button" class="${e === minha ? "minha" : ""}" data-e="${e}" aria-label="Reagir com ${e}">${e}</button>`).join("")}</div>${quem ? `<div class="quem">${quem}</div>` : ""}`;
+    const quem = Object.keys(r).map(e => r[e].map(n => `${esc(n)} ${esc(e)}`).join(", ")).filter(Boolean).join(" · ");
+    let rap = this.rapidos(); if (minha && !rap.includes(minha)) rap = [minha, ...rap.slice(0, 5)];
+    const naConversa = !!el.closest("#conversaLista") && !!CONVERSA.msgs[id];
+    p.innerHTML = `<div class="ems">${rap.map(e => `<button type="button" class="${e === minha ? "minha" : ""}" data-e="${attr(e)}" aria-label="Reagir com ${attr(e)}">${esc(e)}</button>`).join("")}`
+      + `<button type="button" class="mais" aria-label="Outros emojis" title="Outros emojis">+</button></div>`
+      + (naConversa ? `<div class="acoes-r"><button type="button" class="sec responder">↩ Responder</button></div>` : "")
+      + (quem ? `<div class="quem">${quem}</div>` : "");
     p.querySelectorAll("[data-e]").forEach(b => b.onclick = ev => { ev.stopPropagation(); this.mandar(id, b.dataset.e); });
+    p.querySelector(".mais").onclick = ev => { ev.stopPropagation(); this.fechar(); ESCOLHE_EMOJI.abrir(e => this.mandar(id, e)); };
+    const resp = p.querySelector(".responder");
+    if (resp) resp.onclick = ev => { ev.stopPropagation(); this.fechar(); RESPOSTA.iniciar(id); };
     document.body.appendChild(p); this.painel = p;
     const w = p.offsetWidth, h = p.offsetHeight;
     p.style.left = Math.max(8, Math.min(innerWidth - w - 8, x - w / 2)) + "px";
@@ -3145,8 +3354,51 @@ const REACOES = {
   },
   fechar() { if (this.painel) { this.painel.remove(); this.painel = null; } },
 };
-document.addEventListener("pointerdown", e => { if (REACOES.painel && !REACOES.painel.contains(e.target)) REACOES.fechar(); }, { capture: true });
-document.addEventListener("keydown", e => { if (e.key === "Escape") REACOES.fechar(); });
+/* todos os emojis (Unicode 15: os que os celulares de hoje mostram), por categoria */
+const EMOJIS = [
+  ["😀", "Carinhas", "😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 🫠 😉 😊 😇 🥰 😍 🤩 😘 😗 ☺️ 😚 😙 🥲 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🫢 🫣 🤫 🤔 🫡 🤐 🤨 😐 😑 😶 🫥 😶‍🌫️ 😏 😒 🙄 😬 😮‍💨 🤥 🫨 🙂‍↔️ 🙂‍↕️ 😌 😔 😪 🤤 😴 😷 🤒 🤕 🤢 🤮 🤧 🥵 🥶 🥴 😵 😵‍💫 🤯 🤠 🥳 🥸 😎 🤓 🧐 😕 🫤 😟 🙁 ☹️ 😮 😯 😲 😳 🥺 🥹 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 👿 💀 ☠️ 💩 🤡 👹 👺 👻 👽 👾 🤖 😺 😸 😹 😻 😼 😽 🙀 😿 😾 🙈 🙉 🙊 💌 💘 💝 💖 💗 💓 💞 💕 💟 ❣️ 💔 ❤️‍🔥 ❤️‍🩹 ❤️ 🩷 🧡 💛 💚 💙 🩵 💜 🤎 🖤 🩶 🤍 💋 💯 💢 💥 💫 💦 💨 🕳️ 💬 👁️‍🗨️ 🗨️ 🗯️ 💭 💤"],
+  ["👋", "Pessoas", "👋 🤚 🖐️ ✋ 🖖 🫱 🫲 🫳 🫴 🫷 🫸 👌 🤌 🤏 ✌️ 🤞 🫰 🤟 🤘 🤙 👈 👉 👆 🖕 👇 ☝️ 🫵 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 🫶 👐 🤲 🤝 🙏 ✍️ 💅 🤳 💪 🦾 🦿 🦵 🦶 👂 🦻 👃 🧠 🫀 🫁 🦷 🦴 👀 👁️ 👅 👄 🫦 👶 🧒 👦 👧 🧑 👱 👨 🧔 🧔‍♂️ 🧔‍♀️ 👨‍🦰 👨‍🦱 👨‍🦳 👨‍🦲 👩 👩‍🦰 🧑‍🦰 👩‍🦱 🧑‍🦱 👩‍🦳 🧑‍🦳 👩‍🦲 🧑‍🦲 👱‍♀️ 👱‍♂️ 🧓 👴 👵 🙍 🙍‍♂️ 🙍‍♀️ 🙎 🙎‍♂️ 🙎‍♀️ 🙅 🙅‍♂️ 🙅‍♀️ 🙆 🙆‍♂️ 🙆‍♀️ 💁 💁‍♂️ 💁‍♀️ 🙋 🙋‍♂️ 🙋‍♀️ 🧏 🧏‍♂️ 🧏‍♀️ 🙇 🙇‍♂️ 🙇‍♀️ 🤦 🤦‍♂️ 🤦‍♀️ 🤷 🤷‍♂️ 🤷‍♀️ 🧑‍⚕️ 👨‍⚕️ 👩‍⚕️ 🧑‍🎓 👨‍🎓 👩‍🎓 🧑‍🏫 👨‍🏫 👩‍🏫 🧑‍⚖️ 👨‍⚖️ 👩‍⚖️ 🧑‍🌾 👨‍🌾 👩‍🌾 🧑‍🍳 👨‍🍳 👩‍🍳 🧑‍🔧 👨‍🔧 👩‍🔧 🧑‍🏭 👨‍🏭 👩‍🏭 🧑‍💼 👨‍💼 👩‍💼 🧑‍🔬 👨‍🔬 👩‍🔬 🧑‍💻 👨‍💻 👩‍💻 🧑‍🎤 👨‍🎤 👩‍🎤 🧑‍🎨 👨‍🎨 👩‍🎨 🧑‍✈️ 👨‍✈️ 👩‍✈️ 🧑‍🚀 👨‍🚀 👩‍🚀 🧑‍🚒 👨‍🚒 👩‍🚒 👮 👮‍♂️ 👮‍♀️ 🕵️ 🕵️‍♂️ 🕵️‍♀️ 💂 💂‍♂️ 💂‍♀️ 🥷 👷 👷‍♂️ 👷‍♀️ 🫅 🤴 👸 👳 👳‍♂️ 👳‍♀️ 👲 🧕 🤵 🤵‍♂️ 🤵‍♀️ 👰 👰‍♂️ 👰‍♀️ 🤰 🫃 🫄 🤱 👩‍🍼 👨‍🍼 🧑‍🍼 👼 🎅 🤶 🧑‍🎄 🦸 🦸‍♂️ 🦸‍♀️ 🦹 🦹‍♂️ 🦹‍♀️ 🧙 🧙‍♂️ 🧙‍♀️ 🧚 🧚‍♂️ 🧚‍♀️ 🧛 🧛‍♂️ 🧛‍♀️ 🧜 🧜‍♂️ 🧜‍♀️ 🧝 🧝‍♂️ 🧝‍♀️ 🧞 🧞‍♂️ 🧞‍♀️ 🧟 🧟‍♂️ 🧟‍♀️ 🧌 💆 💆‍♂️ 💆‍♀️ 💇 💇‍♂️ 💇‍♀️ 🚶 🚶‍♂️ 🚶‍♀️ 🚶‍➡️ 🚶‍♀️‍➡️ 🚶‍♂️‍➡️ 🧍 🧍‍♂️ 🧍‍♀️ 🧎 🧎‍♂️ 🧎‍♀️ 🧎‍➡️ 🧎‍♀️‍➡️ 🧎‍♂️‍➡️ 🧑‍🦯 🧑‍🦯‍➡️ 👨‍🦯 👨‍🦯‍➡️ 👩‍🦯 👩‍🦯‍➡️ 🧑‍🦼 🧑‍🦼‍➡️ 👨‍🦼 👨‍🦼‍➡️ 👩‍🦼 👩‍🦼‍➡️ 🧑‍🦽 🧑‍🦽‍➡️ 👨‍🦽 👨‍🦽‍➡️ 👩‍🦽 👩‍🦽‍➡️ 🏃 🏃‍♂️ 🏃‍♀️ 🏃‍➡️ 🏃‍♀️‍➡️ 🏃‍♂️‍➡️ 💃 🕺 🕴️ 👯 👯‍♂️ 👯‍♀️ 🧖 🧖‍♂️ 🧖‍♀️ 🧗 🧗‍♂️ 🧗‍♀️ 🤺 🏇 ⛷️ 🏂 🏌️ 🏌️‍♂️ 🏌️‍♀️ 🏄 🏄‍♂️ 🏄‍♀️ 🚣 🚣‍♂️ 🚣‍♀️ 🏊 🏊‍♂️ 🏊‍♀️ ⛹️ ⛹️‍♂️ ⛹️‍♀️ 🏋️ 🏋️‍♂️ 🏋️‍♀️ 🚴 🚴‍♂️ 🚴‍♀️ 🚵 🚵‍♂️ 🚵‍♀️ 🤸 🤸‍♂️ 🤸‍♀️ 🤼 🤼‍♂️ 🤼‍♀️ 🤽 🤽‍♂️ 🤽‍♀️ 🤾 🤾‍♂️ 🤾‍♀️ 🤹 🤹‍♂️ 🤹‍♀️ 🧘 🧘‍♂️ 🧘‍♀️ 🛀 🛌 🧑‍🤝‍🧑 👭 👫 👬 💏 👩‍❤️‍💋‍👨 👨‍❤️‍💋‍👨 👩‍❤️‍💋‍👩 💑 👩‍❤️‍👨 👨‍❤️‍👨 👩‍❤️‍👩 👨‍👩‍👦 👨‍👩‍👧 👨‍👩‍👧‍👦 👨‍👩‍👦‍👦 👨‍👩‍👧‍👧 👨‍👨‍👦 👨‍👨‍👧 👨‍👨‍👧‍👦 👨‍👨‍👦‍👦 👨‍👨‍👧‍👧 👩‍👩‍👦 👩‍👩‍👧 👩‍👩‍👧‍👦 👩‍👩‍👦‍👦 👩‍👩‍👧‍👧 👨‍👦 👨‍👦‍👦 👨‍👧 👨‍👧‍👦 👨‍👧‍👧 👩‍👦 👩‍👦‍👦 👩‍👧 👩‍👧‍👦 👩‍👧‍👧 🗣️ 👤 👥 🫂 👪 🧑‍🧑‍🧒 🧑‍🧑‍🧒‍🧒 🧑‍🧒 🧑‍🧒‍🧒 👣"],
+  ["🐻", "Animais e natureza", "🐵 🐒 🦍 🦧 🐶 🐕 🦮 🐕‍🦺 🐩 🐺 🦊 🦝 🐱 🐈 🐈‍⬛ 🦁 🐯 🐅 🐆 🐴 🫎 🫏 🐎 🦄 🦓 🦌 🦬 🐮 🐂 🐃 🐄 🐷 🐖 🐗 🐽 🐏 🐑 🐐 🐪 🐫 🦙 🦒 🐘 🦣 🦏 🦛 🐭 🐁 🐀 🐹 🐰 🐇 🐿️ 🦫 🦔 🦇 🐻 🐻‍❄️ 🐨 🐼 🦥 🦦 🦨 🦘 🦡 🐾 🦃 🐔 🐓 🐣 🐤 🐥 🐦 🐧 🕊️ 🦅 🦆 🦢 🦉 🦤 🪶 🦩 🦚 🦜 🪽 🐦‍⬛ 🪿 🐦‍🔥 🐸 🐊 🐢 🦎 🐍 🐲 🐉 🦕 🦖 🐳 🐋 🐬 🦭 🐟 🐠 🐡 🦈 🐙 🐚 🪸 🪼 🦀 🦞 🦐 🦑 🦪 🐌 🦋 🐛 🐜 🐝 🪲 🐞 🦗 🪳 🕷️ 🕸️ 🦂 🦟 🪰 🪱 🦠 💐 🌸 💮 🪷 🏵️ 🌹 🥀 🌺 🌻 🌼 🌷 🪻 🌱 🪴 🌲 🌳 🌴 🌵 🌾 🌿 ☘️ 🍀 🍁 🍂 🍃 🪹 🪺 🍄"],
+  ["🍔", "Comida", "🍇 🍈 🍉 🍊 🍋 🍋‍🟩 🍌 🍍 🥭 🍎 🍏 🍐 🍑 🍒 🍓 🫐 🥝 🍅 🫒 🥥 🥑 🍆 🥔 🥕 🌽 🌶️ 🫑 🥒 🥬 🥦 🧄 🧅 🥜 🫘 🌰 🫚 🫛 🍄‍🟫 🍞 🥐 🥖 🫓 🥨 🥯 🥞 🧇 🧀 🍖 🍗 🥩 🥓 🍔 🍟 🍕 🌭 🥪 🌮 🌯 🫔 🥙 🧆 🥚 🍳 🥘 🍲 🫕 🥣 🥗 🍿 🧈 🧂 🥫 🍱 🍘 🍙 🍚 🍛 🍜 🍝 🍠 🍢 🍣 🍤 🍥 🥮 🍡 🥟 🥠 🥡 🍦 🍧 🍨 🍩 🍪 🎂 🍰 🧁 🥧 🍫 🍬 🍭 🍮 🍯 🍼 🥛 ☕ 🫖 🍵 🍶 🍾 🍷 🍸 🍹 🍺 🍻 🥂 🥃 🫗 🥤 🧋 🧃 🧉 🧊 🥢 🍽️ 🍴 🥄 🔪 🫙 🏺"],
+  ["🚗", "Viagem e lugares", "🌍 🌎 🌏 🌐 🗺️ 🗾 🧭 🏔️ ⛰️ 🌋 🗻 🏕️ 🏖️ 🏜️ 🏝️ 🏞️ 🏟️ 🏛️ 🏗️ 🧱 🪨 🪵 🛖 🏘️ 🏚️ 🏠 🏡 🏢 🏣 🏤 🏥 🏦 🏨 🏩 🏪 🏫 🏬 🏭 🏯 🏰 💒 🗼 🗽 ⛪ 🕌 🛕 🕍 ⛩️ 🕋 ⛲ ⛺ 🌁 🌃 🏙️ 🌄 🌅 🌆 🌇 🌉 ♨️ 🎠 🛝 🎡 🎢 💈 🎪 🚂 🚃 🚄 🚅 🚆 🚇 🚈 🚉 🚊 🚝 🚞 🚋 🚌 🚍 🚎 🚐 🚑 🚒 🚓 🚔 🚕 🚖 🚗 🚘 🚙 🛻 🚚 🚛 🚜 🏎️ 🏍️ 🛵 🦽 🦼 🛺 🚲 🛴 🛹 🛼 🚏 🛣️ 🛤️ 🛢️ ⛽ 🛞 🚨 🚥 🚦 🛑 🚧 ⚓ 🛟 ⛵ 🛶 🚤 🛳️ ⛴️ 🛥️ 🚢 ✈️ 🛩️ 🛫 🛬 🪂 💺 🚁 🚟 🚠 🚡 🛰️ 🚀 🛸 🛎️ 🧳 ⌛ ⏳ ⌚ ⏰ ⏱️ ⏲️ 🕰️ 🕛 🕧 🕐 🕜 🕑 🕝 🕒 🕞 🕓 🕟 🕔 🕠 🕕 🕡 🕖 🕢 🕗 🕣 🕘 🕤 🕙 🕥 🕚 🕦 🌑 🌒 🌓 🌔 🌕 🌖 🌗 🌘 🌙 🌚 🌛 🌜 🌡️ ☀️ 🌝 🌞 🪐 ⭐ 🌟 🌠 🌌 ☁️ ⛅ ⛈️ 🌤️ 🌥️ 🌦️ 🌧️ 🌨️ 🌩️ 🌪️ 🌫️ 🌬️ 🌀 🌈 🌂 ☂️ ☔ ⛱️ ⚡ ❄️ ☃️ ⛄ ☄️ 🔥 💧 🌊"],
+  ["⚽", "Atividades", "🎃 🎄 🎆 🎇 🧨 ✨ 🎈 🎉 🎊 🎋 🎍 🎎 🎏 🎐 🎑 🧧 🎀 🎁 🎗️ 🎟️ 🎫 🎖️ 🏆 🏅 🥇 🥈 🥉 ⚽ ⚾ 🥎 🏀 🏐 🏈 🏉 🎾 🥏 🎳 🏏 🏑 🏒 🥍 🏓 🏸 🥊 🥋 🥅 ⛳ ⛸️ 🎣 🤿 🎽 🎿 🛷 🥌 🎯 🪀 🪁 🔫 🎱 🔮 🪄 🎮 🕹️ 🎰 🎲 🧩 🧸 🪅 🪩 🪆 ♠️ ♥️ ♦️ ♣️ ♟️ 🃏 🀄 🎴 🎭 🖼️ 🎨 🧵 🪡 🧶 🪢"],
+  ["💡", "Objetos", "👓 🕶️ 🥽 🥼 🦺 👔 👕 👖 🧣 🧤 🧥 🧦 👗 👘 🥻 🩱 🩲 🩳 👙 👚 🪭 👛 👜 👝 🛍️ 🎒 🩴 👞 👟 🥾 🥿 👠 👡 🩰 👢 🪮 👑 👒 🎩 🎓 🧢 🪖 ⛑️ 📿 💄 💍 💎 🔇 🔈 🔉 🔊 📢 📣 📯 🔔 🔕 🎼 🎵 🎶 🎙️ 🎚️ 🎛️ 🎤 🎧 📻 🎷 🎺 🪗 🎸 🎹 🎻 🪕 🥁 🪘 🪇 🪈 📱 📲 ☎️ 📞 📟 📠 🔋 🪫 🔌 💻 🖥️ 🖨️ ⌨️ 🖱️ 🖲️ 💽 💾 💿 📀 🧮 🎥 🎞️ 📽️ 🎬 📺 📷 📸 📹 📼 🔍 🔎 🕯️ 💡 🔦 🏮 🪔 📔 📕 📖 📗 📘 📙 📚 📓 📒 📃 📜 📄 📰 🗞️ 📑 🔖 🏷️ 🪙 💰 💴 💵 💶 💷 💸 💳 🧾 💹 ✉️ 📧 📨 📩 📤 📥 📦 📫 📪 📬 📭 📮 🗳️ ✏️ ✒️ 🖋️ 🖊️ 🖌️ 🖍️ 📝 💼 📁 📂 🗂️ 📅 📆 🗒️ 🗓️ 📇 📈 📉 📊 📋 📌 📍 📎 🖇️ 📏 📐 ✂️ 🗃️ 🗄️ 🗑️ 🔒 🔓 🔏 🔐 🔑 🗝️ 🔨 🪓 ⛏️ ⚒️ 🛠️ 🗡️ ⚔️ 💣 🪃 🏹 🛡️ 🪚 🔧 🪛 🔩 ⚙️ 🗜️ ⚖️ 🦯 🔗 ⛓️‍💥 ⛓️ 🪝 🧰 🧲 🪜 ⚗️ 🧪 🧫 🧬 🔬 🔭 📡 💉 🩸 💊 🩹 🩼 🩺 🩻 🚪 🛗 🪞 🪟 🛏️ 🛋️ 🪑 🚽 🪠 🚿 🛁 🪤 🪒 🧴 🧷 🧹 🧺 🧻 🪣 🧼 🫧 🪥 🧽 🧯 🛒 🚬 ⚰️ 🪦 ⚱️ 🧿 🪬 🗿 🪧 🪪"],
+  ["❤️", "Símbolos", "🏧 🚮 🚰 ♿ 🚹 🚺 🚻 🚼 🚾 🛂 🛃 🛄 🛅 ⚠️ 🚸 ⛔ 🚫 🚳 🚭 🚯 🚱 🚷 📵 🔞 ☢️ ☣️ ⬆️ ↗️ ➡️ ↘️ ⬇️ ↙️ ⬅️ ↖️ ↕️ ↔️ ↩️ ↪️ ⤴️ ⤵️ 🔃 🔄 🔙 🔚 🔛 🔜 🔝 🛐 ⚛️ 🕉️ ✡️ ☸️ ☯️ ✝️ ☦️ ☪️ ☮️ 🕎 🔯 🪯 ♈ ♉ ♊ ♋ ♌ ♍ ♎ ♏ ♐ ♑ ♒ ♓ ⛎ 🔀 🔁 🔂 ▶️ ⏩ ⏭️ ⏯️ ◀️ ⏪ ⏮️ 🔼 ⏫ 🔽 ⏬ ⏸️ ⏹️ ⏺️ ⏏️ 🎦 🔅 🔆 📶 🛜 📳 📴 ♀️ ♂️ ⚧️ ✖️ ➕ ➖ ➗ 🟰 ♾️ ‼️ ⁉️ ❓ ❔ ❕ ❗ 〰️ 💱 💲 ⚕️ ♻️ ⚜️ 🔱 📛 🔰 ⭕ ✅ ☑️ ✔️ ❌ ❎ ➰ ➿ 〽️ ✳️ ✴️ ❇️ ©️ ®️ ™️ #️⃣ *️⃣ 0️⃣ 1️⃣ 2️⃣ 3️⃣ 4️⃣ 5️⃣ 6️⃣ 7️⃣ 8️⃣ 9️⃣ 🔟 🔠 🔡 🔢 🔣 🔤 🅰️ 🆎 🅱️ 🆑 🆒 🆓 ℹ️ 🆔 Ⓜ️ 🆕 🆖 🅾️ 🆗 🅿️ 🆘 🆙 🆚 🈁 🈂️ 🈷️ 🈶 🈯 🉐 🈹 🈚 🈲 🉑 🈸 🈴 🈳 ㊗️ ㊙️ 🈺 🈵 🔴 🟠 🟡 🟢 🔵 🟣 🟤 ⚫ ⚪ 🟥 🟧 🟨 🟩 🟦 🟪 🟫 ⬛ ⬜ ◼️ ◻️ ◾ ◽ ▪️ ▫️ 🔶 🔷 🔸 🔹 🔺 🔻 💠 🔘 🔳 🔲"],
+  ["🏳️", "Bandeiras", "🏁 🚩 🎌 🏴 🏳️ 🏳️‍🌈 🏳️‍⚧️ 🏴‍☠️ 🇦🇨 🇦🇩 🇦🇪 🇦🇫 🇦🇬 🇦🇮 🇦🇱 🇦🇲 🇦🇴 🇦🇶 🇦🇷 🇦🇸 🇦🇹 🇦🇺 🇦🇼 🇦🇽 🇦🇿 🇧🇦 🇧🇧 🇧🇩 🇧🇪 🇧🇫 🇧🇬 🇧🇭 🇧🇮 🇧🇯 🇧🇱 🇧🇲 🇧🇳 🇧🇴 🇧🇶 🇧🇷 🇧🇸 🇧🇹 🇧🇻 🇧🇼 🇧🇾 🇧🇿 🇨🇦 🇨🇨 🇨🇩 🇨🇫 🇨🇬 🇨🇭 🇨🇮 🇨🇰 🇨🇱 🇨🇲 🇨🇳 🇨🇴 🇨🇵 🇨🇷 🇨🇺 🇨🇻 🇨🇼 🇨🇽 🇨🇾 🇨🇿 🇩🇪 🇩🇬 🇩🇯 🇩🇰 🇩🇲 🇩🇴 🇩🇿 🇪🇦 🇪🇨 🇪🇪 🇪🇬 🇪🇭 🇪🇷 🇪🇸 🇪🇹 🇪🇺 🇫🇮 🇫🇯 🇫🇰 🇫🇲 🇫🇴 🇫🇷 🇬🇦 🇬🇧 🇬🇩 🇬🇪 🇬🇫 🇬🇬 🇬🇭 🇬🇮 🇬🇱 🇬🇲 🇬🇳 🇬🇵 🇬🇶 🇬🇷 🇬🇸 🇬🇹 🇬🇺 🇬🇼 🇬🇾 🇭🇰 🇭🇲 🇭🇳 🇭🇷 🇭🇹 🇭🇺 🇮🇨 🇮🇩 🇮🇪 🇮🇱 🇮🇲 🇮🇳 🇮🇴 🇮🇶 🇮🇷 🇮🇸 🇮🇹 🇯🇪 🇯🇲 🇯🇴 🇯🇵 🇰🇪 🇰🇬 🇰🇭 🇰🇮 🇰🇲 🇰🇳 🇰🇵 🇰🇷 🇰🇼 🇰🇾 🇰🇿 🇱🇦 🇱🇧 🇱🇨 🇱🇮 🇱🇰 🇱🇷 🇱🇸 🇱🇹 🇱🇺 🇱🇻 🇱🇾 🇲🇦 🇲🇨 🇲🇩 🇲🇪 🇲🇫 🇲🇬 🇲🇭 🇲🇰 🇲🇱 🇲🇲 🇲🇳 🇲🇴 🇲🇵 🇲🇶 🇲🇷 🇲🇸 🇲🇹 🇲🇺 🇲🇻 🇲🇼 🇲🇽 🇲🇾 🇲🇿 🇳🇦 🇳🇨 🇳🇪 🇳🇫 🇳🇬 🇳🇮 🇳🇱 🇳🇴 🇳🇵 🇳🇷 🇳🇺 🇳🇿 🇴🇲 🇵🇦 🇵🇪 🇵🇫 🇵🇬 🇵🇭 🇵🇰 🇵🇱 🇵🇲 🇵🇳 🇵🇷 🇵🇸 🇵🇹 🇵🇼 🇵🇾 🇶🇦 🇷🇪 🇷🇴 🇷🇸 🇷🇺 🇷🇼 🇸🇦 🇸🇧 🇸🇨 🇸🇩 🇸🇪 🇸🇬 🇸🇭 🇸🇮 🇸🇯 🇸🇰 🇸🇱 🇸🇲 🇸🇳 🇸🇴 🇸🇷 🇸🇸 🇸🇹 🇸🇻 🇸🇽 🇸🇾 🇸🇿 🇹🇦 🇹🇨 🇹🇩 🇹🇫 🇹🇬 🇹🇭 🇹🇯 🇹🇰 🇹🇱 🇹🇲 🇹🇳 🇹🇴 🇹🇷 🇹🇹 🇹🇻 🇹🇼 🇹🇿 🇺🇦 🇺🇬 🇺🇲 🇺🇳 🇺🇸 🇺🇾 🇺🇿 🇻🇦 🇻🇨 🇻🇪 🇻🇬 🇻🇮 🇻🇳 🇻🇺 🇼🇫 🇼🇸 🇽🇰 🇾🇪 🇾🇹 🇿🇦 🇿🇲 🇿🇼 🏴󠁧󠁢󠁥󠁮󠁧󠁿 🏴󠁧󠁢󠁳󠁣󠁴󠁿 🏴󠁧󠁢󠁷󠁬󠁳󠁿"]];
+const ESCOLHE_EMOJI = {
+  el: null, cb: null,
+  abrir(cb) {
+    this.cb = cb;
+    if (!this.el) {
+      const p = document.createElement("div"); p.id = "seletorEmoji"; p.hidden = true;
+      p.addEventListener("click", e => {
+        const b = e.target.closest("button"); if (!b) return;
+        e.stopPropagation();
+        if (b.dataset.e) { const cb = this.cb; this.fechar(); if (cb) cb(b.dataset.e); }
+        else if (b.dataset.g) { const h = p.querySelector(`h4[data-g="${b.dataset.g}"]`); if (h) p.querySelector(".grade").scrollTop = h.offsetTop - 4; }
+        else if (b.classList.contains("fechar")) this.fechar();
+      });
+      document.body.appendChild(p); this.el = p;
+    }
+    const rec = REACOES.recentes(), grupos = (rec.length ? [["🕘", "Usados há pouco", rec.join(" ")]] : []).concat(EMOJIS);
+    this.el.innerHTML = `<div class="abas">${grupos.map((g, i) => `<button type="button" data-g="${i}" title="${attr(g[1])}">${g[0]}</button>`).join("")}`
+      + `<button type="button" class="fechar" aria-label="Fechar">✕</button></div><div class="grade">`
+      + grupos.map((g, i) => `<h4 data-g="${i}">${esc(g[1])}</h4><div class="g">${g[2].split(" ").map(e => `<button type="button" data-e="${e}">${e}</button>`).join("")}</div>`).join("")
+      + `</div>`;
+    const grade = this.el.querySelector(".grade"), abas = [...this.el.querySelectorAll(".abas [data-g]")];
+    grade.onscroll = () => {
+      let atual = 0; this.el.querySelectorAll("h4").forEach((h, i) => { if (h.offsetTop - 10 <= grade.scrollTop) atual = i; });
+      abas.forEach((b, i) => b.classList.toggle("atual", i === atual));
+    };
+    this.el.hidden = false; grade.onscroll();
+  },
+  fechar() { if (this.el) this.el.hidden = true; this.cb = null; },
+};
+document.addEventListener("pointerdown", e => {
+  if (REACOES.painel && !REACOES.painel.contains(e.target)) REACOES.fechar();
+  if (ESCOLHE_EMOJI.el && !ESCOLHE_EMOJI.el.hidden && !ESCOLHE_EMOJI.el.contains(e.target)) ESCOLHE_EMOJI.fechar();
+}, { capture: true });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { REACOES.fechar(); ESCOLHE_EMOJI.fechar(); } });
 (() => {
   let t = null, x0 = 0, y0 = 0, abriu = 0;
   const achar = e => { const el = e.target.closest && e.target.closest(".pode-reagir"); return el && el.dataset.id ? el : null; };
@@ -3182,13 +3434,14 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") REACOES.fech
 $("#formConversa").addEventListener("submit", async e => {
   e.preventDefault();
   const c = $("#textoConversa"), t = c.value.trim(); if (!t) return;
-  const para = $("#cochichoPara").value;
-  c.value = ""; crescer(c); DIGITANDO.avisar("conversa", "", true);
+  const para = $("#cochichoPara").value, resp = RESPOSTA.id, narrador = $("#cochichoNarrador").checked;
+  c.value = ""; crescer(c); DIGITANDO.avisar("conversa", "", true); RESPOSTA.cancelar();
+  const cid = CONVERSA.enviando({ quem: para ? "cochicho" : "mesa", para, texto: t, resp, narrador });
   try {
-    const r = para ? await postar("api/cochichar", { para, texto: t, narrador: $("#cochichoNarrador").checked })
-                   : await postar("api/mesa", { texto: t });
-    if (r && r.erro) { c.value = t; alert(r.erro); }
-  } catch (x) { c.value = t; alert("Erro: " + x.message); }
+    const r = para ? await postar("api/cochichar", { para, texto: t, narrador, resp, cid })
+                   : await postar("api/mesa", { texto: t, resp, cid });
+    if (r && r.erro) { CONVERSA.falhou(cid); c.value = t; alert(r.erro); }
+  } catch (x) { CONVERSA.falhou(cid); c.value = t; alert("Erro: " + x.message); }
   if (TOQUE.matches) c.blur(); else c.focus();
 });
 $("#textoConversa").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !TOQUE.matches) { e.preventDefault(); $("#formConversa").requestSubmit(); } });
@@ -3367,7 +3620,8 @@ async function carregarGrupo() {
   try { j.mensagens.forEach(m => { const el = addMsgGrupo(m); if (m.quem === "narrador") ultimaNarr = el; else if (m.quem === "rodada") ultimaNarr = null; }); }
   finally { CONVERSA.carregando = false; }
   ancorar(ultimaNarr);          /* ao abrir: a última narração aparece do começo */
-  if (!j.mensagens.some(m => !["mesa", "cochicho"].includes(m.quem))) mostrarGuiaGrupo(j.campanha_vazia, j.tem_anterior);
+  if (!j.mensagens.some(m => !["mesa", "cochicho"].includes(m.quem))) mostrarGuiaGrupo(j.campanha_vazia);
+  ANTERIORES.botao(j.tem_anterior);
   if (j.andamento) {
     iniciarNarracao(); j.andamento.ferramentas.forEach(f => addFerramenta(narrAtual, f));
     narrAtual.segs = j.andamento.segmentos; repintar(narrAtual);
@@ -3378,19 +3632,35 @@ async function carregarGrupo() {
   api("api/config").then(r => r.json()).then(mostrarNarrador).catch(() => {});
   if (!loopAtivo) loopEventos();
 }
+/* as novidades chegam por uma espera longa (o PC responde assim que acontece algo). No celular, a tela apagada
+   ou outro aplicativo congelam essa espera: ao voltar, ela é refeita na hora, em vez de esperar o navegador desistir */
+let esperaEventos = null;
 async function loopEventos() {
   loopAtivo = true;
+  let falhas = 0;
   while (true) {
     if (!TOKEN) { await new Promise(r => setTimeout(r, 1000)); continue; }
+    const ctl = new AbortController(); esperaEventos = ctl;
+    const limite = setTimeout(() => ctl.abort(), 40000);     /* o PC responde em até 25 s: mais que isso, travou */
     try {
-      const j = await (await api("api/eventos?desde=" + ultimoEv)).json();
+      const j = await (await api("api/eventos?desde=" + ultimoEv, { signal: ctl.signal })).json();
+      clearTimeout(limite); falhas = 0;
       if (j.recarregar) { await carregarGrupo(); continue; }
       ultimoEv = j.ultimo;
       j.eventos.forEach(aplicarEvento);
       if (j.rodada) renderRodada(j.rodada);
-    } catch (e) { await new Promise(r => setTimeout(r, 3000)); }
+    } catch (e) {
+      clearTimeout(limite);
+      if (ctl.refazer) continue;                    /* fomos nós que cortamos: refaz já */
+      falhas++; await new Promise(r => setTimeout(r, Math.min(3000, 400 * falhas)));
+    }
   }
 }
+function refazerEspera() { if (GRUPO && esperaEventos) { esperaEventos.refazer = true; esperaEventos.abort(); } }
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refazerEspera(); });
+addEventListener("online", refazerEspera);
+addEventListener("pageshow", e => { if (e.persisted) refazerEspera(); });
+addEventListener("focus", () => { if (Date.now() - (refazerEspera.ult || 0) > 5000) { refazerEspera.ult = Date.now(); refazerEspera(); } });
 function mostrarEu() {
   document.body.classList.toggle("anfitriao", !!(EU && EU.anfitriao));
   $("#euTopo").textContent = EU ? EU.nome + (EU.personagem ? " · " + EU.personagem : "") + (EU.anfitriao ? " ★" : "") : "";
@@ -3726,7 +3996,7 @@ $("#campanhaFechar").addEventListener("click", () => { $("#janelaCampanha").hidd
 $("#janelaCampanha").addEventListener("click", e => { if (e.target.id === "janelaCampanha") $("#janelaCampanha").hidden = true; });
 
 /* grupo: guia da mesa vazia, campanha trocada, grupo encerrado */
-function mostrarGuiaGrupo(vazia, anterior) {
+function mostrarGuiaGrupo(vazia) {
   const anf = EU && EU.anfitriao;
   lista.innerHTML = `<div class="msg vazio guia"><h3>${vazia ? "CAMPANHA NOVA" : "A MESA ESTÁ ABERTA"}</h3><ol>
     ${anf ? "<li>Clique em <b>Convidar</b> e mande o link e a senha para os amigos.</li>" : ""}
@@ -3737,20 +4007,7 @@ function mostrarGuiaGrupo(vazia, anterior) {
     <li>Crônica em grupo só anda com pelo menos mais um jogador${vazia ? "" : " da crônica, com o personagem escolhido,"} na mesa.</li></ol>
     ${vazia ? '<div class="nota">Na Sessão Zero o Narrador combina com o grupo a cidade, a época, o tom e os limites da história.</div>' : ""}
     <div>${anf ? `<button type="button" id="btAbrirSessao">${vazia ? "Começar a Sessão Zero" : "Continuar a crônica"}</button>` : ""}
-      <button type="button" class="sec" id="btGuiaPersonagem">${EU && EU.ficha ? "Trocar de personagem" : "Escolher ou criar personagem"}</button>
-      ${anterior && !vazia ? '<button type="button" class="sec" id="btAnterior">📜 Ver a conversa da sessão anterior</button>' : ""}</div></div>`;
-  const ant = $("#btAnterior");
-  if (ant) ant.onclick = async () => {
-    ant.disabled = true;
-    const r = await (await api("api/historico-anterior")).json().catch(() => ({ mensagens: [] }));
-    const guia = lista.querySelector(".guia");
-    lista.innerHTML = "";
-    const d1 = document.createElement("div"); d1.className = "divisor"; d1.textContent = "— SESSÃO ANTERIOR —"; lista.appendChild(d1);
-    (r.mensagens || []).forEach(addMsgGrupo);
-    const d2 = document.createElement("div"); d2.className = "divisor"; d2.textContent = "— HOJE —"; lista.appendChild(d2);
-    ant.remove(); if (guia) lista.appendChild(guia);
-    rolar(true);
-  };
+      <button type="button" class="sec" id="btGuiaPersonagem">${EU && EU.ficha ? "Trocar de personagem" : "Escolher ou criar personagem"}</button></div></div>`;
   const b = $("#btAbrirSessao");
   if (b) b.onclick = async () => {
     b.disabled = true;

@@ -620,6 +620,41 @@ def testes_grupo(pasta, env):
         time.sleep(0.5)
         check(not dig("Ana", "Bia", "gravando"), "o aviso de um cochicho não chega a quem não é o destinatário")
 
+        secao("Conversa: responder a uma mensagem e reagir com qualquer emoji")
+        srv.req("POST", "/api/mesa", {"texto": "MSG-ORIGINAL-BIA"}, token=T["Bia"])
+        conv = lambda n: [m for m in rodada(srv, T, n)[1]["mensagens"] if m.get("quem") in ("mesa", "cochicho")]
+        orig = next((m for m in reversed(conv("Caio")) if m.get("texto") == "MSG-ORIGINAL-BIA"), {})
+        st, r = srv.req("POST", "/api/mesa", {"texto": "RESPOSTA-DO-CAIO", "resp": orig.get("id"), "cid": "abc12345xyz"}, token=T["Caio"])
+        ev = lambda n, t: next((e["msg"] for e in ouv[n].eventos if e.get("tipo") == "chat" and e["msg"].get("texto") == t), None)
+        check(st == 200 and esperar(lambda: ev("Caio", "RESPOSTA-DO-CAIO"), 5)
+              and ev("Caio", "RESPOSTA-DO-CAIO").get("cid") == "abc12345xyz",
+              "a mensagem volta na hora com o id do aparelho (a bolha \"enviando\" vira a de verdade)", r)
+        guardada = next((m for m in conv("Ana") if m.get("texto") == "RESPOSTA-DO-CAIO"), {})
+        check(guardada.get("resp") == orig.get("id") and orig.get("id") and "cid" not in guardada,
+              "a resposta fica guardada apontando para a mensagem respondida", guardada)
+        srv.req("POST", "/api/mesa", {"texto": "RESP-A-COCHICHO", "resp": au[-1]["id"] if au else "x", "cid": "<script>"}, token=T["Caio"])
+        vaz = next((m for m in conv("Ana") if m.get("texto") == "RESP-A-COCHICHO"), {})
+        check(vaz and "resp" not in vaz, "responder para todos a um cochicho não cita o cochicho (ninguém lê o que não viu)", vaz)
+        check(esperar(lambda: ev("Ana", "RESP-A-COCHICHO"), 5) and "cid" not in ev("Ana", "RESP-A-COCHICHO"),
+              "id de aparelho estranho é ignorado")
+        st, r = srv.req("POST", "/api/cochichar", {"para": "Bia", "texto": "RESP-COCHICHO-OK", "narrador": False,
+                                                   "resp": au[-1]["id"] if au else "x"}, token=T["Caio"])
+        ok = next((m for m in conv("Bia") if m.get("texto") == "RESP-COCHICHO-OK"), {})
+        check(st == 200 and au and ok.get("resp") == au[-1]["id"], "no cochicho entre os dois, dá para responder ao áudio cochichado", ok)
+        st, r = srv.req("POST", "/api/audio?dur=1&resp=" + orig.get("id", "") + "&cid=aud12345", bruto=b"OGGRESP" * 20, headers=ha, token=T["Ana"])
+        check(st == 200 and esperar(lambda: any(e.get("tipo") == "chat" and e["msg"].get("cid") == "aud12345"
+                                                and e["msg"].get("resp") == orig.get("id") for e in ouv["Bia"].eventos), 5),
+              "áudio também responde a uma mensagem", r)
+        st, r = srv.req("POST", "/api/reagir", {"id": orig.get("id"), "emoji": "🦄"}, token=T["Caio"])
+        check(st == 200 and rodada(srv, T, "Ana")[1].get("reacoes", {}).get(orig.get("id")) == {"🦄": ["Caio"]},
+              "reage com um emoji que não está entre os seis de sempre", r)
+        for e in ("👨‍👩‍👧", "🇧🇷", "❤️‍🔥", "#️⃣"):
+            check(srv.req("POST", "/api/reagir", {"id": orig.get("id"), "emoji": e}, token=T["Bia"])[0] == 200,
+                  f"emoji composto aceito: {e}")
+        for e in ("a", "👍 x", "😀" * 9, "\u0000", "<b>😀</b>"):
+            check(srv.req("POST", "/api/reagir", {"id": orig.get("id"), "emoji": e}, token=T["Bia"])[0] == 400,
+                  f"texto que não é emoji é recusado: {e!r}")
+
         secao("Robustez")
         check(srv.req("POST", "/api/declarar", {"texto": "x" * 50000}, token=T["Bia"])[0] == 200,
               "ação gigante não derruba a mesa")
@@ -719,6 +754,15 @@ def testes_grupo(pasta, env):
               "a conversa da sessão anterior continua à vista (botão), sem os segredos dos outros", len(ant.get("mensagens", [])))
         check((pasta / "campanha" / ".sessao-grupo").read_text(encoding="utf-8").strip() == "NOVA",
               "e o Narrador começa uma conversa nova, relendo a campanha")
+        st, s1 = srv.req("GET", "/api/sessao-anterior", token=T["Caio"])
+        check(st == 200 and s1.get("arquivo", "").startswith("chat-grupo-") and s1.get("mensagens")
+              and "SEGREDO-DA-BIA" not in txt(s1) and not [m for m in s1["mensagens"] if m.get("quem") in ("mesa", "cochicho")],
+              "\"Mostrar mensagens anteriores\": a sessão encerrada volta (só a cena, sem os segredos dos outros)", s1.get("arquivo"))
+        st, s2 = srv.req("GET", "/api/sessao-anterior?antes=" + s1.get("arquivo", ""), token=T["Caio"])
+        check(st == 200 and s2.get("arquivo") != s1.get("arquivo") and bool(s1.get("mais")) == bool(s2.get("arquivo")),
+              "tocar de novo traz a sessão de antes dela (ou nada, se não houver)", (s1.get("mais"), s2.get("arquivo")))
+        check(srv.req("GET", "/api/sessao-anterior?antes=..%2Fconfig.json", token=T["Caio"])[1].get("mensagens") == [],
+              "o pedido não abre outros arquivos")
 
         secao("Retomar sem todos os jogadores")
         (pasta / "personagens" / "teste-zeca.md").write_text(ficha("Teste Zeca", "Zeca"), encoding="utf-8")
@@ -791,6 +835,45 @@ def testes_solo(pasta, env):
         check("(Se precisar rolar: opção-marcada.)" in pedido, "no solo, as caixinhas vão junto da mensagem")
         check("PowerShell(py -3.12 ferramentas/rolar.py *)" in pedido and "Bash(py -3.12 ferramentas/rolar.py:*)" in pedido,
               "o Narrador recebe as permissões pela linha de comando (vale mesmo em pasta não confirmada; Bash e PowerShell)")
+
+        secao("Mostrar mensagens anteriores (sessões encerradas)")
+        camp = pasta / "campanha"
+        linha = lambda q, t: json.dumps({"quem": q, "texto": t, "hora": "2020-01-01 10:00"}, ensure_ascii=False)
+        (camp / "chat-20200101-100000.jsonl").write_text(linha("jogador", "SESSAO-UM") + "\n" + linha("narrador", "NARRA-UM"), encoding="utf-8")
+        (camp / "chat-20200102-100000.jsonl").write_text(linha("jogador", "SESSAO-DOIS") + "\n" + linha("narrador", "NARRA-DOIS"), encoding="utf-8")
+        (camp / "chat-20200103-100000.jsonl").write_text("lixo\n", encoding="utf-8")       # sessão vazia: pulada
+        (camp / "chat-grupo-20200104-100000.jsonl").write_text(linha("narrador", "DO-GRUPO"), encoding="utf-8")
+        check(srv.req("GET", "/api/historico", headers=M)[1].get("tem_anterior") is True, "a cena sabe que há sessões anteriores")
+        st, a1 = srv.req("GET", "/api/sessao-anterior", headers=M)
+        check(st == 200 and "NARRA-DOIS" in txt(a1) and "DO-GRUPO" not in txt(a1) and a1.get("data") == "02/01/2020" and a1.get("mais"),
+              "o primeiro toque traz a última sessão inteira (pula a vazia; a do grupo não entra)", a1)
+        st, a2 = srv.req("GET", "/api/sessao-anterior?antes=" + a1.get("arquivo", ""), headers=M)
+        check("SESSAO-UM" in txt(a2) and not a2.get("mais"), "o seguinte traz a anterior a ela, até acabar", a2)
+        check(srv.req("GET", "/api/sessao-anterior", headers={"Cf-Ray": "t"})[0] == 401, "pelo link da internet, só com a chave")
+        for f in ("chat-20200101-100000", "chat-20200102-100000", "chat-20200103-100000", "chat-grupo-20200104-100000"):
+            (camp / (f + ".jsonl")).unlink()
+
+        secao("Lugar e hora no topo (marca [cena: ...])")
+        check("LUGAR E HORA NO TOPO" in pedido and "[cena: QUANDO ; ONDE ; LUZ]" in pedido,
+              "o Narrador sabe terminar a narração com a marca de lugar e hora")
+        (controle / "extra.txt").write_text("[cena: domingo, ~10h ; Quarto de Obadiah {quarto} ; luz cinzenta]", encoding="utf-8")
+        evs = enviar("Subo para o quarto.")
+        (controle / "extra.txt").unlink()
+        cena = lambda: srv.req("GET", "/api/estado", headers=M)[1].get("cena", {})
+        tem_luz = "Clima e luz" in sistema.CAMPOS_CENA
+        check(cena().get("Local") == "Quarto de Obadiah" and cena().get(sistema.CAMPO_TEMPO) == "domingo, ~10h"
+              and (not tem_luz or cena().get("Clima e luz") == "luz cinzenta"),
+              "a marca atualiza o lugar e a hora do topo (sem a marca {id} das ilustrações)", cena())
+        check("[cena" not in txt(evs) and "Quarto de Obadiah" not in txt(evs), "os jogadores não veem a marca", txt(evs)[-300:])
+        (controle / "extra.txt").write_text("[cena: — ; Corredor do segundo andar ; ]", encoding="utf-8")
+        enviar("Saio do quarto.")
+        (controle / "extra.txt").unlink()
+        check(cena().get("Local") == "Corredor do segundo andar" and cena().get(sistema.CAMPO_TEMPO) == "domingo, ~10h",
+              "campo vazio na marca não apaga o que já estava", cena())
+        check("sem a marca [cena" not in ultimo_pedido(controle), "com a marca, nada de lembrete")
+        enviar("Espero.")
+        enviar("Continuo esperando.")
+        check("sem a marca [cena" in ultimo_pedido(controle), "narração sem a marca: a mesa lembra o Narrador na próxima")
         (controle / "erro.txt").write_text("Error: getaddrinfo ENOTFOUND api.anthropic.com", encoding="utf-8")
         evs = enviar("Corro.")
         (controle / "erro.txt").unlink()
@@ -1326,6 +1409,30 @@ def testes_perfil_e_oneshot(pasta, env):
               "o Narrador de um convidado não lê fora da pasta dele nem as chaves do dono", cmd[:300])
         check("--model sonnet" in cmd and "--effort medium" in cmd and "opus" not in cmd and "--effort max" not in cmd,
               "o Narrador de um convidado roda no máximo com Sonnet e esforço médio", cmd[:300])
+
+        secao("O menu vê a mesa do amigo e encerra a sessão dele")
+        MH = {"X-Chave": chave, "X-Menu": "1"}
+        status = lambda: srv.req("GET", "/api/modo", headers=MH)[1].get("status") or {}
+        s = status()
+        check({"narrando", "online", "atividade", "pendente", "encerrando"} <= set(s) and s["pendente"] and not s["narrando"],
+              "o menu vê se a mesa está em jogo (sem nada do conteúdo da campanha)", s)
+        check("status" not in srv.req("GET", "/api/modo", headers={"X-Chave": chave})[1]
+              and "status" not in srv.req("GET", "/api/modo", headers=dict(MH, **{"X-Remoto": "1"}))[1],
+              "o status é só para o menu, neste PC")
+        check(srv.req("POST", "/api/menu-encerrar", {}, headers={"X-Chave": "errada", "X-Menu": "1"})[0] == 403
+              and srv.req("POST", "/api/menu-encerrar", {}, headers=dict(MH, **{"X-Remoto": "1"}))[0] == 403,
+              "ninguém de fora encerra a sessão pelo caminho do menu")
+        srv.req("GET", "/api/estado", headers={"X-Remoto": "1", "X-Chave": chave})
+        check(status().get("online") == ["solo"], "o menu vê que a página está aberta num aparelho", status())
+        st, r = srv.req("POST", "/api/menu-encerrar", {}, headers=MH)
+        check(st == 200 and r.get("situacao") == "encerrando", "o menu pede o fim da sessão", r)
+        check(esperar(lambda: not status().get("encerrando"), 30), "o Narrador termina o fim da sessão", status())
+        ped = ultimo_pedido(controle)
+        check("fim da sessão" in ped and "encerrou esta sessão pelo menu" in ped and "experiência" in ped,
+              "o pedido é o mesmo do botão Encerrar sessão (resumo, experiência, gancho)", ped[-400:])
+        check(not status().get("pendente"), "depois do fim, não há sessão para encerrar", status())
+        st, r = srv.req("POST", "/api/menu-encerrar", {}, headers=MH)
+        check(st == 200 and r.get("situacao") == "nada", "encerrar de novo: nada a fazer (o Narrador não repete o fim)", r)
         check((dados / "campanha" / ".formato").read_text(encoding="utf-8").strip() == "oneshot",
               "a one-shot fica marcada na campanha do convidado")
         check((pasta / "campanha" / ".formato").exists() == formato_dono, "a campanha do dono não é tocada")

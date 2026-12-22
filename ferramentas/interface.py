@@ -86,6 +86,7 @@ import itens           # noqa: E402  aba Notas → Itens (campanha/itens.json)
 import trilha          # noqa: E402  trilha sonora: o clima atual também toca nos aparelhos
 import seguro          # noqa: E402  gravação à prova de queda de energia
 import combate         # noqa: E402  painel de combate (campanha/combate.json)
+import cena as cena_py # noqa: E402  lugar e hora no topo (campanha/estado-atual.md)
 import transcrever     # noqa: E402  🎤: o áudio de cada aparelho é transcrito pelo Whisper neste PC
 import imagens_openai  # noqa: E402  ilustrações e visual dos personagens pela OpenAI (GPT Image)
 import imagens_local   # noqa: E402  as mesmas imagens offline, na placa de vídeo (FLUX.2 klein)
@@ -309,6 +310,47 @@ def nova_sessao_grupo(ao_abrir=False):
     return True
 
 
+def sessoes_arquivadas():
+    """Os chats das sessões já encerradas desta mesa (chat-<data>.jsonl), da mais velha para a mais nova."""
+    padrao = re.compile(rf"{re.escape(CHAT.stem)}-(\d{{8}}-\d{{6}})\.jsonl")
+    return sorted(a for a in CAMPANHA.glob(f"{CHAT.stem}-*.jsonl") if padrao.fullmatch(a.name))
+
+
+def sessao_anterior(nome, antes=""):
+    """A sessão encerrada logo antes de `antes` (o arquivo da última mostrada; vazio = a mais recente), como
+    `nome` pode vê-la: no grupo, só a cena e as rodadas (a aba Conversa não volta). Pula sessões vazias.
+    → {arquivo, data, mensagens, mais}: "mais" diz se ainda há sessões mais velhas."""
+    arqs = sessoes_arquivadas()
+    nomes = [a.name for a in arqs]
+    fim = nomes.index(antes) if antes in nomes else (0 if antes else len(arqs))
+    for i in range(fim - 1, -1, -1):
+        msgs = []
+        try:
+            linhas = arqs[i].read_text(encoding="utf-8").splitlines()[-800:]
+        except OSError:
+            continue
+        for linha in linhas:
+            try:
+                m = json.loads(linha)
+            except ValueError:
+                continue
+            if not isinstance(m, dict):
+                continue
+            if MODO_GRUPO:
+                if m.get("quem") not in ("rodada", "narrador", "entrega", "aviso"):
+                    continue
+                m = filtrar_msg(m, nome)
+            elif m.get("quem") not in ("jogador", "narrador"):
+                continue
+            if m:
+                m.setdefault("id", "h" + hashlib.sha1(linha.encode("utf-8")).hexdigest()[:9])
+                msgs.append(m)
+        if msgs:
+            d = arqs[i].stem.rsplit("-", 2)[-2]
+            return {"arquivo": arqs[i].name, "data": f"{d[6:8]}/{d[4:6]}/{d[:4]}", "mensagens": msgs, "mais": i > 0}
+    return {"arquivo": "", "data": "", "mensagens": [], "mais": False}
+
+
 def historico_anterior(nome):
     """A conversa da última sessão do grupo (já arquivada), como `nome` pode vê-la: só a cena e as rodadas."""
     arqs = sorted(CAMPANHA.glob(f"{CHAT.stem}-*.jsonl"))
@@ -521,6 +563,36 @@ def ler_cena():
         if m:
             cena[chave] = m.group(1).strip()
     return cena
+
+
+MARCA_CENA = re.compile(r"\[\s*cena\s*:\s*([^\]\n]{0,600})\]", re.I)
+SEM_VALOR = {"", "-", "—", "–", "igual", "o mesmo", "mesmo", "idem", "sem mudança", "não mudou"}
+
+
+def aplicar_marca_cena(conteudo):
+    """[cena: QUANDO ; ONDE ; LUZ] no fim da narração: o topo da tela passa a mostrar o lugar e a hora em que a
+    resposta termina (sem depender de o Narrador lembrar de rodar cena.py). Campo vazio = não mudou.
+    Devolve os campos que mudaram."""
+    partes = [p for p in re.split(r"\s*[;|]\s*", conteudo.strip(), maxsplit=2)]
+    campos = {}
+    for chave, valor in zip((sistema.CAMPO_TEMPO, "Local", "Clima e luz"), partes):
+        valor = re.sub(r"\{[^}]*\}|\*\*|[`_]", "", valor)        # a marca de lugar {id} das ilustrações não vai ao topo
+        valor = re.sub(r"\s+", " ", valor).strip(" .;,")
+        if valor.lower() not in SEM_VALOR and chave in sistema.CAMPOS_CENA:   # sem "Clima e luz" no topo: não grava
+            campos[chave] = valor[:200]
+    atual = ler_cena()
+    campos = {k: v for k, v in campos.items() if atual.get(k) != v}
+    if campos:
+        arq = CAMPANHA / "estado-atual.md"
+        try:
+            texto = arq.read_text(encoding="utf-8")
+        except OSError:
+            texto = ""
+        arq.parent.mkdir(parents=True, exist_ok=True)
+        tmp = arq.with_suffix(".tmp")
+        tmp.write_text(cena_py.atualizar(texto, campos), encoding="utf-8")
+        os.replace(tmp, arq)
+    return campos
 
 
 def versao(ficha=None):
@@ -755,7 +827,21 @@ def prompt_mesa():
             "pedido de impressões do fim da sessão, anote um resumo curto nesse arquivo (por jogador, com a data), "
             "agradeça e se despeça sem abrir cena nova. TRILHA: nunca rode trilha.py --desligar por conta própria "
             "(nem no fim da sessão), porque isso cala a música de todos os aparelhos; só se o anfitrião pedir para "
-            "desligar a trilha da campanha. Um jogador que não quer música desliga o botão de música do aparelho dele.")
+            "desligar a trilha da campanha. Um jogador que não quer música desliga o botão de música do aparelho dele. "
+            + prompt_cena())
+
+
+def prompt_cena():
+    """O topo da tela (dia e hora, lugar, luz) segue a marca [cena: ...] do fim de cada narração."""
+    return ("LUGAR E HORA NO TOPO DA TELA: o topo da tela de cada jogador mostra o momento, o lugar e a luz da cena, "
+            "e só muda pelo que você informar. Em toda resposta que narra a cena (a recapitulação ao retomar "
+            "também), escreva por último, numa linha sozinha, a marca [cena: QUANDO ; ONDE ; LUZ] com o momento em "
+            "que a sua resposta termina. QUANDO segue o formato do campo " + sistema.CAMPO_TEMPO + " de "
+            "campanha/estado-atual.md; ONDE é o nome curto do lugar exato onde os personagens estão agora (a sala, "
+            "não só a casa); LUZ é o clima e a luz. Exemplo: [cena: ~10h da manhã ; Quarto de Obadiah, segundo "
+            "andar ; luz cinzenta pela janela]. Repita os campos que não mudaram. Os jogadores não veem a marca: a "
+            "mesa tira do texto e atualiza o topo e o estado-atual.md sozinha, sem precisar de cena.py. Em respostas "
+            "fora da cena (regras, despedida) a marca não é necessária.")
 
 
 def prompt_ilustracao(cfg):
@@ -1685,6 +1771,7 @@ class FiltroIlustracao:
     def __init__(self, saida, gerar=True, gerador="pollinations"):
         self.saida, self.buf, self.gerar, self.gerador = saida, "", gerar, gerador
         self.errou = False              # o Narrador usou a marca do outro gerador
+        self.cena = None                # conteúdo da última marca [cena: ...] (aplicada no fim da resposta)
 
     def __call__(self, t):
         self.buf += t
@@ -1698,10 +1785,17 @@ class FiltroIlustracao:
         if len(pedaco) > 800 or "]" in pedaco or "\n" in pedaco:
             return False
         p = normalizar(pedaco).replace("[ ", "[")
-        return self.ALVO.startswith(p) or p.startswith(self.ALVO) or "[desenho]".startswith(p)
+        return (self.ALVO.startswith(p) or p.startswith(self.ALVO) or "[desenho]".startswith(p)
+                or "[cena:".startswith(p) or p.startswith("[cena:"))
 
     def _processar(self, final):
         while True:
+            c = MARCA_CENA.search(self.buf)
+            if c:                                   # lugar e hora do topo: nunca aparece no texto
+                antes, self.buf = self.buf[:c.start()], self.buf[c.end():]
+                self.cena = c.group(1)
+                self._emitir(antes)
+                continue
             d = self.DESENHO.search(self.buf)
             if d:
                 antes, self.buf = self.buf[:d.start()], self.buf[d.end():]
@@ -1909,6 +2003,17 @@ def conversar(texto, escrever, sessao_nova=False, salvar=True, arq_sessao=None, 
         if principal:
             filtro_img.fim()
             processo_atual = None
+            try:
+                if filtro_img.cena is not None:
+                    aplicar_marca_cena(filtro_img.cena)     # o navegador vê a versão nova e relê o topo
+                elif len("".join(resposta).strip()) > 120 and \
+                        not any(f.get("texto") == "atualizou o lugar e a hora" for f in ferramentas):
+                    avisos_narrador.append(
+                        "a sua última narração veio sem a marca [cena: QUANDO ; ONDE ; LUZ] na última linha, e o topo "
+                        "da tela dos jogadores continuou mostrando o lugar e a hora antigos. Termine esta resposta "
+                        "com a marca, com o lugar e a hora atuais.")
+            except Exception as e:                  # o topo nunca derruba a narração
+                print("Aviso: não consegui atualizar o lugar e a hora:", e)
         if salvar and (resposta or ferramentas):
             salvar_chat("narrador", "".join(resposta).strip(), {"ferramentas": ferramentas})
         if principal:
@@ -2110,7 +2215,7 @@ def achar_jogador(alvo):
     return next((n for n in jogadores if normalizar(n) == alvo), None)
 
 
-def cochichar(nome, para, texto, narrador):
+def cochichar(nome, para, texto, narrador, resp="", cid=""):
     """Mensagem secreta de um jogador para outro. narrador=True: o Narrador fica sabendo na próxima rodada;
     False: só os dois sabem (o Narrador nunca recebe)."""
     texto = str(texto or "").strip()[:MAX_TEXTO]
@@ -2123,6 +2228,8 @@ def cochichar(nome, para, texto, narrador):
         reg = {"quem": "cochicho", "nome": nome, "personagem": jogadores[nome].get("personagem", ""),
                "para": alvo, "para_personagem": jogadores[alvo].get("personagem", ""), "narrador": bool(narrador),
                "hora": time.strftime("%Y-%m-%d %H:%M"), "id": novo_id()}
+        extra, vivo = extras_conversa(nome, resp, cid, alvo)
+        reg.update(extra)
         guardar = {k: v for k, v in reg.items() if k not in ("quem", "hora")}
         if narrador:
             guardar["texto"] = texto
@@ -2131,7 +2238,7 @@ def cochichar(nome, para, texto, narrador):
         else:
             guardar["cifrado"] = cifrar(texto)
         salvar_chat("cochicho", "", guardar)
-        publicar({"tipo": "chat", "msg": dict(reg, texto=texto)})
+        publicar({"tipo": "chat", "msg": dict(reg, texto=texto, **vivo)})
     return ""
 
 
@@ -2513,11 +2620,38 @@ def mudar_rolagem_automatica(nome, ligar):
                 publicar({"tipo": "rolou", "id": ident, "por": nome, "para": r["para"]})
 
 
-def falar_mesa(nome, texto):
+CID_VALIDO = re.compile(r"[a-z0-9]{4,24}")
+
+
+def resposta_valida(nome, resp, alvo=""):
+    """O id da mensagem da conversa que esta responde, se pode: para todos, só uma mensagem para todos; num
+    cochicho, uma para todos ou um cochicho entre os mesmos dois (a citação nunca mostra a ninguém o que ele não viu)."""
+    m, n = achar_msg(str(resp or "")[:40]) if resp else (None, "")
+    if not m or n or m.get("quem") not in ("mesa", "cochicho") or not filtrar_msg(m, nome):
+        return ""
+    if m.get("quem") == "cochicho":
+        par = {normalizar(m.get("nome")), normalizar(m.get("para"))}
+        if not alvo or par != {normalizar(nome), normalizar(alvo)}:
+            return ""
+    return m["id"]
+
+
+def extras_conversa(nome, resp, cid, alvo=""):
+    """resp (gravado) e cid (só no aviso ao vivo: o aparelho de quem mandou troca a bolha "enviando" por esta)."""
+    guardar = {}
+    r = resposta_valida(nome, resp, alvo)
+    if r:
+        guardar["resp"] = r
+    cid = str(cid or "")
+    return guardar, ({"cid": cid} if CID_VALIDO.fullmatch(cid) else {})
+
+
+def falar_mesa(nome, texto, resp="", cid=""):
+    guardar, vivo = extras_conversa(nome, resp, cid)
     reg = {"quem": "mesa", "nome": nome, "personagem": jogadores[nome].get("personagem", ""),
-           "texto": texto.strip()[:MAX_TEXTO], "hora": time.strftime("%Y-%m-%d %H:%M"), "id": novo_id()}
-    salvar_chat("mesa", reg["texto"], {"nome": nome, "personagem": reg["personagem"], "id": reg["id"]})
-    publicar({"tipo": "chat", "msg": reg})
+           "texto": texto.strip()[:MAX_TEXTO], "hora": time.strftime("%Y-%m-%d %H:%M"), "id": novo_id(), **guardar}
+    salvar_chat("mesa", reg["texto"], {"nome": nome, "personagem": reg["personagem"], "id": reg["id"], **guardar})
+    publicar({"tipo": "chat", "msg": dict(reg, **vivo)})
 
 
 def esperar_eventos(nome, desde):
@@ -2546,7 +2680,26 @@ def esperar_eventos(nome, desde):
 
 
 # ---- reações (emoji) às mensagens: conversa, narração e ações declaradas; quem vê a mensagem vê as reações
-REACOES = ("👍", "❤️", "😂", "😮", "😢", "🙏", "🔥", "😱")
+REACOES = ("👍", "❤️", "😂", "😮", "😢", "🙏", "🔥", "😱")   # os de sempre; o "+" da página abre todos os outros
+
+
+def emoji_valido(e):
+    """Um emoji só (como o teclado do celular manda): nada de texto, espaço, código ou HTML."""
+    if not e or len(e) > 16 or not any(ord(c) > 0x2000 for c in e):
+        return False
+    for c in e:
+        if c.isascii():
+            if not (c in "#*0123456789" and "\u20e3" in e):
+                return False
+        elif unicodedata.category(c) in ("Cc", "Co", "Cn", "Cs", "Zs", "Zl", "Zp"):
+            return False
+    # um só: cada pedaço a mais vem colado por um "juntador" (👨‍👩‍👧); bandeira = duas letras regionais (🇧🇷)
+    regional = sum(0x1F1E6 <= ord(c) <= 0x1F1FF for c in e)
+    bases = [c for c in e if not (c in "\u200d\ufe0f\u20e3" or 0x1F3FB <= ord(c) <= 0x1F3FF or 0xE0020 <= ord(c) <= 0xE007F
+                                  or 0x1F1E6 <= ord(c) <= 0x1F1FF)]
+    if regional:
+        return regional == 2 and not bases
+    return 1 <= len(bases) <= e.count("\u200d") + 1
 ARQ_REACOES = "reacoes-grupo.json"
 trava_reacoes = threading.Lock()
 
@@ -2589,7 +2742,7 @@ def ids_visiveis(msgs):
 def reagir(nome, ident, emoji):
     """Põe, troca ou tira (mesmo emoji de novo) a reação de `nome` a uma mensagem. Uma reação por pessoa."""
     ident, emoji = str(ident or "")[:40], str(emoji or "")
-    if emoji and emoji not in REACOES:
+    if emoji and not emoji_valido(emoji):
         return "Reação desconhecida."
     m, n = achar_msg(ident)
     if not m or not visivel_para(m, n, nome):
@@ -2637,7 +2790,7 @@ TIPOS_AUDIO = {"audio/webm": ".webm", "audio/ogg": ".ogg", "audio/mp4": ".m4a", 
 AUDIO_VALIDO = re.compile(r"[0-9a-f]{16}\.(webm|ogg|m4a|aac|mp3)")
 
 
-def mandar_audio(nome, dados, tipo, para="", dur=0):
+def mandar_audio(nome, dados, tipo, para="", dur=0, resp="", cid=""):
     """Mensagem de voz na conversa: para todos ou, com `para`, só para um jogador (nunca chega ao Narrador)."""
     ext = TIPOS_AUDIO.get(str(tipo or "").split(";")[0].strip().lower())
     if not ext:
@@ -2662,8 +2815,10 @@ def mandar_audio(nome, dados, tipo, para="", dur=0):
                "audio": ident + ext, "dur": dur, "hora": time.strftime("%Y-%m-%d %H:%M"), "id": novo_id()}
         if alvo:
             reg.update(para=alvo, para_personagem=jogadores[alvo].get("personagem", ""), narrador=False)
+        extra, vivo = extras_conversa(nome, resp, cid, alvo)
+        reg.update(extra)
         salvar_chat(reg["quem"], "", {k: v for k, v in reg.items() if k not in ("quem", "hora")})
-        publicar({"tipo": "chat", "msg": dict(reg, texto="")})
+        publicar({"tipo": "chat", "msg": dict(reg, texto="", **vivo)})
     return ""
 
 
@@ -2692,7 +2847,7 @@ def historico_grupo(nome):
     reacoes = {k: v for k, v in ler_reacoes().items() if k in vis}
     return {"mensagens": msgs, "ultimo": ult, "andamento": andamento, "rodada": estado_rodada(nome), "reacoes": reacoes,
             "eu": dados_jogador(nome), "campanha_vazia": mesa.campanha_vazia(), "pendentes": pendentes,
-            "tem_anterior": any(CAMPANHA.glob(f"{CHAT.stem}-*.jsonl"))}
+            "tem_anterior": bool(sessoes_arquivadas())}
 
 
 def dados_jogador(nome):
@@ -3619,6 +3774,88 @@ PEDIDO_FIM = ("Vamos parar: fim da sessão. Siga \"Fim de cena e fim de sessão\
               "Por fim, como um mestre de mesa, pergunte a cada jogador, pelo nome, as impressões desta sessão: o que "
               "gostou, o que não gostou e o que quer ver mais nas próximas (ação, combate, mistério, drama, "
               "exploração...). Não desligue a trilha sonora: cada aparelho cuida da sua música.")
+
+
+# ---------------------------------------------------------------- o menu principal vê a mesa e encerra a sessão
+
+encerrando_pelo_menu = threading.Event()   # o dono do PC pediu, pelo menu, o fim da sessão desta mesa
+visto_solo = [0.0]                         # a página solo perguntou do estado (está aberta em algum aparelho)
+MARCA_FIM = "Vamos parar: fim da sessão"
+
+
+def sessao_pendente():
+    """Houve jogo desde o último fim de sessão? Depois do fim, o 1º recado costuma ser a resposta das impressões
+    (no grupo, uma ou duas rodadas): só conta como sessão nova a partir do 3º."""
+    jog = [m for m in ler_chat(3000) if m.get("quem") in ("jogador", "rodada")]
+    fim = max((i for i, m in enumerate(jog) if MARCA_FIM in json.dumps(m, ensure_ascii=False)), default=None)
+    return len(jog) > 0 if fim is None else len(jog) - fim - 1 > 2
+
+
+def status_para_menu():
+    """O que o menu mostra ao dono do PC: quem está com a mesa aberta, se o Narrador está narrando, desde quando
+    não acontece nada no jogo e se há sessão para encerrar. Nada do conteúdo da campanha."""
+    arqs = [CHAT, CAMPANHA / RODADA_ABERTA]
+    atividade = max([a.stat().st_mtime for a in arqs if a.exists()] or [0])
+    if MODO_GRUPO:
+        with cond:
+            narrando = bool(rodada["narrando"])
+            online_ = sorted(n for n, j in jogadores.items() if online(j))
+    else:
+        narrando = trava.locked()
+        online_ = ["solo"] if time.time() - visto_solo[0] < ONLINE_SEG else []
+    return {"grupo": MODO_GRUPO, "narrando": narrando, "online": online_, "atividade": int(atividade),
+            "pendente": sessao_pendente(), "encerrando": encerrando_pelo_menu.is_set()}
+
+
+def encerrar_pelo_menu():
+    """Botão "Encerrar sessão" do menu: o mesmo pedido de fim de sessão do botão da mesa (resumo, experiência,
+    gancho). Espera a narração em andamento terminar. Devolve (situação, erro)."""
+    if encerrando_pelo_menu.is_set():
+        return "encerrando", ""
+    if not sessao_pendente():
+        return "nada", ""
+    if MODO_GRUPO:
+        with cond:
+            nome = next((n for n, j in jogadores.items() if j.get("anfitriao")), None) or next(iter(jogadores), None)
+        if not nome:
+            return "", "Ninguém entrou nesta mesa desde que ela abriu: não há com quem encerrar."
+    encerrando_pelo_menu.set()
+    threading.Thread(target=_encerrar_pelo_menu, daemon=True).start()
+    return "encerrando", ""
+
+
+def _encerrar_pelo_menu():
+    try:
+        if MODO_GRUPO:
+            for _ in range(900):                    # até ~30 min: a rodada em andamento termina primeiro
+                with cond:
+                    livre = not rodada["narrando"]
+                    nome = next((n for n, j in jogadores.items() if j.get("anfitriao")), None) or next(iter(jogadores), None)
+                if livre:
+                    break
+                time.sleep(2)
+            with cond:
+                recados_rodada.append("o anfitrião do PC encerrou esta sessão pelo menu principal.")
+            erro = encerrar_sessao_grupo(nome) if nome else "sem jogadores"
+            if erro:
+                print("Aviso: não consegui encerrar a sessão pelo menu:", erro)
+                return
+            time.sleep(1)
+            for _ in range(1800):                   # espera o Narrador escrever o fim
+                with cond:
+                    if not rodada["narrando"]:
+                        break
+                time.sleep(1)
+        else:
+            with trava:                             # a narração em andamento termina primeiro
+                conversar("(O anfitrião do PC encerrou esta sessão pelo menu principal.)\n" + PEDIDO_FIM,
+                          lambda ev: None)
+            verificar_npcs()
+    except Exception as e:                          # nunca derruba a mesa
+        print("Aviso: não consegui encerrar a sessão pelo menu:", e)
+    finally:
+        encerrando_pelo_menu.clear()
+
 
 
 def notas_visiveis(nome):
@@ -4556,6 +4793,8 @@ class Manipulador(BaseHTTPRequestHandler):
             r = {"grupo": MODO_GRUPO}
             if HUB and self.chave_ok():          # o menu reconheceu o dono desta mesa: o aparelho dele vira anfitrião
                 r["chave"] = ler_config().get("chave_anfitriao", "")
+                if self.headers.get("X-Menu") == "1" and not self.remoto():   # o próprio menu, neste PC
+                    r["status"] = status_para_menu()
             self.responder(200, r)
             return
         if self.arquivos_livres(caminho):
@@ -4566,13 +4805,15 @@ class Manipulador(BaseHTTPRequestHandler):
         if self.solo_bloqueado(caminho):
             return
         if caminho == "/api/estado":
-            v = versao()
+            visto_solo[0] = time.time()
+            enc = encerrando_pelo_menu.is_set()
+            v = versao() + ("-fim" if enc else "")
             if q.get("v") == v:
                 self.responder(200, {"versao": v, "igual": True})
             else:
                 self.responder(200, {"versao": v, "ficha": ler_ficha(), "cena": ler_cena(),
                                      "notas": notas_visiveis(None), "itens": itens_visiveis(None),
-                                     "trilha": estado_trilha(), "combate": ler_combate()})
+                                     "trilha": estado_trilha(), "combate": ler_combate(), "encerrando": enc})
         elif caminho == "/api/visual":
             arq = pathlib.Path(q.get("arquivo") or "nada").name
             self.responder(200 if (PERSONAGENS / arq).exists() and arq.endswith(".md") else 404,
@@ -4597,7 +4838,10 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder(200, listar_cronicas())
         elif caminho == "/api/historico":
             inicial, pedido_inicial = pedido_inicial, None
-            self.responder(200, {"mensagens": ler_chat(), "ocupado": trava.locked(), "inicial": inicial})
+            self.responder(200, {"mensagens": ler_chat(), "ocupado": trava.locked(), "inicial": inicial,
+                                 "tem_anterior": bool(sessoes_arquivadas())})
+        elif caminho == "/api/sessao-anterior":
+            self.responder(200, sessao_anterior(None, q.get("antes", "")))
         elif caminho == "/api/config":
             self.responder(200, config_publica())
         elif caminho == "/api/modelos":
@@ -4636,6 +4880,8 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder(200, historico_grupo(nome))
         elif caminho == "/api/historico-anterior":
             self.responder(200, historico_anterior(nome))
+        elif caminho == "/api/sessao-anterior":
+            self.responder(200, sessao_anterior(nome, q.get("antes", "")))
         elif caminho.startswith("/api/audio/"):
             arq = audio_permitido(nome, caminho.rsplit("/", 1)[1])
             if arq:
@@ -4692,6 +4938,13 @@ class Manipulador(BaseHTTPRequestHandler):
             self.post_audio(q)
             return
         corpo = self.ler_corpo()
+        if caminho == "/api/menu-encerrar":     # o dono do PC, pelo menu principal (nunca um aparelho de fora)
+            if not (HUB and self.chave_ok() and self.headers.get("X-Menu") == "1" and not self.remoto()):
+                self.responder(403, {"erro": "Só o menu principal, neste PC."})
+                return
+            situacao, erro = encerrar_pelo_menu()
+            self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "situacao": situacao})
+            return
         if MODO_GRUPO:
             self.post_grupo(caminho, corpo)
             return
@@ -4913,7 +5166,8 @@ class Manipulador(BaseHTTPRequestHandler):
                             "Áudio longo demais (até uns 3 minutos)." if tamanho else "Nada gravado."})
             return
         dados = self.rfile.read(tamanho)
-        erro = mandar_audio(nome, dados, self.headers.get("Content-Type", ""), q.get("para", ""), q.get("dur", 0))
+        erro = mandar_audio(nome, dados, self.headers.get("Content-Type", ""), q.get("para", ""), q.get("dur", 0),
+                            q.get("resp", ""), q.get("cid", ""))
         self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True})
 
     def post_transcricao(self, caminho):
@@ -4984,7 +5238,7 @@ class Manipulador(BaseHTTPRequestHandler):
         elif caminho == "/api/mesa":
             texto = str(corpo.get("texto") or "").strip()
             if texto:
-                falar_mesa(nome, texto)
+                falar_mesa(nome, texto, corpo.get("resp"), corpo.get("cid"))
             self.responder(200, {"ok": True})
         elif caminho == "/api/reagir":
             erro = reagir(nome, corpo.get("id"), corpo.get("emoji"))
@@ -5028,7 +5282,8 @@ class Manipulador(BaseHTTPRequestHandler):
             recomecar_criacao(nome)
             self.responder(200, {"ok": True})
         elif caminho == "/api/cochichar":
-            erro = cochichar(nome, str(corpo.get("para") or ""), corpo.get("texto"), bool(corpo.get("narrador")))
+            erro = cochichar(nome, str(corpo.get("para") or ""), corpo.get("texto"), bool(corpo.get("narrador")),
+                             corpo.get("resp"), corpo.get("cid"))
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True})
         elif caminho == "/api/itens":
             erro = mexer_item(nome, corpo)
