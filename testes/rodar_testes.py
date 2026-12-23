@@ -1489,6 +1489,20 @@ def testes_perfil_e_oneshot(pasta, env):
         srv.req("POST", "/api/campanha", {"acao": "nova"}, headers=M)
         check(curta() is False and any(c.get("narracao_curta") for c in srv.req("GET", "/api/cronicas")[1].get("cronicas", [])),
               "a escolha fica guardada com cada campanha")
+        # duas histórias com o mesmo nome no mesmo dia: guardar uma não apaga a outra
+        guardadas = lambda: {p.name for p in (dados / "campanhas-salvas").glob("*")}
+        antes, original = guardadas(), cron.read_text(encoding="utf-8")
+        for marca in ("PRIMEIRA", "SEGUNDA"):
+            cron.write_text(original + f"\n- Nome da crônica: Gêmeas\n{marca}\n", encoding="utf-8")
+            srv.req("POST", "/api/campanha", {"acao": "nova"}, headers=M)
+        novas = sorted(guardadas() - antes)
+        textos = [(dados / "campanhas-salvas" / n / "campanha" / "cronica.md").read_text(encoding="utf-8") for n in novas]
+        check(len(novas) == 2 and any("PRIMEIRA" in t for t in textos) and any("SEGUNDA" in t for t in textos),
+              "duas histórias com o mesmo nome no mesmo dia ficam guardadas separadas", novas)
+        if len(novas) == 2:
+            srv.req("POST", "/api/campanha", {"acao": "carregar", "id": novas[1]}, headers=M)
+            srv.req("POST", "/api/campanha", {"acao": "nova"}, headers=M)
+            check(guardadas() == antes | set(novas), "carregar e guardar de novo não cria cópia repetida", sorted(guardadas()))
     finally:
         srv.derrubar()
     r = subprocess.run([sys.executable, str(pasta / "ferramentas" / "rolar.py"), *sistema_teste.ROLAGENS_EXEMPLO[-1], "--motivo", "perfil"],

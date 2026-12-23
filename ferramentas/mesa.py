@@ -111,10 +111,15 @@ def nome_pasta(texto):
 
 
 def id_atual():
-    if ID.exists():
+    """Código da campanha em jogo (o nome da pasta dela em campanhas-salvas). Sem .id ela é nova: nunca usa o
+    código de uma já guardada, senão guardar esta apagaria a outra (mesmo nome, ou sem nome, no mesmo dia)."""
+    if ID.exists() and ID.read_text(encoding="utf-8").strip():
         return ID.read_text(encoding="utf-8").strip()
     cron = (CAMPANHA / "cronica.md").read_text(encoding="utf-8")
     novo = nome_pasta(campo(cron, "Nome da crônica") or "campanha") + "-" + datetime.date.today().isoformat()
+    base, n = novo, 2
+    while (SALVAS / novo).exists():
+        novo, n = f"{base}-{n}", n + 1
     seguro.gravar(ID, novo)
     return novo
 
