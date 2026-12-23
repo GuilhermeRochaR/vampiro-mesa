@@ -1326,7 +1326,8 @@ def main():
                       lambda: testes_config_openai(pasta, env), lambda: testes_link_no_ar(pasta, env),
                       lambda: testes_grupo(pasta, env),
                       lambda: testes_solo(montar_solo(pasta), env),
-                      lambda: testes_perfil_e_oneshot(pasta, env)):
+                      lambda: testes_perfil_e_oneshot(pasta, env),
+                      lambda: testes_primeira_abertura(pasta, env)):
             try:
                 etapa()
             except Exception:
@@ -1343,6 +1344,27 @@ def main():
     if not FALHAS:
         print("Tudo certo: a mesa está pronta para jogar.")
     return 1 if FALHAS else 0
+
+
+def testes_primeira_abertura(pasta, env):
+    """Mesa recém-baixada, aberta direto pelo menu: ainda não tem a pasta campanha/."""
+    secao("Primeira abertura da mesa")
+    camp = pasta / "campanha"
+    for rodada in ("sem a pasta campanha/", "com a campanha em andamento"):
+        if rodada.startswith("sem"):
+            shutil.rmtree(camp)
+        else:
+            (camp / "cronica.md").write_text("- Nome da crônica: Em andamento\n", encoding="utf-8")
+        srv = Servidor(pasta, dict(env, MESA_HUB="1"), grupo=False)
+        try:
+            srv.abrir()
+            st, c = srv.req("GET", "/api/cronicas")
+            check(st == 200 and (camp / "cronica.md").exists() and (camp / "sessoes").is_dir(), f"a mesa abre {rodada}", c)
+        except RuntimeError as e:
+            check(False, f"a mesa abre {rodada}", e)
+        finally:
+            srv.derrubar()
+    check("Em andamento" in (camp / "cronica.md").read_text(encoding="utf-8"), "abrir a mesa não mexe na campanha que já existe")
 
 
 def testes_perfil_e_oneshot(pasta, env):

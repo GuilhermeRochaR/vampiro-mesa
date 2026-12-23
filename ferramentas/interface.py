@@ -80,6 +80,7 @@ def limitar_convidado(cfg):
         cfg["esforco"] = "medium"            # alto, muito alto, máximo e "padrão" viram médio
     return cfg
 sys.path.insert(0, str(AQUI))
+import atualizar       # noqa: E402  só o semear(): campanha em branco na primeira vez que a mesa abre
 import mesa            # noqa: E402  guardar / carregar / zerar campanha
 import anotar          # noqa: E402  aba Notas (campanha/anotacoes.json)
 import itens           # noqa: E402  aba Notas → Itens (campanha/itens.json)
@@ -5557,6 +5558,8 @@ def main():
     reparados = seguro.reparar()          # luz caiu no meio de uma gravação? volta a última versão boa
     if reparados:
         print("Arquivos recuperados da cópia de segurança:", ", ".join(reparados))
+    if DADOS == RAIZ:                     # aberta pelo menu (sem o Iniciar.bat), a mesa nova ainda não tem campanha/
+        atualizar.semear()                # (as pastas dos convidados quem prepara é o menu)
     cfg_grupo = preparar_grupo(args) if "--grupo" in args else None
     if cfg_grupo:
         restaurar_rodada()
