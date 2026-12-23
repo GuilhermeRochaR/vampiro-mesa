@@ -620,6 +620,9 @@ def testes_grupo(pasta, env):
         time.sleep(0.5)
         check(not dig("Ana", "Bia", "gravando"), "o aviso de um cochicho não chega a quem não é o destinatário")
 
+        check(srv.req("POST", "/api/narracao", {"curta": True}, token=T["Bia"])[0] == 403,
+              "no grupo, só o anfitrião troca o tamanho da narração")
+
         secao("Conversa: responder a uma mensagem e reagir com qualquer emoji")
         srv.req("POST", "/api/mesa", {"texto": "MSG-ORIGINAL-BIA"}, token=T["Bia"])
         conv = lambda n: [m for m in rodada(srv, T, n)[1]["mensagens"] if m.get("quem") in ("mesa", "cochicho")]
@@ -1455,6 +1458,37 @@ def testes_perfil_e_oneshot(pasta, env):
               "a campanha guardada vai para a pasta do convidado, não para a do dono", [p.name for p in salvas])
         st, lc = srv.req("GET", "/api/cronicas")
         check(any(c["formato"] == "campanha" for c in lc.get("cronicas", [])), "a lista de crônicas mostra o formato", lc)
+        # narração curta: escolhida ao criar, trocada no botão Campanha, lembrada ao Narrador em toda mensagem
+        def falar(t):
+            r = urllib.request.Request(srv.base + "/api/enviar", data=json.dumps({"texto": t}).encode(), method="POST",
+                                       headers={"X-Mesa": "1", "Content-Type": "application/json"})
+            with urllib.request.urlopen(r, timeout=60) as resp:
+                resp.read()
+            return ultimo_pedido(controle)
+        curta = lambda: srv.req("GET", "/api/campanhas")[1].get("narracao_curta")
+        ped = falar("Olho em volta.")
+        check(curta() is False and "NARRAÇÃO CURTA" not in ped and "narração curta" not in ped,
+              "sem escolher, a narração é a normal", ped[-300:])
+        check(srv.req("POST", "/api/narracao", {"curta": True})[0] == 403, "outro site aberto não troca a narração")
+        st, r = srv.req("POST", "/api/narracao", {"curta": True}, headers=M)
+        (controle / "extra.txt").write_text("palavra " * 200, encoding="utf-8")
+        ped = falar("Abro a gaveta.")
+        (controle / "extra.txt").unlink()
+        check(st == 200 and curta() is True and "NARRAÇÃO CURTA" in ped and "narração curta ligada" in ped,
+              "ligada no meio do jogo, o Narrador recebe o modo curto e o lembrete", ped[-300:])
+        ped = falar("Fecho a gaveta.")
+        check("longa demais para a narração curta" in ped, "escreveu demais: a mesa pede para cortar na próxima", ped[-400:])
+        check("longa demais" not in falar("Espero."), "resposta curta não gera reclamação")
+        srv.req("POST", "/api/narracao", {"curta": False}, headers=M)
+        ped = falar("Saio dali.")
+        check(curta() is False and "NARRAÇÃO CURTA (" not in ped and "narração curta foi DESLIGADA" in ped,
+              "desligada, o Narrador é avisado para voltar ao tamanho normal", ped[-300:])
+        st, r = srv.req("POST", "/api/campanha", {"acao": "nova", "formato": "oneshot", "narracao": "curta"}, headers=M)
+        check(st == 200 and curta() is True, "a história nova já começa com a narração escolhida", r)
+        cron.write_text(cron.read_text(encoding="utf-8") + "\n- Nome da crônica: Curta de teste\n", encoding="utf-8")
+        srv.req("POST", "/api/campanha", {"acao": "nova"}, headers=M)
+        check(curta() is False and any(c.get("narracao_curta") for c in srv.req("GET", "/api/cronicas")[1].get("cronicas", [])),
+              "a escolha fica guardada com cada campanha")
     finally:
         srv.derrubar()
     r = subprocess.run([sys.executable, str(pasta / "ferramentas" / "rolar.py"), *sistema_teste.ROLAGENS_EXEMPLO[-1], "--motivo", "perfil"],

@@ -53,6 +53,25 @@ def marcar_formato(fmt):
         (CAMPANHA / FORMATO).unlink(missing_ok=True)
 
 
+# Narração curta: poucas frases por resposta (bom para jogar em grupo, cada um lendo no celular). Vale para campanha
+# e one-shot, fica em campanha/.narracao ("curta", ou nada = normal) e vai junto quando a campanha é guardada.
+NARRACAO = ".narracao"
+
+
+def narracao_curta(pasta_campanha=None):
+    try:
+        return ((pasta_campanha or CAMPANHA) / NARRACAO).read_text(encoding="utf-8").strip() == "curta"
+    except OSError:
+        return False
+
+
+def marcar_narracao(curta):
+    if curta:
+        seguro.gravar(CAMPANHA / NARRACAO, "curta")
+    else:
+        (CAMPANHA / NARRACAO).unlink(missing_ok=True)
+
+
 # ---------- informações da campanha atual ----------
 def campo(texto, nome):
     m = re.search(rf"^- {re.escape(nome)}:[ \t]*(.*)$", texto, re.M)

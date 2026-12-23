@@ -828,7 +828,44 @@ def prompt_mesa():
             "agradeça e se despeça sem abrir cena nova. TRILHA: nunca rode trilha.py --desligar por conta própria "
             "(nem no fim da sessão), porque isso cala a música de todos os aparelhos; só se o anfitrião pedir para "
             "desligar a trilha da campanha. Um jogador que não quer música desliga o botão de música do aparelho dele. "
-            + prompt_cena())
+            + prompt_cena() + (" " + prompt_curta() if mesa.narracao_curta() else ""))
+
+
+PALAVRAS_CURTA = 60            # alvo de cada resposta na narração curta
+PALAVRAS_CURTA_JOGADOR = 25    # no grupo, a mais para cada jogador na mesa
+
+
+def prompt_curta():
+    """Modo "narração curta" (campanha/.narracao). Sem aspas nem barra vertical, como o prompt_mesa."""
+    return ("NARRAÇÃO CURTA (escolha desta mesa, vale acima de qualquer outra orientação de tamanho): os jogadores leem "
+            f"no celular e não querem textos longos. Cada resposta da cena tem de 2 a 4 frases, até {PALAVRAS_CURTA} "
+            "palavras. Frases simples e diretas: o que aconteceu, o que se vê de importante e a deixa para agir. Um "
+            "detalhe marcante no lugar de descrições; falas de personagens com uma ou duas frases; nada de repetir o "
+            "que os jogadores disseram ou já sabem. Ponha em negrito só o que importa (um nome, uma pista, um perigo). "
+            f"Em grupo, uma linha para cada jogador, começando pelo nome do personagem em negrito, com até "
+            f"{PALAVRAS_CURTA_JOGADOR} palavras, e no fim uma frase com a situação de todos. Recapitulação ao retomar: "
+            "até 3 frases. Resumo de fim de sessão na tela: até 6 linhas curtas (os arquivos da campanha continuam "
+            "completos). Perguntas da Sessão Zero: poucas por vez, uma linha cada. Se um jogador pedir mais detalhes, "
+            "conte um pouco mais, ainda curto. O que não muda: regras, dados, dificuldade, pistas (nenhuma fica de fora "
+            "por falta de espaço) e as marcas que a mesa pede, que não contam como palavras.")
+
+
+def limite_curta():
+    """Palavras aceitas antes de a mesa lembrar o Narrador (com folga sobre o alvo)."""
+    n = 0
+    if MODO_GRUPO:
+        with cond:
+            n = sum(1 for j in jogadores.values() if online(j))
+    return int((PALAVRAS_CURTA + PALAVRAS_CURTA_JOGADOR * n) * 1.5)
+
+
+def mudar_narracao(curta):
+    """Botão Campanha: liga ou desliga a narração curta da campanha em jogo (vale da próxima resposta em diante)."""
+    if curta == mesa.narracao_curta():
+        return
+    mesa.marcar_narracao(curta)
+    if not curta:                      # a conversa em andamento está cheia de respostas curtas: avisa que acabou
+        avisos_narrador.append("a narração curta foi DESLIGADA: volte ao tamanho normal de narração do CLAUDE.md.")
 
 
 def prompt_cena():
@@ -1922,6 +1959,8 @@ def conversar(texto, escrever, sessao_nova=False, salvar=True, arq_sessao=None, 
         processo_atual = proc
         recados = "".join(f"[Aviso da mesa: {a}]\n" for a in avisos_narrador)
         avisos_narrador.clear()
+        if mesa.narracao_curta() and MARCA_FIM not in texto:
+            recados += "[Aviso da mesa: narração curta ligada, responda em poucas frases.]\n"
     proc.stdin.write((recados + texto).encode("utf-8"))
     proc.stdin.close()
 
@@ -2014,6 +2053,11 @@ def conversar(texto, escrever, sessao_nova=False, salvar=True, arq_sessao=None, 
                         "com a marca, com o lugar e a hora atuais.")
             except Exception as e:                  # o topo nunca derruba a narração
                 print("Aviso: não consegui atualizar o lugar e a hora:", e)
+            if mesa.narracao_curta() and MARCA_FIM not in texto:
+                palavras = len(re.findall(r"\w+", "".join(resposta)))
+                if palavras > limite_curta():
+                    avisos_narrador.append(f"a sua última resposta teve umas {palavras} palavras, longa demais para a "
+                                           "narração curta. Corte: só o que aconteceu e a deixa para agir.")
         if salvar and (resposta or ferramentas):
             salvar_chat("narrador", "".join(resposta).strip(), {"ferramentas": ferramentas})
         if principal:
@@ -3104,7 +3148,7 @@ def info_campanhas():
     atual = None if vazia else mesa.id_atual()
     salvas = sorted([p for p in mesa.SALVAS.glob("*") if p.is_dir()]) if mesa.SALVAS.exists() else []
     return {"vazia": vazia, "atual": None if vazia else mesa.resumo(CAMPANHA), "id_atual": atual,
-            "formato": mesa.formato(),
+            "formato": mesa.formato(), "narracao_curta": mesa.narracao_curta(),
             "salvas": [{"id": p.name, "resumo": mesa.resumo(p / "campanha"), "modo": modo_da_pasta(p / "campanha"),
                         "formato": mesa.formato(p / "campanha")}
                        for p in salvas if p.name != atual and (p / "campanha").is_dir()],
@@ -3256,6 +3300,7 @@ def dados_cronica(ident, pasta_campanha, pasta_fichas, atual=False):
                        "de": jogador})
     return {
         "id": ident, "atual": atual, "modo": modo_da_pasta(pasta_campanha), "formato": mesa.formato(pasta_campanha),
+        "narracao_curta": mesa.narracao_curta(pasta_campanha),
         "nome": mesa.campo(cron, "Nome da crônica") or "(sem nome)",
         "cidade": mesa.campo(cron, "Cidade e época").split(".")[0],
         "sessao": mesa.campo(est, "Sessão atual"),
@@ -3303,7 +3348,7 @@ def escolher_cronica(nome, corpo):
     acao, ident = str(corpo.get("acao") or ""), str(corpo.get("id") or "")
     pedido = ""
     if acao == "nova":
-        pedido, erro = trocar_campanha("nova", formato=str(corpo.get("formato") or ""))
+        pedido, erro = trocar_campanha("nova", formato=str(corpo.get("formato") or ""), narracao=str(corpo.get("narracao") or ""))
         if erro:
             return "", erro
     elif acao == "continuar":
@@ -3337,9 +3382,10 @@ def proxima_rodada():
     return (max(nums) if nums else 0) + 1
 
 
-def trocar_campanha(acao, ident="", apagar_atual=False, formato="campanha"):
+def trocar_campanha(acao, ident="", apagar_atual=False, formato="campanha", narracao=""):
     """acao "nova": guarda a atual e começa do zero; "carregar": guarda a atual e abre a guardada `ident`.
     formato "oneshot" (só com "nova"): uma história curta e fechada, para jogar numa tarde.
+    narracao "curta" (só com "nova"): o Narrador escreve pouco em cada resposta.
     apagar_atual: em vez de guardar a atual, manda ela para a lixeira. Devolve (pedido para o Narrador, erro)."""
     global timer_fechar
     if not trava.acquire(blocking=False):
@@ -3367,6 +3413,7 @@ def trocar_campanha(acao, ident="", apagar_atual=False, formato="campanha"):
             seguro.gravar(SESSAO, MARCA_NOVA)
             marcar_modo(modo_mesa())
             mesa.marcar_formato("oneshot" if formato == "oneshot" else "")
+            mesa.marcar_narracao(narracao == "curta")
         for nome_arq, dados in soltas.items():
             if not (PERSONAGENS / nome_arq).exists():
                 seguro.gravar((PERSONAGENS / nome_arq), dados)
@@ -3541,7 +3588,7 @@ def abrir_sessao(nome, sem_todos=False):
 
 # ---------------------------------------------------------------- ligar o modo grupo com a mesa aberta
 
-def ativar_grupo(cronica="", nova=False, formato=""):
+def ativar_grupo(cronica="", nova=False, formato="", narracao=""):
     """Passa a mesa solo para o modo grupo sem reiniciar. Devolve (chave do anfitrião, erro).
     cronica: id de uma crônica em grupo para abrir; nova: começa uma crônica em grupo do zero.
     Sem nenhum dos dois, o anfitrião escolhe a crônica ao entrar (a não ser que a em jogo já seja em grupo)."""
@@ -3549,7 +3596,7 @@ def ativar_grupo(cronica="", nova=False, formato=""):
     if MODO_GRUPO:
         return ler_config()["chave_anfitriao"], ""
     if nova:
-        _, erro = trocar_campanha("nova", formato=formato)
+        _, erro = trocar_campanha("nova", formato=formato, narracao=narracao)
         if erro:
             return "", erro
         marcar_modo("grupo")
@@ -5007,13 +5054,17 @@ class Manipulador(BaseHTTPRequestHandler):
             pedido, erro = escolher_cronica(None, corpo)
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "pedido": pedido})
             return
+        if caminho == "/api/narracao":
+            mudar_narracao(bool(corpo.get("curta")))
+            self.responder(200, {"ok": True, "curta": mesa.narracao_curta()})
+            return
         if caminho == "/api/oneshot":
             pedido, erro = mudar_oneshot(str(corpo.get("acao") or ""))
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "pedido": pedido})
             return
         if caminho == "/api/campanha":
             pedido, erro = trocar_campanha(str(corpo.get("acao") or ""), str(corpo.get("id") or ""),
-                                           formato=str(corpo.get("formato") or ""))
+                                           formato=str(corpo.get("formato") or ""), narracao=str(corpo.get("narracao") or ""))
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "pedido": pedido})
             return
         if caminho == "/api/notas":
@@ -5048,7 +5099,8 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder(200, info_celular(""))
             return
         if caminho == "/api/ativar-grupo":
-            chave, erro = ativar_grupo(str(corpo.get("cronica") or ""), bool(corpo.get("nova")), str(corpo.get("formato") or ""))
+            chave, erro = ativar_grupo(str(corpo.get("cronica") or ""), bool(corpo.get("nova")), str(corpo.get("formato") or ""),
+                                       str(corpo.get("narracao") or ""))
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "chave": chave})
             return
         if caminho != "/api/enviar":
@@ -5326,12 +5378,15 @@ class Manipulador(BaseHTTPRequestHandler):
         elif caminho == "/api/cronica":
             _, erro = escolher_cronica(nome, corpo)
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "eu": dados_jogador(nome)})
+        elif caminho == "/api/narracao":
+            mudar_narracao(bool(corpo.get("curta")))
+            self.responder(200, {"ok": True, "curta": mesa.narracao_curta()})
         elif caminho == "/api/oneshot":
             erro = oneshot_grupo(nome, str(corpo.get("acao") or ""))
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True})
         elif caminho == "/api/campanha":
             _, erro = trocar_campanha(str(corpo.get("acao") or ""), str(corpo.get("id") or ""),
-                                      formato=str(corpo.get("formato") or ""))
+                                      formato=str(corpo.get("formato") or ""), narracao=str(corpo.get("narracao") or ""))
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True})
         elif caminho == "/api/encerrar-sessao":
             erro = encerrar_sessao_grupo(nome)

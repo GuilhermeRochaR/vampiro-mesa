@@ -49,6 +49,7 @@ anote a página e um resumo de uma linha.
 ## Ciclo de cada turno
 
 1. **Narre** em 1 a 3 parágrafos curtos, sensoriais e com final aberto. Diálogo de NPC entre aspas.
+   Se `campanha/.narracao` existir com `curta`, valem os tamanhos da seção "Narração curta", não estes.
 2. **Teste, se houver dúvida real** sobre o resultado (p. 190-193):
    - Diga qual é o teste: *Atributo + Habilidade*, dificuldade e o motivo. Aplique penalidade de
      vitalidade (p. 216) e de ações múltiplas (p. 192).
@@ -268,6 +269,22 @@ interprete pelo sentido; só pergunte se a dúvida mudar o que o personagem faz.
    Salve em `personagens/<nome>.md` a partir do modelo.
 3. Faça o Prelúdio (p. 108): uma cena curta da vida mortal até o Abraço.
 4. Preencha `cronica.md` (incluindo segredos do Narrador que o jogador não vê) e comece a primeira noite.
+
+## Narração curta (`campanha/.narracao` = `curta`)
+
+A mesa pode jogar com **narração curta** (campanha ou one-shot, solo ou em grupo): quem joga lê no celular e não quer
+textão. A interface avisa em cada mensagem quando o modo está ligado; o anfitrião troca no botão **Campanha**. Não mexa
+nesse arquivo por conta própria.
+
+- **2 a 4 frases por resposta, até 60 palavras**: o que aconteceu, o que se vê de importante e a deixa para agir. Um
+  detalhe marcante vale mais que uma descrição inteira. Falas de personagens com uma ou duas frases.
+- **Negrito só no que importa**: um nome, uma pista, um perigo.
+- **Em grupo**, uma linha por jogador, começando pelo **nome do personagem**, com até 25 palavras, e uma frase final
+  com a situação de todos.
+- Recapitulação em até 3 frases; resumo de fim de sessão em até 6 linhas na tela. Os **arquivos da campanha continuam
+  completos** (sessões, estado, NPCs, pontas soltas): o curto é só o que os jogadores leem.
+- Se pedirem mais detalhes, conte um pouco mais, ainda curto.
+- Regras, dados, dificuldade e consequências não mudam, e **nenhuma pista fica de fora** por falta de espaço.
 
 ## One-shot (`campanha/.formato` = `oneshot`)
 

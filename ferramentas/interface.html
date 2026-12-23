@@ -3818,7 +3818,16 @@ function escolherFormato(alvo, seguir) {
     <button type="button" class="grande sec" data-f="oneshot" style="margin-top:6px">⏳ One-shot: uma aventura fechada, para jogar numa tarde</button>
     <div class="nota">No fim da one-shot, dá para transformá-la em campanha ou encerrar por ali (botão Campanha).</div>`;
   alvo.replaceWith(caixa);
-  caixa.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { caixa.querySelectorAll("button").forEach(x => x.disabled = true); seguir(b.dataset.f); });
+  caixa.querySelectorAll("[data-f]").forEach(b => b.onclick = () => {      /* segundo passo: o tamanho da narração */
+    const formato = b.dataset.f;
+    caixa.innerHTML = `<div class="nota" style="margin:10px 0 6px">${formato === "oneshot" ? "⏳ One-shot" : "📜 Campanha"}. Quanto o Narrador escreve?</div>
+      <button type="button" class="grande" data-n="">📖 Narração normal: cenas com mais clima e detalhes</button>
+      <button type="button" class="grande sec" data-n="curta" style="margin-top:6px">⚡ Narração curta: poucas frases, direto ao ponto</button>
+      <div class="nota">A curta é boa para jogar em grupo no celular. Dá para trocar no meio da história, no botão Campanha.</div>`;
+    caixa.querySelectorAll("[data-n]").forEach(n => n.onclick = () => {
+      caixa.querySelectorAll("button").forEach(x => x.disabled = true); seguir(formato, n.dataset.n);
+    });
+  });
 }
 /* escolha da crônica ao abrir a mesa (solo e anfitrião) */
 let cronicas = [], cronSel = null;
@@ -3866,7 +3875,7 @@ function desenharCronicas() {
         ${botaoSolo}</div>
       <div class="cron-det">
         <h3>${esc(c.nome)}</h3>
-        <div class="sub">${esc([c.modo === "grupo" ? "Em grupo" : "Solo", NOME_FORMATO[c.formato], c.cidade, c.sessao].filter(Boolean).join(" · "))}</div>
+        <div class="sub">${esc([c.modo === "grupo" ? "Em grupo" : "Solo", NOME_FORMATO[c.formato], c.narracao_curta && "⚡ Narração curta", c.cidade, c.sessao].filter(Boolean).join(" · "))}</div>
         ${c.noite || c.local || c.gancho ? `<h4>ONDE PARAMOS</h4><div class="cron-onde">
           ${c.noite ? `<div><b>${SISTEMA.rotuloTempo}:</b> ${esc(c.noite)}</div>` : ""}
           ${c.local ? `<div><b>Local:</b> ${esc(c.local)}</div>` : ""}
@@ -3888,9 +3897,9 @@ function desenharCronicas() {
       : confirmarCronica({ acao: "continuar", id: c.id });
   }
   if ($("#cronSolo")) $("#cronSolo").onclick = () => voltarSolo($("#cronSolo"), e => { $("#cronicaErro").textContent = e; });
-  corpo.querySelectorAll("[data-nova]").forEach(b => b.onclick = () => escolherFormato(b, formato => {
-    if (b.dataset.nova === "grupo" && !GRUPO) abrirMesaGrupo({ nova: true, formato });
-    else confirmarCronica({ acao: "nova", formato });
+  corpo.querySelectorAll("[data-nova]").forEach(b => b.onclick = () => escolherFormato(b, (formato, narracao) => {
+    if (b.dataset.nova === "grupo" && !GRUPO) abrirMesaGrupo({ nova: true, formato, narracao });
+    else confirmarCronica({ acao: "nova", formato, narracao });
   }));
 }
 /* da mesa solo para a mesa em grupo, já com a crônica escolhida (ou uma nova em grupo) */
@@ -3933,6 +3942,9 @@ async function abrirCampanha() {
           : "Esta one-shot terminou. Se quiser, ela ainda pode virar campanha."}</div>
         <button type="button" data-oneshot="campanha">Virar campanha</button>
         ${c.formato === "oneshot" ? '<button type="button" class="sec" data-oneshot="encerrar">Encerrar aqui</button>' : ""}</div>` : ""}
+    <div class="camp-atual ficha-op" style="margin-top:10px"><div class="info"><b>${c.narracao_curta ? "⚡ Narração curta" : "📖 Narração normal"}.</b>
+        ${c.narracao_curta ? "O Narrador escreve poucas frases por vez." : "Textos longos demais para o grupo? A curta tem poucas frases por vez."} A troca vale a partir da próxima resposta.</div>
+        <button type="button" class="sec" id="campNarracao">${c.narracao_curta ? "Usar a normal" : "Usar a curta"}</button></div>
     <button type="button" class="grande" id="campNova" style="margin-top:14px">✦ Começar uma história nova</button>
     <div class="nota" style="margin-top:0">${c.vazia ? "" : "A campanha atual fica guardada, com as fichas, e pode ser carregada depois. "}
       ${GRUPO ? "Depois, cada um cria o personagem e você clica em <b>Começar a Sessão Zero</b>." : "O Narrador já começa a Sessão Zero com você."}</div>
@@ -3951,7 +3963,13 @@ async function abrirCampanha() {
       confirmarNova = true; $("#campNova").textContent = "Tem certeza? Clique de novo para guardar a atual e começar outra";
       return;
     }
-    escolherFormato($("#campNova"), formato => trocarCampanha({ acao: "nova", formato }));
+    escolherFormato($("#campNova"), (formato, narracao) => trocarCampanha({ acao: "nova", formato, narracao }));
+  };
+  $("#campNarracao").onclick = async () => {
+    $("#campNarracao").disabled = true;
+    const r = await postar("api/narracao", { curta: !c.narracao_curta });
+    await abrirCampanha();
+    if (r.erro) $("#campanhaErro").textContent = r.erro;
   };
   corpo.querySelectorAll("[data-oneshot]").forEach(b => b.onclick = async () => {
     corpo.querySelectorAll("button").forEach(x => x.disabled = true);
