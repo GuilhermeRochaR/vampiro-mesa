@@ -61,6 +61,7 @@ def montar_mesa():
     for f in (RAIZ / "ferramentas").iterdir():
         if f.is_file() and f.suffix in (".py", ".html", ".js", ".css"):
             shutil.copy2(f, pasta / "ferramentas" / f.name)
+    shutil.copy2(RAIZ / "ferramentas" / "icone.ico", pasta / "ferramentas" / "icone.ico")
     shutil.copytree(RAIZ / "modelos", pasta / "modelos")
     shutil.copy2(RAIZ / "CLAUDE.md", pasta / "CLAUDE.md")
     (pasta / ".claude").mkdir()
@@ -1360,6 +1361,11 @@ def testes_primeira_abertura(pasta, env):
             srv.abrir()
             st, c = srv.req("GET", "/api/cronicas")
             check(st == 200 and (camp / "cronica.md").exists() and (camp / "sessoes").is_dir(), f"a mesa abre {rodada}", c)
+            for pag in ("/", "/criar-ficha.html"):
+                icones = re.findall(r'<link rel="icon" href="(favicon\.ico\?v=\d+)"', srv.req("GET", pag)[1])
+                check(len(icones) == 1, f"a aba do navegador mostra o ícone da mesa ({pag})", icones)
+            with urllib.request.urlopen(srv.base + "/favicon.ico?v=1", timeout=10) as resp:
+                check(resp.read() == (pasta / "ferramentas" / "icone.ico").read_bytes(), "o ícone da aba é o mesmo do atalho")
         except RuntimeError as e:
             check(False, f"a mesa abre {rodada}", e)
         finally:

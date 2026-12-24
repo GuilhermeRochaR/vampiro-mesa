@@ -4667,12 +4667,23 @@ def encerrar_sessao_grupo(nome):
 
 # ---------------------------------------------------------------- servidor HTTP
 
+def com_icone(html):
+    """O ícone da mesa na aba do navegador. O endereço leva a data do arquivo: sem isso, quem já abriu a mesa
+    continuaria vendo o ícone antigo, que o navegador guarda."""
+    try:
+        marca = f'<link rel="icon" href="favicon.ico?v={int((AQUI / "icone.ico").stat().st_mtime)}" sizes="any">'
+    except OSError:
+        return html
+    html = re.sub(r'<link rel="icon"[^>]*>\n?', "", html)
+    return html.replace("</title>", "</title>\n" + marca, 1)
+
+
 def pagina():
     """interface.html com os textos do jogo (sistema.TEXTOS) no lugar das marcas %%CHAVE%%."""
     html = PAGINA.read_text(encoding="utf-8")
     html = html.replace("%%TOM_IMAGEM%%", TOM_IMAGEM).replace("%%TOM_TEXTO%%", TOM_TEXTO[TOM_IMAGEM])
     html = re.sub(r"%%([A-Z0-9_]+)%%", lambda m: str(sistema.TEXTOS.get(m.group(1), m.group(0))), html)
-    return html.encode("utf-8")
+    return com_icone(html).encode("utf-8")
 
 
 class Manipulador(BaseHTTPRequestHandler):
@@ -4823,7 +4834,8 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder(200, pagina(), "text/html; charset=utf-8")
             return
         if caminho == "/criar-ficha.html":
-            self.responder(200, (AQUI / "criar-ficha.html").read_bytes(), "text/html; charset=utf-8")
+            html = (AQUI / "criar-ficha.html").read_text(encoding="utf-8")
+            self.responder(200, com_icone(html).encode("utf-8"), "text/html; charset=utf-8")
             return
         if caminho in ("/glossario.js", "/sistema.js"):
             self.responder(200, (AQUI / caminho[1:]).read_bytes(), "text/javascript; charset=utf-8")
