@@ -3,8 +3,9 @@
 Transcrição do 🎤 da interface no PC do anfitrião: cada aparelho grava a fala e manda o áudio para cá;
 o Whisper (faster-whisper, na placa de vídeo se houver) transcreve e só o texto volta.
 
-O modelo é carregado uma vez, na primeira vez que alguém aperta o 🎤 (ou com preparar()), e fica na memória.
-Um áudio por vez: se dois jogadores falarem juntos, o segundo espera o primeiro terminar.
+Quem carrega o modelo é a oficina (oficina.py), um processo só para todas as mesas abertas: as funções daqui mandam o
+áudio para lá; as que terminam em _aqui são as que ela usa. O modelo entra na memória na primeira vez que alguém aperta
+o 🎤 e sai depois de um tempo sem uso. Um áudio por vez: se dois jogadores falarem juntos, o segundo espera.
 
 Teste rápido (na pasta da mesa):
   py -3.12 ferramentas/transcrever.py gravacao.webm
@@ -60,8 +61,16 @@ def disponivel():
     return importlib.util.find_spec("faster_whisper") is not None
 
 
+def estado_aqui():
+    return {"pronto": _modelo is not None, "onde": _onde, "erro": _erro}
+
+
 def estado():
-    return {"disponivel": disponivel(), "pronto": _modelo is not None, "onde": _onde, "erro": _erro}
+    """Se dá para usar o 🎤 e se o modelo já está carregado na oficina."""
+    if not disponivel():
+        return {"disponivel": False, "pronto": False, "onde": "", "erro": ""}
+    import oficina
+    return dict({"pronto": False, "onde": "", "erro": ""}, **((oficina.estado() or {}).get("voz") or {}), disponivel=True)
 
 
 def _carregar():
@@ -91,7 +100,21 @@ def _carregar():
 
 
 def preparar():
-    """Começa a carregar o modelo em segundo plano (chamado quando alguém aperta o 🎤: carrega enquanto a pessoa fala)."""
+    """Pede à oficina para carregar o modelo (chamado quando alguém aperta o 🎤: carrega enquanto a pessoa fala)."""
+    if not disponivel():
+        return
+
+    def pedir():
+        import oficina
+        try:
+            oficina.preparar_voz()
+        except oficina.ErroOficina as e:
+            log(f"não preparei o Whisper: {e}")
+    threading.Thread(target=pedir, daemon=True).start()
+
+
+def preparar_aqui():
+    """Começa a carregar o modelo em segundo plano."""
     global _erro
     if _modelo is not None or not disponivel() or _carregando.locked():
         return
@@ -203,6 +226,15 @@ def transcrever_detalhado(dados):
     """Como transcrever(), mas devolve (texto, confiável): confiável = False quando o áudio chegou ruim demais."""
     if not disponivel():
         raise RuntimeError("O Whisper não está instalado no PC do anfitrião.")
+    import oficina
+    try:
+        return oficina.voz(dados, vocabulario())
+    except oficina.ErroOficina as e:
+        raise RuntimeError(str(e)) from None
+
+
+def transcrever_aqui(dados, vocab=""):
+    """Transcreve neste processo (só a oficina chama; ou o teste pela linha de comando)."""
     import numpy as np
     try:
         audio = decodificar(dados)
@@ -224,7 +256,7 @@ def transcrever_detalhado(dados):
         t = time.time()
         with _usando:
             segs, _ = modelo.transcribe(audio, language="pt", beam_size=5, vad_filter=True,
-                                        initial_prompt=vocabulario(), condition_on_previous_text=False,
+                                        initial_prompt=vocab, condition_on_previous_text=False,
                                         temperature=TEMPERATURAS)
             segs = list(segs)
             txt = " ".join(s.text.strip() for s in segs).strip()
@@ -245,4 +277,4 @@ if __name__ == "__main__":
     if len(sys.argv) < 2:
         print(__doc__)
         sys.exit(1)
-    print(transcrever(pathlib.Path(sys.argv[1]).read_bytes()))
+    print(transcrever_aqui(pathlib.Path(sys.argv[1]).read_bytes(), vocabulario())[0])

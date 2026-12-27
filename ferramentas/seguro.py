@@ -4,6 +4,7 @@ Gravação à prova de queda de energia.
 
 - gravar(caminho, conteudo): escreve numa cópia ao lado, força a ida para o disco e só então troca pelo arquivo
   verdadeiro. Se a luz cair no meio, fica o arquivo antigo inteiro (nunca um arquivo pela metade).
+- apagar(caminho): apaga um arquivo que talvez não exista; se outro programa o estiver lendo, espera e tenta de novo.
 - anexar_linha(caminho, linha): acrescenta uma linha a um .jsonl; se a última linha ficou cortada por uma queda,
   começa numa linha nova (a cortada é ignorada na leitura, e a nova não gruda nela).
 - copia_de_seguranca(): guarda campanha/*.md, *.json e personagens/*.md em campanha/.seguranca/ (o Narrador edita
@@ -42,6 +43,19 @@ def gravar(caminho, conteudo):
             return
         except PermissionError:
             # Windows: outro programa (a interface, o antivírus) está lendo o arquivo neste instante
+            if tentativa == 39:
+                raise
+            time.sleep(0.05)
+
+
+def apagar(caminho):
+    """Apaga o arquivo, se existir. No Windows, um arquivo que está sendo lido (a cópia de segurança, o antivírus)
+    não pode ser apagado naquele instante: tenta de novo por até 2 segundos."""
+    for tentativa in range(40):
+        try:
+            pathlib.Path(caminho).unlink(missing_ok=True)
+            return
+        except PermissionError:
             if tentativa == 39:
                 raise
             time.sleep(0.05)

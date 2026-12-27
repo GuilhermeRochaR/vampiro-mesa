@@ -173,7 +173,17 @@ def _dar_vez_a_fala(pipe, passo, t, kw):
 
 
 def gerar(prompt, tamanho="1536x1024", qualidade="medium", referencias=(), cfg=None):
-    """Mesma assinatura do imagens_openai.gerar: devolve os bytes de um JPEG."""
+    """Mesma assinatura do imagens_openai.gerar: devolve os bytes de um JPEG. Quem desenha é a oficina (oficina.py),
+    um processo só para todas as mesas abertas; aqui só se espera a vez."""
+    import oficina
+    try:
+        return oficina.imagem(prompt, tamanho, qualidade, referencias)
+    except oficina.ErroOficina as e:
+        raise ErroImagem(str(e)) from None
+
+
+def gerar_aqui(prompt, tamanho="1536x1024", qualidade="medium", referencias=()):
+    """Desenha neste processo (só a oficina chama; ou o teste pela linha de comando)."""
     from PIL import Image
     import torch
     pipe = _carregar()
@@ -193,7 +203,7 @@ def gerar(prompt, tamanho="1536x1024", qualidade="medium", referencias=(), cfg=N
                        generator=torch.Generator("cpu").manual_seed(int.from_bytes(os.urandom(4), "little"))).images[0]
         except torch.cuda.OutOfMemoryError:
             torch.cuda.empty_cache()
-            raise ErroImagem("A placa de vídeo ficou sem memória para a imagem. Feche outros programas pesados e tente de novo.")
+            raise ErroImagem("A placa de vídeo ficou sem memória para a imagem. Feche outros programas pesados e tente de novo.") from None
     log(f"{largura}x{altura}, {len(refs)} referência(s), em {time.time() - t:.1f}s")
     saida = io.BytesIO()
     img.save(saida, "JPEG", quality=90)
@@ -209,6 +219,6 @@ if __name__ == "__main__":
         print(__doc__)
         sys.exit(1)
     t = time.time()
-    dados = gerar(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "1536x1024")
+    dados = gerar_aqui(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "1536x1024")
     pathlib.Path("imagem-teste.jpg").write_bytes(dados)
     print(f"imagem-teste.jpg ({time.time() - t:.0f}s no total)")

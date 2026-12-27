@@ -102,7 +102,8 @@ def preparar_narrador_falso(pasta):
         sh.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{falso}" "$@"\n', encoding="utf-8")
         sh.chmod(0o755)
     env = dict(os.environ, PATH=str(bino) + os.pathsep + os.environ.get("PATH", ""), FAKE_DIR=str(controle),
-               PYTHONIOENCODING="utf-8", PYTHONUTF8="1", MESA_SEM_IMAGENS_LOCAL="1")
+               PYTHONIOENCODING="utf-8", PYTHONUTF8="1", MESA_SEM_IMAGENS_LOCAL="1",
+               MESA_OFICINA=str(pasta / "_oficina"), MESA_OFICINA_OCIOSA="6", MESA_TESTE_OFICINA="0.6")
     for k in ("OPENAI_API_KEY", "DEEPSEEK_API_KEY"):
         env.pop(k, None)                  # nenhuma chave de verdade nos testes (nem para os serviços falsos)
     achado = shutil.which("claude", path=env["PATH"])
@@ -275,6 +276,17 @@ def testes_de_unidade(pasta, env):
     import seguro
     f = pasta / "personagens" / "teste-seguro.md"
     f.write_text(ficha("Teste Seguro"), encoding="utf-8")
+    preso = pasta / "campanha" / "preso-teste.json"
+    preso.write_text("{}", encoding="utf-8")
+    aberto = open(preso, "rb")                   # como a cópia de segurança lendo o arquivo neste instante
+    threading.Timer(0.4, aberto.close).start()
+    try:
+        seguro.apagar(preso)
+        seguro.apagar(preso)                     # já não existe: sem erro
+        erro = None
+    except OSError as e:
+        erro = e
+    check(erro is None and not preso.exists(), "apagar um arquivo que está sendo lido: espera e apaga", erro)
     seguro.copia_de_seguranca()
     original = f.read_bytes()
     f.write_bytes(b"\0" * len(original))
@@ -1152,7 +1164,10 @@ def testes_pagina():
             r = subprocess.run([node, "--check", f.name], capture_output=True, text=True)
             os.unlink(f.name)
             check(r.returncode == 0, f"{arq.name}: script {i + 1} sem erro de sintaxe", r.stderr)
-    for nome in ("glossario.js", "sistema.js"):
+    pag = (ferr / "interface.html").read_text(encoding="utf-8")
+    check(pag.count("<!--CATALOGO-->") == 1 and pag.index("<!--CATALOGO-->") > pag.rindex("</script>"),
+          "o catálogo carrega depois da página, de quem usa as funções")
+    for nome in ("glossario.js", "sistema.js", "catalogo.js", *(["evolucao.js"] if (ferr / "evolucao.js").exists() else [])):
         r = subprocess.run([node, "--check", str(ferr / nome)], capture_output=True, text=True)
         check(r.returncode == 0, f"{nome} sem erro de sintaxe", r.stderr)
     # no navegador, os scripts da página dividem o mesmo escopo global: um nome declarado em dois deles
@@ -1323,11 +1338,14 @@ def main():
     pasta = montar_mesa()
     try:
         env, _ = preparar_narrador_falso(pasta)
-        for etapa in (lambda: testes_de_unidade(pasta, env), testes_pagina, testes_ficha,
+        for etapa in (lambda: testes_de_unidade(pasta, env), testes_pagina, testes_ficha, testes_evolucao,
                       lambda: testes_config_openai(pasta, env), lambda: testes_link_no_ar(pasta, env),
                       lambda: testes_grupo(pasta, env),
                       lambda: testes_solo(montar_solo(pasta), env),
                       lambda: testes_perfil_e_oneshot(pasta, env),
+                      lambda: testes_conversa_longa(pasta, env, pathlib.Path(env["FAKE_DIR"])),
+                      lambda: testes_catalogo(pasta, env),
+                      lambda: testes_oficina(pasta, env),
                       lambda: testes_primeira_abertura(pasta, env)):
             try:
                 etapa()
@@ -1371,6 +1389,200 @@ def testes_primeira_abertura(pasta, env):
         finally:
             srv.derrubar()
     check("Em andamento" in (camp / "cronica.md").read_text(encoding="utf-8"), "abrir a mesa não mexe na campanha que já existe")
+
+
+def testes_conversa_longa(pasta, env, controle):
+    """A conversa que cresce demais é trocada por uma nova no meio da sessão, sem o jogador notar; e a aba Dúvidas
+    recomeça a cada abertura da mesa."""
+    secao("Conversa longa renovada, dúvidas novas a cada abertura e consumo")
+    camp = pasta / "campanha"
+    (camp / ".sessao-duvidas-solo").write_text("conversa-de-ontem", encoding="utf-8")
+    (camp / "duvidas-solo.jsonl").write_text(json.dumps({"quem": "jogador", "texto": "PERGUNTA-DE-ONTEM"}) + "\n", encoding="utf-8")
+    (pasta / "consumo.log").unlink(missing_ok=True)
+    (camp / "combate.json").unlink(missing_ok=True)
+    srv = Servidor(pasta, dict(env, MESA_LIMITE_CONVERSA="1000"), grupo=False).abrir()
+    pedidos = lambda: (controle / "pedidos.log").read_text(encoding="utf-8").split("=== PEDIDO")
+
+    def enviar(texto, rota="/api/enviar"):
+        r = urllib.request.Request(srv.base + rota, data=json.dumps({"texto": texto}).encode(), method="POST",
+                                   headers={"X-Mesa": "1", "Content-Type": "application/json"})
+        with urllib.request.urlopen(r, timeout=90) as resp:
+            return [json.loads(l) for l in resp.read().decode("utf-8").splitlines() if l.strip()]
+    try:
+        enviar("O que é um teste?", "/api/duvida")
+        p = pedidos()[-1]
+        check("--resume" not in p and "PERGUNTA-DE-ONTEM" in p, "a aba Dúvidas recomeça ao abrir a mesa e só lembra das últimas perguntas")
+        enviar("E o crítico?", "/api/duvida")
+        check("--resume sessao-falsa" in pedidos()[-1], "com a mesa aberta, as dúvidas continuam a mesma conversa")
+        enviar("PRIMEIRA-FALA")
+        antes = len(pedidos())
+        enviar("SEGUNDA-FALA")
+        check("--resume sessao-falsa" in pedidos()[-1] and len(pedidos()) == antes + 1, "conversa curta: segue a mesma")
+        (controle / "tokens.txt").write_text("5000")
+        (camp / "combate.json").write_text(json.dumps({"turno": 1, "ordem": [{"nome": "Capanga", "ini": 9}], "vez": 0}), encoding="utf-8")
+        (controle / "tokens.txt").write_text("1200")
+        enviar("GOLPE-NO-COMBATE")
+        time.sleep(1.5)
+        check("NÃO narre" not in pedidos()[-1], "em combate, a renovação espera")
+        (camp / "combate.json").unlink()
+        (controle / "tokens.txt").write_text("5000")
+        evs = enviar("FALA-LONGA")
+        check(evs[-1].get("tipo") == "fim", "a resposta chega normalmente")
+        (controle / "tokens.txt").write_text("20")
+        evs = enviar("FALA-SEGUINTE")                 # manda enquanto o Narrador ainda anota: espera a vez
+        p = pedidos()
+        check("NÃO narre" in p[-2] and "--resume" in p[-2], "ao passar do limite, o Narrador anota tudo na conversa antiga")
+        check("--resume" not in p[-1] and "FALA-LONGA" in p[-1] and "MESMA sessão" in p[-1] and p[-1].rstrip().endswith("FALA-SEGUINTE"),
+              "e a mensagem seguinte abre uma conversa nova com as últimas falas", p[-1][-300:])
+        check(any("A chuva cai" in str(e) for e in evs), "sem o jogador precisar repetir nada")
+        chat = (camp / "chat.jsonl").read_text(encoding="utf-8")
+        check("NÃO narre" not in chat and "FALA-LONGA" in chat, "nada disso aparece na tela, e o histórico continua")
+        enviar("DEPOIS")
+        check("--resume" in pedidos()[-1] and "MESMA sessão" not in pedidos()[-1], "depois, a conversa nova segue normal")
+        linhas = [json.loads(l) for l in (pasta / "consumo.log").read_text(encoding="utf-8").splitlines()]
+        check({"cena", "duvidas"} <= {l["tipo"] for l in linhas} and linhas[-1]["custo"] == 0.01, "o consumo de cada resposta fica anotado")
+    finally:
+        (controle / "tokens.txt").unlink(missing_ok=True)
+        srv.derrubar()
+
+
+def testes_catalogo(pasta, env):
+    """As imagens do catálogo: o dono gera, escolhe a definitiva; os convidados só veem a escolhida."""
+    secao("Catálogo ilustrado e estúdio (só o dono gera)")
+    catalogo = pasta / "catalogo"
+    shutil.rmtree(catalogo, ignore_errors=True)
+    ident = "a" * 16
+    (catalogo / "brujah").mkdir(parents=True)
+    for n in (ident, "b" * 16):
+        (catalogo / "brujah" / f"{n}.jpg").write_bytes(b"\xff\xd8" + n.encode())
+    (catalogo / "indice.json").write_text(json.dumps({"brujah": {"definitiva": "", "prompt": "x", "versoes": [
+        {"arq": ident, "hora": "", "motor": "local", "prompt": "x"}, {"arq": "b" * 16, "hora": "", "motor": "local", "prompt": "x"}]}}), encoding="utf-8")
+    M = {"X-Mesa": "1"}
+    srv = Servidor(pasta, env, grupo=False).abrir()
+    try:
+        st, c = srv.req("GET", "/api/catalogo")
+        check(st == 200 and c == {"imagens": {}, "estudio": True}, "sem definitiva, ninguém vê rascunho; o dono tem o estúdio", c)
+        st, e = srv.req("POST", "/api/estudio", {"acao": "definir", "id": "brujah", "arq": ident}, headers=M)
+        check(st == 200 and e["itens"]["brujah"]["definitiva"] == ident, "o dono escolhe a definitiva", e)
+        st, c = srv.req("GET", "/api/catalogo")
+        check(c["imagens"].get("brujah", {}).get("img") == f"catalogo/brujah/{ident}.jpg", "a definitiva aparece para todos", c)
+        check(srv.req("POST", "/api/estudio", {"acao": "apagar", "id": "brujah", "arq": ident}, headers=M)[0] == 400, "a definitiva não é apagada por engano")
+        check(srv.req("POST", "/api/estudio", {"acao": "apagar", "id": "brujah", "arq": "b" * 16}, headers=M)[0] == 200
+              and not (catalogo / "brujah" / ("b" * 16 + ".jpg")).exists(), "um rascunho pode ser apagado")
+        for ruim in ("/catalogo/indice.json", "/catalogo/../personagens/ficha-modelo.md", "/catalogo/brujah/..%2Findice.jpg"):
+            check(srv.req("GET", ruim)[0] == 404, f"só as imagens saem da pasta ({ruim})")
+        check(srv.req("GET", "/api/estudio", headers={"X-Mesa": "1", "Cf-Ray": "x"})[0] == 403, "de fora do PC, sem a chave: sem estúdio")
+        st, r = srv.req("POST", "/api/estudio", {"acao": "gerar", "motor": "openai", "pedidos": [{"id": "../x", "prompt": "y"}]}, headers=M)
+        check(st == 400, "pedido com nome estranho é recusado", r)
+    finally:
+        srv.derrubar()
+    srv = Servidor(pasta, dict(env, MESA_CONVIDADO="1", MESA_HUB="1"), grupo=False).abrir()
+    try:
+        st, c = srv.req("GET", "/api/catalogo")
+        check(st == 200 and c["imagens"].get("brujah") and c["estudio"] is False, "o convidado vê a definitiva, sem estúdio", c)
+        check(srv.req("POST", "/api/estudio", {"acao": "gerar", "motor": "local", "pedidos": [{"id": "brujah", "prompt": "y"}]}, headers=M)[0] == 403
+              and srv.req("GET", "/api/estudio", headers=M)[0] == 403, "o convidado não gera nem gasta")
+    finally:
+        srv.derrubar()
+
+
+EVOLUCAO_JS = r"""
+const fs=require('fs'),vm=require('vm'),path=require('path');globalThis.window=globalThis;
+const f=process.argv[2];for(const a of ['glossario.js','evolucao.js'])vm.runInThisContext(fs.readFileSync(path.join(f,a),'utf8'));
+const E=window.EVOLUCAO,erros=[],vazio=E.ler(null);
+if(new Set(E.itens.map(x=>x.id)).size!==E.itens.length)erros.push('id repetido');
+for(const c of E.itens){if(!/^[a-z0-9][a-z0-9-]{0,39}$/.test(c.id))erros.push('id '+c.id);
+ if(!c.nome||!c.texto||!c.grupo)erros.push('falta texto em '+c.id);if(E.pedido(c).length<80)erros.push('pedido '+c.id);E.detalhes(c)}
+for(const id of ['',...E.itens.map(x=>x.id)])for(const eu of [vazio,...E.itens.map(x=>({...vazio,item:x.id,xp:12}))])
+ for(const g of E.ramos(id,eu))for(const r of g.ramos)for(const n of r.nos)
+  if(!n.nome||!n.texto||!n.requisito||!E.legenda[n.estado]||/undefined|NaN/.test(JSON.stringify(n)))erros.push(id+' '+r.nome+' '+n.nome);
+console.log(JSON.stringify({erros:[...new Set(erros)].slice(0,10),fichas:JSON.parse(process.argv[3]||'[]').map(x=>{const eu=E.ler(x);return {eu,ramos:E.ramos(eu.item,eu)}})}));
+"""
+
+
+def testes_evolucao():
+    """O evolucao.js da mesa (onde existe): todos os textos e requisitos, para qualquer personagem."""
+    node = shutil.which("node")
+    if not node or not (RAIZ / "ferramentas" / "evolucao.js").exists():
+        return
+    secao("Evolução do personagem (evolucao.js)")
+    fichas = [sistema.ler_ficha(md, "t.md") for md in getattr(sistema_teste, "FICHAS_EVOLUCAO", ())]
+    r = subprocess.run([node, "-e", EVOLUCAO_JS, "x", str(RAIZ / "ferramentas"), json.dumps(fichas)],
+                       capture_output=True, text=True, encoding="utf-8")
+    d = json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else {}
+    check(d and not d["erros"], "todos os itens têm textos, pedidos de imagem e requisitos", d.get("erros") or r.stderr[-500:])
+    if d and hasattr(sistema_teste, "conferir_evolucao"):
+        sistema_teste.conferir_evolucao(d["fichas"], check)
+
+
+def testes_oficina(pasta, env):
+    """A fila da placa de vídeo, uma só para todas as mesas (com um motor falso, sem placa nem modelos)."""
+    secao("Fila única da placa de vídeo (oficina.py)")
+    codigo = r"""
+import json, os, sys, threading, time
+sys.path.insert(0, sys.argv[1])
+os.environ["MESA_DADOS"] = sys.argv[2]
+import oficina
+quem, n, atraso, fundo = sys.argv[2], int(sys.argv[3]), float(sys.argv[4]), sys.argv[5] == "fundo"
+time.sleep(atraso)
+saida, visto = [], []
+def uma(i):
+    oficina.rotular(f"img{i}", fundo)
+    try:
+        r = oficina.imagem(f"{quem}-{i}" + (" FALHAR" if quem == "F" else ""), "1024x1024", "low", [b"x"]); saida.append([time.time(), r[2:].decode()])
+    except oficina.ErroOficina as e:
+        saida.append([time.time(), "erro " + str(e)])
+ts = [threading.Thread(target=uma, args=(i,)) for i in range(n)]
+for t in ts: t.start(); time.sleep(0.05)
+if quem == "A":
+    time.sleep(1.0); visto = [oficina.na_frente(f"img{i}") for i in range(n)]
+for t in ts: t.join()
+e = oficina.estado()
+print(json.dumps({"saida": saida, "visto": visto, "pid": json.loads(oficina.ESTADO.read_text())["pid"], "depois": oficina.na_frente("img0")}))
+"""
+    def mesa(quem, n, atraso=0.0, fundo=""):
+        return subprocess.Popen([sys.executable, "-c", codigo, str(pasta / "ferramentas"), quem, str(n), str(atraso), fundo or "-"],
+                                env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8")
+    def ler(p):
+        s, e = p.communicate(timeout=120)
+        return json.loads(s) if s.strip() else check(False, "a mesa falou com a oficina", e[-600:]) or {"saida": [], "visto": [], "pid": 0}
+    ps = [mesa("E", 2, 1.2, "fundo"), mesa("A", 3), mesa("B", 2, 0.3), mesa("C", 1, 0.3)]
+    r = [ler(p) for p in ps]
+    check(len({x["pid"] for x in r}) == 1, "várias mesas abrindo juntas: um processo só", [x["pid"] for x in r])
+    todas = sorted(s for x in r for s in x["saida"])
+    ordem = [t[1] for t in todas]
+    check(len(ordem) == 8 and not [o for o in ordem if o.startswith("erro")], "todas as imagens saem", ordem)
+    check(all(b[0] - a[0] > 0.45 for a, b in zip(todas, todas[1:])), "uma imagem por vez na placa", [round(b[0] - a[0], 2) for a, b in zip(todas, todas[1:])])
+    pos = {o: i for i, o in enumerate(ordem)}
+    check(pos["C-0"] < pos["A-2"] and pos["B-0"] < pos["A-2"], "as mesas se alternam: ninguém espera uma mesa inteira", ordem)
+    check(all(o.startswith("E-") for o in ordem[-2:]), "os pedidos de fundo (estúdio) ficam para o fim", ordem)
+    v = r[1]["visto"]
+    check(len(v) == 3 and v[-1] is not None and v[-1] >= 2 and r[1].get("depois") is None, "cada imagem sabe quantas há na frente", v)
+    f = ler(mesa("F", 1))
+    check(f["saida"] and f["saida"][0][1].startswith("erro falha de teste"), "o erro de uma imagem volta para a mesa certa", f["saida"])
+    voz = r"""
+import os, sys, threading, time, json
+sys.path.insert(0, sys.argv[1])
+import oficina
+t = time.time(); r = {}
+def img(): oficina.imagem("LONGA", "1024x1024", "low", []); r["img"] = time.time() - t
+hs = [threading.Thread(target=img) for _ in range(3)]
+[h.start() for h in hs]; time.sleep(0.2)
+txt, ok = oficina.voz(b"abc", "Recife"); r["voz"] = time.time() - t; r["txt"] = txt
+[h.join() for h in hs]
+import http.client
+e = json.loads(oficina.ESTADO.read_text()); c = http.client.HTTPConnection("127.0.0.1", e["porta"]); c.request("GET", "/estado"); r["semchave"] = c.getresponse().status
+print(json.dumps(r))
+"""
+    s = subprocess.run([sys.executable, "-c", voz, str(pasta / "ferramentas")], env=env, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    v = json.loads(s.stdout) if s.stdout.strip() else {}
+    check(v.get("txt") == "3 bytes; Recife" and v.get("voz", 9) < v.get("img", 0), "a fala passa na frente das imagens", v or s.stderr[-400:])
+    check(v.get("semchave") == 403, "sem a chave, a oficina não atende")
+    for _ in range(60):
+        if not (pasta / "_oficina" / "estado.json").exists():
+            break
+        time.sleep(0.5)
+    check(not (pasta / "_oficina" / "estado.json").exists(), "sem uso, a oficina fecha sozinha e libera a memória")
 
 
 def testes_perfil_e_oneshot(pasta, env):

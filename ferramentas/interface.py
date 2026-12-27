@@ -91,6 +91,8 @@ import cena as cena_py # noqa: E402  lugar e hora no topo (campanha/estado-atual
 import transcrever     # noqa: E402  🎤: o áudio de cada aparelho é transcrito pelo Whisper neste PC
 import imagens_openai  # noqa: E402  ilustrações e visual dos personagens pela OpenAI (GPT Image)
 import imagens_local   # noqa: E402  as mesmas imagens offline, na placa de vídeo (FLUX.2 klein)
+import catalogo  # noqa: E402  imagens dos clãs, classes e raças
+import oficina         # noqa: E402  a fila da placa de vídeo, uma só para todas as mesas abertas
 import sistema         # noqa: E402  o que é próprio do jogo (Vampiro, Lobisomem, Cthulhu): ficha, textos
 PORTA = PORTA or sistema.PORTA
 MARCA_NOVA = "NOVA"        # conteúdo de SESSAO que pede uma conversa nova na próxima mensagem
@@ -303,11 +305,11 @@ def nova_sessao_grupo(ao_abrir=False):
     with cond:
         if rodada.get("narrando"):
             return False
-        marca.unlink(missing_ok=True)
+        seguro.apagar(marca)
         if not any(m.get("quem") in ("narrador", "rodada") for m in ler_chat()):
             return False                    # só conversa da mesa (ou nada): não há sessão para guardar
         arquivar_chat()
-        seguro.gravar(SESSAO, MARCA_NOVA)
+        conversa_nova()
     return True
 
 
@@ -1195,6 +1197,7 @@ def gerar_imagem_ia(ident, descricao, quem=(), onde=""):
                              "this is one single scene.")
             prompt += " No text, captions, letters, labels or watermarks anywhere in the image."
             with vagas_openai:
+                oficina.rotular(ident)
                 dados = motor_imagens(cfg).gerar(prompt, "1536x1024", cfg.get("qualidade_imagens") or "medium",
                                                  [r for _, r in imagens], cfg)
             tmp = pasta / f"{ident}.tmp"
@@ -1300,7 +1303,8 @@ def visual_ler(arquivo):
         d = d if isinstance(d, dict) else {}
     except (OSError, ValueError):
         d = {}
-    if d.get("gerando") and time.time() - float(d.get("desde") or 0) > 600:
+    if d.get("gerando") and time.time() - float(d.get("desde") or 0) > 600 and \
+            oficina.na_frente("visual " + pathlib.Path(arquivo).stem + ".md") is None:
         d["gerando"] = ""                       # a mesa fechou no meio de uma geração
     return d
 
@@ -1406,6 +1410,7 @@ def visual_publico(nome, arquivo):
     return {"arquivo": arquivo, "descricao": d.get("descricao") or descricao_da_ficha(arquivo),
             "da_ficha": ficha_desenhavel(arquivo),
             "retrato": url("retrato"), "conceito": url("conceito"), "gerando": d.get("gerando") or "",
+            "na_frente": oficina.na_frente("visual " + arquivo),
             "enquadramento": d.get("enquadramento") or ENQUADRAMENTO_PADRAO,
             "erro": d.get("erro") or "", "pode_editar": pode_mexer_visual(nome, arquivo),
             "tem_chave": motor_pronto(visual=True)[0], "falta": motor_pronto(visual=True)[1]}
@@ -1460,12 +1465,14 @@ def _gerar_visual(arquivo, tipo):
             motor = motor_imagens(cfg, visual=True)
             if tipo == "retrato":
                 with vagas_openai:
+                    oficina.rotular("visual " + arquivo)
                     img = motor.gerar(_prompt_retrato(ler_ficha(PERSONAGENS / arquivo), desc, ficha,
                                                       d.get("enquadramento") or ENQUADRAMENTO_PADRAO), "1024x1536",
                                                cfg.get("qualidade_imagens") or "medium", (), cfg)
             else:
                 ref = (VISUAL / f"{d.get('retrato')}.jpg").read_bytes()
                 with vagas_openai:
+                    oficina.rotular("visual " + arquivo)
                     img = motor.gerar(_prompt_conceito(desc, ficha), "1536x1024", "high", [ref], cfg)
             ident = secrets.token_hex(8)
             seguro.gravar(VISUAL / f"{ident}.jpg", img)
@@ -1636,7 +1643,7 @@ def npc_ler(ident):
         d = d if isinstance(d, dict) else {}
     except (OSError, ValueError):
         d = {}
-    if d.get("gerando") and time.time() - float(d.get("desde") or 0) > 600:
+    if d.get("gerando") and time.time() - float(d.get("desde") or 0) > 600 and oficina.na_frente(f"npc {ident}") is None:
         d["gerando"] = False
     return d
 
@@ -1695,6 +1702,7 @@ def verificar_npcs():
                     npc_gravar(ident, d)
                 try:
                     with vagas_openai:
+                        oficina.rotular("npc " + ident)
                         img = motor_imagens(cfg).gerar(_prompt_npc(nome, desc), "1024x1536",
                                                        cfg.get("qualidade_imagens") or "medium", (), cfg)
                     nova = secrets.token_hex(8)
@@ -1743,7 +1751,7 @@ def npcs_publico(nome_jogador):
         img = d.get("conceito")
         lista.append({"id": n["id"], "nome": n["nome"], "descricao": n["descricao"],
                       "conceito": f"visual/{img}.jpg" if img and (VISUAL / f"{img}.jpg").exists() else "",
-                      "gerando": bool(d.get("gerando")), "erro": d.get("erro") or "",
+                      "gerando": bool(d.get("gerando")), "na_frente": oficina.na_frente("npc " + n["id"]), "erro": d.get("erro") or "",
                       "desatualizada": bool(img) and d.get("feito_de") != _marca(n["descricao"])})
     cfg = ler_config()
     return {"npcs": lista, "pode_editar": pode, "ligada": arte_npcs_ligada(cfg),
@@ -1781,7 +1789,7 @@ def mexer_npc(nome_jogador, corpo):
                     (VISUAL / f"{d['conceito']}.jpg").unlink()
                 except OSError:
                     pass
-            _arq_npc(ident).unlink(missing_ok=True)
+            seguro.apagar(_arq_npc(ident))
         elif acao in ("salvar", "refazer"):
             desc = re.sub(r"\s+", " ", str(corpo["descricao"] if "descricao" in corpo else atual.get("descricao", ""))).strip()[:1500]
             if len(desc) < 20:
@@ -1883,6 +1891,126 @@ class FiltroIlustracao:
                    if self.gerador == "claude" else "do Pollinations: use [ilustração: descrição em inglês]."))
 
 
+# ---- conversas longas e consumo
+# A cada mensagem o Claude relê a conversa inteira: uma mesa aberta por muitas horas passava de 300 mil tokens por
+# mensagem (a conversa nova começa com uns 40 mil). Ao passar do limite, a mesa pede ao Narrador, nos bastidores, que
+# anote tudo nos arquivos da campanha, e a próxima mensagem começa uma conversa nova que recebe as últimas falas ao pé
+# da letra. Na tela nada muda. Em combate espera a luta acabar (até o segundo limite).
+LIMITE_CONVERSA = int(os.environ.get("MESA_LIMITE_CONVERSA") or 150_000)
+LIMITE_COMBATE = int(LIMITE_CONVERSA * 1.6)
+LIMITE_DEEPSEEK = 90_000               # a janela dela é menor
+LIMITE_DUVIDAS = 100_000
+CONVERSA_RENOVADA = ".conversa-renovada"  # campanha/: a próxima mensagem abre a conversa nova no meio da sessão
+renovando = threading.Event()
+tamanho_conversa = [0]                 # tokens da última chamada da cena
+CONSUMO = DADOS / "consumo.log"        # uma linha JSON por resposta: o menu mostra ao dono quanto cada um usa
+trava_consumo = threading.Lock()
+
+PEDIDO_ANOTAR = (
+    "[Aviso da mesa, não é um jogador: a conversa ficou longa e vai ser trocada por uma nova, no meio da sessão. NÃO "
+    "narre, não role dados e não encerre a sessão. Grave agora nos arquivos da campanha tudo o que ainda só está nesta "
+    "conversa: em campanha/estado-atual.md, o ponto exato da cena (lugar, hora, quem está presente e onde, o que acabou de "
+    "acontecer, o que cada um pretende, testes e efeitos em andamento, recursos gastos); em npcs.md, locais.md e "
+    "pontas-soltas.md, o que mudou; em cronica.md, na seção de segredos, os seus planos para as próximas cenas; nas "
+    "fichas, os valores atuais. Não crie resumo de sessão nem dê experiência. No fim responda só: OK]")
+
+
+def conversa_nova():
+    """A próxima mensagem começa uma conversa do zero, pela retomada normal da campanha."""
+    seguro.gravar(SESSAO, MARCA_NOVA)
+    seguro.apagar(CAMPANHA / CONVERSA_RENOVADA)
+    tamanho_conversa[0] = 0
+
+
+def anotar_consumo(tipo, uso, custo):
+    try:
+        reg = {"h": time.strftime("%Y-%m-%d %H:%M:%S"), "tipo": tipo, "custo": round(float(custo or 0), 5),
+               "novo": int(uso.get("input_tokens") or 0) + int(uso.get("cache_creation_input_tokens") or 0),
+               "relido": int(uso.get("cache_read_input_tokens") or 0), "escrito": int(uso.get("output_tokens") or 0)}
+        with trava_consumo, open(CONSUMO, "a", encoding="utf-8") as f:
+            f.write(json.dumps(reg) + "\n")
+    except (OSError, TypeError, ValueError, AttributeError):
+        pass                                       # o consumo é só informação: nunca atrapalha o jogo
+
+
+def ultimas_falas(limite=14000):
+    """As últimas mensagens da cena para o Narrador, com as partes privadas marcadas como ele escreveu."""
+    partes = []
+    for m in ler_chat(60):
+        quem = m.get("quem")
+        if quem == "narrador":
+            t = "".join(f"\n[privado: {', '.join(s['para']) if isinstance(s['para'], list) else s['para']}]\n{s['texto']}\n[/privado]\n"
+                        if s.get("para") else s.get("texto", "") for s in m["segmentos"]) if m.get("segmentos") else m.get("texto", "")
+            rot = "NARRADOR"
+        elif quem == "rodada":
+            t = "\n".join(f"- {a.get('personagem') or a.get('nome')}{' (em segredo)' if a.get('privado') else ''}: {a.get('texto', '')}"
+                          for a in m.get("acoes", []) if a.get("texto"))
+            rot = "AÇÕES DOS JOGADORES"
+        elif quem == "jogador":
+            t, rot = m.get("texto", ""), "JOGADOR"
+        else:
+            continue
+        t = re.sub(r"\[desenho\].*?\[/desenho\]|⟦[^⟧]*⟧", "", t or "", flags=re.S | re.I).strip()
+        if t:
+            partes.append(f"{rot}: {t}")
+    saida, total = [], 0
+    for p in reversed(partes):
+        if saida and total + len(p) > limite:
+            break
+        saida.insert(0, p[-limite:])
+        total += len(p)
+    return "\n\n".join(saida)
+
+
+def aviso_renovada():
+    """O começo da conversa nova no meio da sessão ("" se não é o caso)."""
+    marca = CAMPANHA / CONVERSA_RENOVADA
+    try:
+        if not marca.exists() or SESSAO.read_text(encoding="utf-8").strip() != MARCA_NOVA:
+            return ""
+        falas = marca.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    return ("[Aviso da mesa: a conversa anterior ficou longa e esta continua a MESMA sessão, no mesmo instante. Antes de "
+            "responder, leia campanha/estado-atual.md, as fichas dos personagens em jogo, campanha/npcs.md, "
+            "campanha/pontas-soltas.md, os segredos de campanha/cronica.md e campanha/preferencias-jogadores.md. Não faça "
+            "recapitulação, não cumprimente, não conte uma sessão nova nem zere nada do início de sessão: continue a cena do "
+            "ponto exato em que ela parou, no mesmo tom. As últimas falas, ao pé da letra, estão em <ultimas_falas>; não as "
+            "repita.]\n<ultimas_falas>\n" + falas + "\n</ultimas_falas>\n\n")
+
+
+def renovar_se_longa():
+    """Depois de uma narração: se a conversa passou do limite, o Narrador anota tudo e a próxima começa leve."""
+    limite = LIMITE_DEEPSEEK if ler_config()["provedor"] == "deepseek" else LIMITE_CONVERSA
+    em_luta = combate.ler() is not None
+    if tamanho_conversa[0] < (LIMITE_COMBATE if em_luta and limite == LIMITE_CONVERSA else limite) or renovando.is_set():
+        return False
+    renovando.set()
+    threading.Thread(target=_renovar, daemon=True).start()
+    return True
+
+
+def _renovar():
+    try:
+        with trava:                                # depois da narração em andamento; quem escrever agora espera
+            if tamanho_conversa[0] == 0 or not sessao_pendente():
+                return                             # a sessão acabou de ser encerrada, ou já é outra conversa
+            antes, erros = tamanho_conversa[0], []
+            conversar(PEDIDO_ANOTAR, lambda ev: erros.append(ev) if ev.get("tipo") == "erro" else None, salvar=False)
+            if erros:
+                print("Aviso: a conversa longa não foi renovada agora:", erros[-1].get("texto"))
+                return                             # tenta de novo depois da próxima narração
+            falas = ultimas_falas()
+            seguro.gravar(CAMPANHA / CONVERSA_RENOVADA, falas)
+            seguro.gravar(SESSAO, MARCA_NOVA)
+            tamanho_conversa[0] = 0
+            print(f"  Conversa renovada: tinha {antes // 1000} mil tokens; a próxima mensagem começa leve.")
+    except Exception as e:                         # nunca derruba a mesa
+        print("Aviso: não consegui renovar a conversa:", e)
+    finally:
+        renovando.clear()
+
+
 def erro_amigavel(bruto, arq_sessao=None):
     """Traduz o erro do Claude Code (em inglês, técnico) para o que a mesa precisa saber: esperar, voltar mais tarde,
     ver a internet ou entrar de novo na conta. O texto original vai no fim, curto, para quem quiser o detalhe."""
@@ -1958,9 +2086,13 @@ def conversar(texto, escrever, sessao_nova=False, salvar=True, arq_sessao=None, 
     recados = ""
     if principal:
         processo_atual = proc
-        recados = "".join(f"[Aviso da mesa: {a}]\n" for a in avisos_narrador)
-        avisos_narrador.clear()
-        if mesa.narracao_curta() and MARCA_FIM not in texto:
+        if texto == PEDIDO_ANOTAR:                 # nos bastidores: os recados ficam para a próxima fala do jogador
+            renovada = ""
+        else:
+            renovada = aviso_renovada()
+            recados = renovada + "".join(f"[Aviso da mesa: {a}]\n" for a in avisos_narrador)
+            avisos_narrador.clear()
+        if mesa.narracao_curta() and MARCA_FIM not in texto and texto != PEDIDO_ANOTAR:
             recados += "[Aviso da mesa: narração curta ligada, responda em poucas frases.]\n"
     proc.stdin.write((recados + texto).encode("utf-8"))
     proc.stdin.close()
@@ -1977,6 +2109,7 @@ def conversar(texto, escrever, sessao_nova=False, salvar=True, arq_sessao=None, 
     com_delta = set()
     msg_atual = None
     dados_pendentes = {}
+    tamanho = 0
     try:
         for bruta in proc.stdout:
             try:
@@ -1998,6 +2131,10 @@ def conversar(texto, escrever, sessao_nova=False, salvar=True, arq_sessao=None, 
                     filtro_img(e["delta"]["text"])
             elif tipo == "assistant":
                 msg = ev.get("message", {})
+                uso = msg.get("usage") or {}
+                if uso and not ev.get("parent_tool_use_id"):
+                    tamanho = sum(int(uso.get(k) or 0) for k in
+                                  ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")) or tamanho
                 for bloco in msg.get("content", []):
                     if bloco.get("type") == "text" and msg.get("id") not in com_delta:
                         filtro_img(("\n\n" if resposta else "") + bloco.get("text", ""))
@@ -2031,7 +2168,11 @@ def conversar(texto, escrever, sessao_nova=False, salvar=True, arq_sessao=None, 
                             ev_dado["dono"] = dono      # rolagem de um jogador: ele toca para rolar
                         ferramentas.append(ev_dado)
                         escrever(dict(ev_dado, tipo="dados"))
-            elif tipo == "result" and ev.get("is_error"):
+            elif tipo == "result":
+                anotar_consumo("cena" if principal else "ficha" if editar else "duvidas", ev.get("usage") or {},
+                               ev.get("total_cost_usd"))
+                if not ev.get("is_error"):
+                    continue
                 msg = ev.get("result") or "; ".join(ev.get("errors", [])) or "erro desconhecido"
                 escrever({"tipo": "erro", "texto": erro_amigavel(msg, arq_sessao)})
         proc.wait()
@@ -2040,9 +2181,17 @@ def conversar(texto, escrever, sessao_nova=False, salvar=True, arq_sessao=None, 
             escrever({"tipo": "erro", "texto": erro_amigavel(erro, arq_sessao) if erro
                       else f"O Narrador saiu com código {proc.returncode}."})
     finally:
+        if not principal and not editar and tamanho > LIMITE_DUVIDAS:
+            seguro.gravar(arq_sessao, MARCA_NOVA)          # dúvidas: a próxima pergunta começa outra conversa
         if principal:
             filtro_img.fim()
             processo_atual = None
+            tamanho_conversa[0] = tamanho or tamanho_conversa[0]
+            if texto != PEDIDO_ANOTAR and renovada:
+                if resposta:
+                    seguro.apagar(CAMPANHA / CONVERSA_RENOVADA)
+                else:                                      # falhou: a próxima tentativa leva as últimas falas de novo
+                    seguro.gravar(SESSAO, MARCA_NOVA)
             try:
                 if filtro_img.cena is not None:
                     aplicar_marca_cena(filtro_img.cena)     # o navegador vê a versão nova e relê o topo
@@ -2063,6 +2212,8 @@ def conversar(texto, escrever, sessao_nova=False, salvar=True, arq_sessao=None, 
             salvar_chat("narrador", "".join(resposta).strip(), {"ferramentas": ferramentas})
         if principal:
             threading.Thread(target=seguro.copia_de_seguranca, daemon=True).start()
+            if resposta and texto != PEDIDO_ANOTAR and MARCA_FIM not in texto:
+                renovar_se_longa()
         escrever({"tipo": "fim"})
 
 
@@ -2360,7 +2511,7 @@ def guardar_rodada(interrompida=None):
     elif rodada.get("narrando") and antiga.get("interrompida"):
         d["interrompida"] = antiga["interrompida"]
     if not d["acoes"] and not d["recados"] and not d.get("interrompida"):
-        (CAMPANHA / RODADA_ABERTA).unlink(missing_ok=True)
+        seguro.apagar(CAMPANHA / RODADA_ABERTA)
         return
     gravar_json(CAMPANHA / RODADA_ABERTA, d)
 
@@ -2599,7 +2750,10 @@ def narrar(pedido, acoes=None, recados=()):
             rodada["numero"] += 1
             if PEDIDO_FIM in pedido:     # "Encerrar sessão": a próxima sessão começa pelo resumo, sem o histórico
                 seguro.gravar(CAMPANHA / SESSAO_ENCERRADA, time.strftime("%Y-%m-%d %H:%M"))
-        guardar_rodada()                 # narração gravada: a rodada narrada sai do arquivo
+        try:
+            guardar_rodada()             # narração gravada: a rodada narrada sai do arquivo
+        except OSError as e:             # o arquivo preso nunca pode deixar a mesa parada em "narrando"
+            print("Aviso: não consegui guardar a rodada:", e)
         publicar({"tipo": "fim", "id": nid})     # o id da narração: dá para reagir a ela
         if falhou:
             publicar({"tipo": "recarregar_chat"})
@@ -3411,7 +3565,7 @@ def trocar_campanha(acao, ident="", apagar_atual=False, formato="campanha", narr
             mesa.carregar(pasta)
         else:
             mesa.zerar()
-            seguro.gravar(SESSAO, MARCA_NOVA)
+            conversa_nova()
             marcar_modo(modo_mesa())
             mesa.marcar_formato("oneshot" if formato == "oneshot" else "")
             mesa.marcar_narracao(narracao == "curta")
@@ -3986,6 +4140,7 @@ def item_publico(it):
     img = it.get("img") or ""
     d["arte"] = f"itens-arte/{img}.jpg" if re.fullmatch(r"[0-9a-f]{16}", img) and (ITENS_ARTE / f"{img}.jpg").exists() else ""
     d["estado"] = estado_itens.get(it.get("id"), "")
+    d["na_frente"] = oficina.na_frente(f"item {it.get('id')}")
     return d
 
 
@@ -4044,7 +4199,7 @@ def _trabalhar_itens():
             else:
                 estado_itens[ident] = "gerando"
                 prompt = (prompt or it.get("prompt") or "").strip() or f"{it.get('nome')}: {it.get('desc') or ''}"
-                dados = gerar_arte_item(prompt)
+                dados = gerar_arte_item(prompt, "item " + ident)
                 ITENS_ARTE.mkdir(parents=True, exist_ok=True)
                 img = secrets.token_hex(8)            # nome novo: a pilha que se separou continua com a arte antiga
                 tmp = ITENS_ARTE / f"{img}.tmp"
@@ -4084,6 +4239,7 @@ def claude_curto(sistema_prompt, entrada, modelo=MODELO_ITENS, timeout=90):
         res = json.loads(r.stdout or "{}")
     except ValueError:
         raise RuntimeError("resposta estranha do Claude Code")
+    anotar_consumo("itens", res.get("usage") or {}, res.get("total_cost_usd"))
     if res.get("is_error") or not str(res.get("result") or "").strip():
         raise RuntimeError(str(res.get("result") or "o Claude Code não respondeu")[:160])
     return str(res["result"]).strip()
@@ -4112,7 +4268,7 @@ def explicar_item(it):
     return {"explica": explica, "prompt": str(d.get("prompt") or "").strip()[:600]}
 
 
-def gerar_arte_item(prompt):
+def gerar_arte_item(prompt, rotulo=""):
     """Os bytes da arte do item: pela OpenAI (qualidade baixa, barata) ou offline, se for o escolhido em ⚙;
     senão, pelo Pollinations (grátis)."""
     cfg = ler_config()
@@ -4124,6 +4280,7 @@ def gerar_arte_item(prompt):
     if (g == "openai" and imagens_openai.chave(cfg)) or usar_local:
         motor = imagens_local if usar_local else imagens_openai
         with vagas_openai:
+            oficina.rotular(rotulo)
             return motor.gerar(final, "1024x1024", "low", (), cfg)
     chave = (cfg.get("chave_imagens") or "").strip()
     url = POLLINATIONS + urllib.parse.quote(final[:900], safe="") + "?" + urllib.parse.urlencode(
@@ -4286,6 +4443,15 @@ def perguntar_duvida(nome, texto, escrever):
     """Uma pergunta no canal de dúvidas de `nome` (None no modo solo). Resposta em fluxo por escrever()."""
     arq_sessao, hist = arquivos_duvida(nome)
     resposta = []
+    anteriores = ""
+    if not arq_sessao.exists() or arq_sessao.read_text(encoding="utf-8").strip() == MARCA_NOVA:
+        # conversa nova (a mesa abriu, ou a anterior ficou longa): só as últimas perguntas vão junto
+        falas = [f"{'Jogador' if d.get('quem') == 'jogador' else 'Você'}: {str(d.get('texto') or '')[:700]}"
+                 for d in ler_duvidas(nome)[-6:]]
+        if falas:
+            anteriores = ("[Aviso da mesa: conversa nova. As últimas perguntas deste canal, só para você entender se o "
+                          "jogador se referir a elas:]\n<perguntas_anteriores>\n" + "\n".join(falas)
+                          + "\n</perguntas_anteriores>\n\n")
 
     def saida(ev):
         if ev.get("tipo") == "texto":
@@ -4297,7 +4463,7 @@ def perguntar_duvida(nome, texto, escrever):
     seguro.anexar_linha(hist, json.dumps({"quem": "jogador", "texto": texto, "hora": time.strftime("%Y-%m-%d %H:%M")},
                            ensure_ascii=False))
     try:
-        conversar(texto, saida, salvar=False, arq_sessao=arq_sessao,
+        conversar(anteriores + texto, saida, salvar=False, arq_sessao=arq_sessao,
                   extras=["--append-system-prompt", prompt_duvidas(nome),
                           "--allowedTools", "Read,Grep,Glob",
                           "--disallowedTools", "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Task,Agent"])
@@ -4465,6 +4631,7 @@ def corrigir_transcricao(nome, corpo):
         return 200, {"erro": "A correção demorou demais; ficou o texto como foi ditado."}
     except (OSError, ValueError):
         return 200, {"erro": "Não consegui corrigir a transcrição; ficou o texto como foi ditado."}
+    anotar_consumo("microfone", res.get("usage") or {}, res.get("total_cost_usd"))
     saida = str(res.get("result") or "").strip()
     saida = re.sub(r"^</?transcricao>\s*|\s*</?transcricao>$", "", saida).strip()
     transcrever.log(f"correção ({modo}): {texto!r} → {saida!r}")
@@ -4683,6 +4850,9 @@ def pagina():
     html = PAGINA.read_text(encoding="utf-8")
     html = html.replace("%%TOM_IMAGEM%%", TOM_IMAGEM).replace("%%TOM_TEXTO%%", TOM_TEXTO[TOM_IMAGEM])
     html = re.sub(r"%%([A-Z0-9_]+)%%", lambda m: str(sistema.TEXTOS.get(m.group(1), m.group(0))), html)
+    if (AQUI / "evolucao.js").exists():      # a mesa tem evolução e catálogo (nas outras, a página nem pede)
+        html = html.replace("<!--CATALOGO-->", '<link rel="stylesheet" href="catalogo.css">\n'
+                            '<script src="evolucao.js"></script>\n<script src="catalogo.js"></script>')
     return com_icone(html).encode("utf-8")
 
 
@@ -4752,7 +4922,7 @@ class Manipulador(BaseHTTPRequestHandler):
             if m.group(2) == "estado":
                 self.responder(200, {"pronta": jpg.exists() or svg.exists(),
                                      "tipo": "svg" if svg.exists() else "cor" if base.with_suffix(".cor").exists() else "jpg",
-                                     "erro": base.with_suffix(".erro").exists()})
+                                     "erro": base.with_suffix(".erro").exists(), "na_frente": oficina.na_frente(m.group(1))})
             elif m.group(2) == "jpg" and jpg.exists():
                 self.responder(200, jpg.read_bytes(), "image/jpeg", cache=True)
             elif m.group(2) == "svg" and svg.exists():
@@ -4776,6 +4946,16 @@ class Manipulador(BaseHTTPRequestHandler):
             else:
                 self.responder(404, {"erro": "imagem não encontrada"})
             return True
+        if caminho == "/api/catalogo":          # as imagens definitivas dos clãs, classes...: iguais para todos
+            self.responder(200, {"imagens": catalogo.publico(), "estudio": self.estudio_ok()})
+            return True
+        if caminho.startswith("/catalogo/"):
+            arq = catalogo.arquivo(caminho)
+            if arq:
+                self.responder(200, arq.read_bytes(), "image/jpeg", cache=True)
+            else:
+                self.responder(404, {"erro": "imagem não encontrada"})
+            return True
         if caminho.startswith("/trilha/"):
             arq = faixa_pedida(caminho)
             if arq:
@@ -4794,6 +4974,22 @@ class Manipulador(BaseHTTPRequestHandler):
     def chave_ok(self):
         k = self.headers.get("X-Chave", "")
         return bool(k) and secrets.compare_digest(k, ler_config().get("chave_anfitriao") or "\0")
+
+    def estudio_ok(self):
+        """O estúdio de imagens do catálogo gasta o crédito e a placa do dono: só ele usa (nunca um convidado do menu)."""
+        return not CONVIDADO and (self.chave_ok() or (not MODO_GRUPO and not self.remoto()))
+
+    def post_estudio(self, corpo):
+        if self.headers.get("X-Mesa") != "1" or not self.estudio_ok():
+            self.responder(403, {"erro": "Só o dono da mesa usa o estúdio."})
+            return
+        acao, ident, arq = corpo.get("acao"), str(corpo.get("id") or ""), str(corpo.get("arq") or "")
+        cfg = ler_config()
+        erro = (catalogo.gerar(corpo.get("pedidos"), corpo.get("motor"), corpo.get("qualidade"), cfg) if acao == "gerar"
+                else catalogo.definir(ident, arq) if acao == "definir"
+                else catalogo.apagar(ident, arq) if acao == "apagar"
+                else (catalogo.cancelar(), "")[1] if acao == "cancelar" else "Pedido desconhecido.")
+        self.responder(400 if erro else 200, {"erro": erro} if erro else dict(catalogo.estudio(cfg), ok=True))
 
     def solo_bloqueado(self, caminho):
         """Mesa solo aberta de fora do PC: só com a chave do anfitrião (link do botão 📱 "Abrir em outro aparelho")."""
@@ -4837,11 +5033,14 @@ class Manipulador(BaseHTTPRequestHandler):
             html = (AQUI / "criar-ficha.html").read_text(encoding="utf-8")
             self.responder(200, com_icone(html).encode("utf-8"), "text/html; charset=utf-8")
             return
-        if caminho in ("/glossario.js", "/sistema.js"):
+        if caminho in ("/glossario.js", "/sistema.js", "/catalogo.js", "/evolucao.js"):
+            if not (AQUI / caminho[1:]).exists():        # evolucao.js: só nas mesas que já têm a evolução
+                self.responder(404, {"erro": "não encontrado"})
+                return
             self.responder(200, (AQUI / caminho[1:]).read_bytes(), "text/javascript; charset=utf-8")
             return
-        if caminho == "/sistema.css":
-            self.responder(200, (AQUI / "sistema.css").read_bytes(), "text/css; charset=utf-8")
+        if caminho in ("/sistema.css", "/catalogo.css"):
+            self.responder(200, (AQUI / caminho[1:]).read_bytes(), "text/css; charset=utf-8")
             return
         if caminho == "/favicon.ico":       # o ícone da mesa (o mesmo do atalho): na barra de título e na de tarefas
             try:
@@ -4858,6 +5057,12 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder(200, r)
             return
         if self.arquivos_livres(caminho):
+            return
+        if caminho == "/api/estudio":
+            if self.estudio_ok():
+                self.responder(200, catalogo.estudio(ler_config()))
+            else:
+                self.responder(403, {"erro": "Só o dono da mesa usa o estúdio."})
             return
         if MODO_GRUPO:
             self.get_grupo(caminho, q)
@@ -4998,6 +5203,9 @@ class Manipulador(BaseHTTPRequestHandler):
             self.post_audio(q)
             return
         corpo = self.ler_corpo()
+        if caminho == "/api/estudio":
+            self.post_estudio(corpo)
+            return
         if caminho == "/api/menu-encerrar":     # o dono do PC, pelo menu principal (nunca um aparelho de fora)
             if not (HUB and self.chave_ok() and self.headers.get("X-Menu") == "1" and not self.remoto()):
                 self.responder(403, {"erro": "Só o menu principal, neste PC."})
@@ -5123,7 +5331,8 @@ class Manipulador(BaseHTTPRequestHandler):
         if not texto:
             self.responder(400, {"erro": "mensagem vazia"})
             return
-        if not trava.acquire(blocking=False):
+        # o Narrador anotando nos bastidores (conversa longa): a mensagem espera a vez, em vez de ser recusada
+        if not (trava.acquire(timeout=300) if renovando.is_set() else trava.acquire(blocking=False)):
             self.responder(409, {"erro": "O Narrador ainda está respondendo."})
             return
         try:
@@ -5579,7 +5788,8 @@ def main():
             nova_sessao_grupo(ao_abrir=True)    # sessão encerrada: a próxima começa pelo resumo
     if "--nova" in args:
         i = args.index("--nova")
-        SESSAO.unlink(missing_ok=True)
+        seguro.apagar(SESSAO)
+        seguro.apagar(CAMPANHA / CONVERSA_RENOVADA)
         arquivar_chat()
         pedido_inicial = args[i + 1] if i + 1 < len(args) else "Vamos continuar a crônica."
         cronica_escolhida = True     # quem abriu com --nova já disse o que quer
@@ -5593,9 +5803,11 @@ def main():
         if "--sem-navegador" not in args:
             abrir_janela(url)
         return
+    for arq in CAMPANHA.glob(".sessao-duvidas-*"):
+        seguro.gravar(arq, MARCA_NOVA)       # a aba Dúvidas também recomeça (as perguntas antigas continuam na tela)
     if "--nova" not in args and ler_config().get("nova_conversa_ao_iniciar"):
         # conversa nova: o histórico antigo é arquivado e o Narrador recomeça lendo os arquivos da campanha
-        seguro.gravar(SESSAO, MARCA_NOVA)
+        conversa_nova()
         arquivar_chat()
     if cfg_grupo:
         print("Mesa em GRUPO aberta (feche esta janela para encerrar).")

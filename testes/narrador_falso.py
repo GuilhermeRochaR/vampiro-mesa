@@ -7,6 +7,7 @@ Escreve a mesma saída do Claude Code (`-p --output-format stream-json`): uma na
 O comportamento muda com arquivos na pasta de controle (variável FAKE_DIR):
   erro.txt     o "Claude" falha: escreve o conteúdo em stderr e sai com código 1
   lento.flag   demora 30 s antes de responder (para simular queda de energia no meio da narração)
+  tokens.txt   o tamanho da conversa que o "Claude" informa (para a mesa renovar a conversa longa)
   extra.txt    acrescenta o conteúdo no fim da narração (ex.: uma marca [ilustração: ...])
 Na criação de personagem conversando (prompt "CRIAÇÃO DE PERSONAGEM"), repete a mensagem do jogador e, com
 "APROVO nome=...; jogador=...; arquivo=...", escreve a ficha em personagens/ e responde [ficha pronta: arquivo].
@@ -86,8 +87,12 @@ def main():
         ferramenta("toolu_dado1", f'{py} {sistema_teste.ROLAGEM_DO_JOGADOR}')
         if "COMBATE" in pedido:
             ferramenta("toolu_comb1", f'{py} ferramentas/combate.py turno "Bia=14" "Capanga=11 (Machucado)" "Caio=9"')
-    sair({"type": "assistant", "message": {"id": "m3", "content": [{"type": "text", "text": "O que vocês fazem?"}]}})
-    sair({"type": "result", "subtype": "success", "is_error": False, "session_id": "sessao-falsa"})
+    tokens = CONTROLE / "tokens.txt"
+    uso = {"input_tokens": 10, "cache_read_input_tokens": int(tokens.read_text()) if tokens.exists() else 0,
+           "cache_creation_input_tokens": 0, "output_tokens": 50}
+    sair({"type": "assistant", "message": {"id": "m3", "usage": uso, "content": [{"type": "text", "text": "O que vocês fazem?"}]}})
+    sair({"type": "result", "subtype": "success", "is_error": False, "session_id": "sessao-falsa", "usage": uso,
+          "total_cost_usd": 0.01})
 
 
 if __name__ == "__main__":

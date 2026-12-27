@@ -932,12 +932,12 @@ body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-in
 
 /* botões: relevo suave, brilho na borda, transições */
 button { transition: background .18s, border-color .18s, color .18s, box-shadow .18s, transform .08s; }
-button:not(.sec):not(.mic):not(.limpar):not(.cron-item):not(.menu-item):not(.estilo):not(#abas button):not(#navMovel button):not(.tamanhos button):not(.subabas button):not(#botaoMenu):not(#duvidaResumo):not(#puxador) {
+button:not(.sec):not(.liso):not(.mic):not(.limpar):not(.cron-item):not(.menu-item):not(.estilo):not(#abas button):not(#navMovel button):not(.tamanhos button):not(.subabas button):not(#botaoMenu):not(#duvidaResumo):not(#puxador) {
   background: linear-gradient(180deg, color-mix(in srgb, var(--sangue-vivo) 88%, #fff 12%), var(--sangue) 92%);
   border-color: color-mix(in srgb, var(--sangue-vivo) 70%, var(--ouro) 30%);
   box-shadow: 0 1px 0 #ffffff2e inset, 0 -1px 0 #0005 inset, 0 6px 16px -8px var(--brilho-acento), 0 2px 4px #0007;
   text-shadow: 0 1px 1px #0007; }
-button:not(.sec):not(.mic):not(.limpar):not(.cron-item):not(.menu-item):not(.estilo):not(#abas button):not(#navMovel button):not(.tamanhos button):not(.subabas button):not(#botaoMenu):not(#duvidaResumo):not(#puxador):hover:not(:disabled) {
+button:not(.sec):not(.liso):not(.mic):not(.limpar):not(.cron-item):not(.menu-item):not(.estilo):not(#abas button):not(#navMovel button):not(.tamanhos button):not(.subabas button):not(#botaoMenu):not(#duvidaResumo):not(#puxador):hover:not(:disabled) {
   background: linear-gradient(180deg, color-mix(in srgb, var(--sangue-vivo) 78%, #fff 22%), var(--sangue-vivo));
   border-color: var(--filete-forte); box-shadow: 0 1px 0 #ffffff3a inset, 0 0 0 1px #0004, 0 8px 22px -6px var(--brilho-acento), 0 2px 4px #0007; }
 button:active:not(:disabled) { transform: translateY(1px); }
@@ -1362,6 +1362,7 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
     <div class="menu-quem"><b id="menuNome">%%MESA%%</b><small id="menuNarrador"></small></div>
     <button type="button" class="menu-item so-anfitriao" id="menuSistemas" style="display:none"><span class="ic">☰</span><span>Outros jogos<small>Volta ao menu principal (esta mesa continua aberta)</small></span></button>
     <button type="button" class="menu-item" data-alvo="#botaoPersonagem"><span class="ic">🎭</span><span>Personagem<small>Escolher, criar ou trocar de ficha</small></span></button>
+    <button type="button" class="menu-item" id="menuEvolucao" hidden><span class="ic">🌳</span><span>Evolução<small></small></span></button>
     <button type="button" class="menu-item so-grupo so-anfitriao" data-alvo="#botaoConvite"><span class="ic">✉</span><span>Convidar amigos<small>Link e senha da mesa</small></span></button>
     <button type="button" class="menu-item so-solo" data-alvo="#botaoGrupo"><span class="ic">👥</span><span>Jogar em grupo<small>Abre a mesa para os amigos entrarem</small></span></button>
     <button type="button" class="menu-item so-anfitriao" data-alvo="#botaoCampanha"><span class="ic">📜</span><span>Campanha<small>Nova, guardar ou carregar</small></span></button>
@@ -1765,6 +1766,8 @@ function markdown(md) {
   return html;
 }
 
+/* a fila da placa de vídeo é uma só para todas as mesas: quantas imagens saem antes desta (0 = é a vez dela) */
+function textoFila(n, padrao) { return n > 0 ? `⏳ Na fila: ${n === 1 ? "1 imagem" : n + " imagens"} na frente. O jogo continua normalmente.` : padrao; }
 /* ---------------- ilustrações: ⟦img:id⟧ na narração; a imagem fica pronta alguns segundos depois ---------------- */
 const IMGS = {};                    /* id -> "ok" | "erro" | "esperando" */
 const TIPOS = {};                   /* id -> "jpg" (Pollinations) | "svg" (desenho do Claude) */
@@ -1798,7 +1801,9 @@ async function esperarIlustracao(id, tentativa = 0) {
   if ((e && e.erro) || tentativa > 80) {              /* não deu: a narração segue sem imagem */
     IMGS[id] = "erro"; document.querySelectorAll(`figure[data-img="${id}"]`).forEach(f => f.classList.add("falhou")); return;
   }
-  setTimeout(() => esperarIlustracao(id, tentativa + 1), tentativa < 10 ? 2500 : 5000);
+  const naFila = e && e.na_frente != null;            /* na fila ou sendo desenhada: não conta como demora */
+  document.querySelectorAll(`figure[data-img="${id}"] .esboco span`).forEach(s => { s.textContent = textoFila(naFila ? e.na_frente : 0, "✒ esboçando a cena…"); });
+  setTimeout(() => esperarIlustracao(id, naFila ? tentativa : tentativa + 1), tentativa < 10 ? 2500 : 5000);
 }
 /* desenho do Claude (SVG) no estilo da mesa: traço, pontilhismo, quadradinhos ou caracteres */
 async function prepararDesenho(id) {
@@ -2467,6 +2472,7 @@ function render(f, cena) {
     if (k in anterior && anterior[k] !== n.dataset.v) { n.classList.add("mudou"); mudouAlgo = true; }
   });
   anterior = atual;
+  if (window.CATALOGO) CATALOGO.ficha(f);              /* evolução e catálogo (catalogo.js), nas mesas que têm */
   if (!fichaVista) {
     atualizarHud(f);
     if (mudouAlgo && vista !== "Ficha" && MOVEL.matches) $("#navFicha .ponto").hidden = false;   // a ficha mudou enquanto você estava na cena
@@ -2505,7 +2511,7 @@ const VISUALP = {
       caixa.querySelectorAll("[data-v]").forEach(b => b.addEventListener("click", () => this.acao(b.dataset.v)));
       return;
     }
-    const ger = d.gerando ? `<div class="gerando">⏳ Gerando a imagem do personagem… leva de 20 segundos a 2 minutos.</div>` : "";
+    const ger = d.gerando ? `<div class="gerando">${textoFila(d.na_frente, "⏳ Gerando a imagem do personagem… leva de 20 segundos a 2 minutos.")}</div>` : "";
     const enq = `<label class="enq">Enquadramento <select id="visualEnq">${[["busto", "Do busto para cima"], ["cintura", "Da cintura para cima"],
       ["joelhos", "Dos joelhos para cima"], ["corpo", "Corpo inteiro"]].map(([v, t]) =>
       `<option value="${v}" ${(d.enquadramento || "cintura") === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>`;
@@ -2574,7 +2580,7 @@ const NPCS = {
     if (!d.npcs.length) { lista.innerHTML = `<div class="nota" style="color:var(--fraco)">Nenhum NPC com arte ainda. Eles aparecem aqui conforme a história os apresenta.</div>`; return; }
     lista.innerHTML = d.npcs.map((n, i) => {
       const img = n.conceito ? `<div class="imgs"><img class="conceito" src="${n.conceito}" alt="Arte de ${esc(n.nome)}"></div>` : "";
-      const estado = n.gerando ? `<div class="gerando">⏳ Desenhando a arte…</div>`
+      const estado = n.gerando ? `<div class="gerando">${textoFila(n.na_frente, "⏳ Desenhando a arte…")}</div>`
         : n.erro ? `<div class="erro">${esc(n.erro)}</div>`
         : !n.conceito ? `<div class="nota">${d.ligada ? "Na fila para ganhar a arte." : "Sem arte ainda."}</div>`
         : n.desatualizada ? `<div class="nota">A aparência mudou: a arte nova está na fila.</div>` : "";
@@ -2820,7 +2826,7 @@ function renderItens(lista_, forcar) {
       <div class="item-aberto">
         ${it.explica ? `<div class="explica"></div>` : ""}
         ${it.arte ? `<img class="arte-grande" alt="" src="${attr(it.arte)}" title="Abrir a imagem">` : ""}
-        <div class="arte-linha">${gerando ? "<span>⏳ Criando a arte do item… leva de 20 segundos a 2 minutos.</span>"
+        <div class="arte-linha">${gerando ? `<span>${textoFila(it.na_frente, "⏳ Criando a arte do item… leva de 20 segundos a 2 minutos.")}</span>`
           : `${erro ? `<span class="erro-arte">A arte não saiu: ${esc(erro)}</span>` : ""}<a data-op="arte">${it.arte ? "↻ regerar arte" : "🎨 gerar arte"}</a><a data-op="prompt">✎ prompt</a>`}</div>
       </div>
       <div class="meta"><span>${it.por === "Narrador" ? "📜 do Narrador" : ""}</span>
@@ -5031,5 +5037,6 @@ async function iniciar() {
 }
 iniciar();
 </script>
+<!--CATALOGO-->
 </body>
 </html>

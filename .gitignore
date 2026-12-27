@@ -18,6 +18,9 @@
 /regras/livro*
 /regras/*.pdf
 
+# ---- Imagens do catálogo (feitas pelo dono no estúdio; ficam só neste PC) ----
+/catalogo/
+
 # ---- Músicas da trilha (cada um coloca as suas) ----
 /ferramentas/trilha/*/*
 !/ferramentas/trilha/*/.gitkeep

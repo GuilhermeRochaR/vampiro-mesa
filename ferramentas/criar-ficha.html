@@ -47,6 +47,10 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--red2);outline-of
 .card{all:unset;cursor:pointer;display:block;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
 .card b{font-family:"Cormorant Garamond",serif;font-size:24px;display:block;line-height:1.1}
 .card span{color:var(--mut);font-size:14px;display:block}
+.card img{width:calc(100% + 28px);margin:-14px -14px 10px;aspect-ratio:4/3;object-fit:cover;object-position:50% 12%;border-radius:11px 11px 0 0;display:block}
+.detail.com-img{display:grid;grid-template-columns:minmax(150px,240px) 1fr;gap:18px;align-items:start}
+.detail.com-img img{width:100%;border-radius:10px;display:block}
+@media(max-width:560px){.cards:has(img){grid-template-columns:1fr 1fr;gap:10px}.cards:has(img) .card b{font-size:20px}.detail.com-img{grid-template-columns:1fr}.detail.com-img img{aspect-ratio:4/5;object-fit:cover;object-position:top}}
 .card.on{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red);background:#3a1820}
 .detail{margin-top:16px;padding:16px;border-left:3px solid var(--red);background:#140a0d;border-radius:0 10px 10px 0}
 .grp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
@@ -231,6 +235,9 @@ if(window.claude?.hot?.data?.passo!==undefined)S=Object.assign(novo(),window.cla
 window.claude?.hot?.snapshot?.(()=>S);
 const salvar=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* ilustrações do catálogo (só as definitivas; sem a mesa aberta, a página segue sem elas) */
+let IMG={};
+if(location.protocol!=='file:')fetch('api/catalogo').then(r=>r.ok?r.json():{}).then(j=>{IMG=j.imagens||{};if(Object.keys(IMG).length&&S.passo===1)render()}).catch(()=>{});
 const cla=()=>CLAS.find(c=>c.id===S.cla);
 const nosf=()=>S.cla==='nosf';
 const sum=o=>Object.values(o).reduce((x,y)=>x+(+y||0),0);
@@ -367,9 +374,9 @@ function tela(){
  }
  if(i===1){
   h+=`<p class="lead">O clã é a linhagem do vampiro que te Abraçou. Ele define suas três Disciplinas e uma fraqueza.</p>
-  <div class="cards">${CLAS.map(x=>`<button class="card ${S.cla===x.id?'on':''}" data-cla="${x.id}"${tip(x.n,x.t+' Disciplinas: '+(x.d.join(', ')||'qualquer uma')+'.')}><b>${x.n}</b><span>${x.ap?esc(x.ap)+' · ':''}${x.s}</span></button>`).join('')}</div>`;
-  if(c)h+=`<div class="detail"><h3 style="margin-top:0">${c.n}${c.ap?` <small class="ref">“${esc(c.ap)}”</small>`:''}</h3><p>${c.t}</p>
-  <p><b>Disciplinas:</b> ${c.d.length?c.d.map(d=>`<span${tip(d)}>${d}</span>`).join(', '):'qualquer uma (à sua escolha)'}</p><p><b>Fraqueza:</b> ${c.f}</p><p class="ref">Livro: p. ${c.p}.</p></div>`;
+  <div class="cards">${CLAS.map(x=>`<button class="card ${S.cla===x.id?'on':''}" data-cla="${x.id}"${tip(x.n,x.t+' Disciplinas: '+(x.d.join(', ')||'qualquer uma')+'.')}>${IMG[x.id]?`<img src="${esc(IMG[x.id].mini)}" alt="" loading="lazy">`:''}<b>${x.n}</b><span>${x.ap?esc(x.ap)+' · ':''}${x.s}</span></button>`).join('')}</div>`;
+  if(c)h+=`<div class="detail${IMG[c.id]?' com-img':''}">${IMG[c.id]?`<img src="${esc(IMG[c.id].img)}" alt="Ilustração: ${esc(c.n)}">`:''}<div><h3 style="margin-top:0">${c.n}${c.ap?` <small class="ref">“${esc(c.ap)}”</small>`:''}</h3><p>${c.t}</p>
+  <p><b>Disciplinas:</b> ${c.d.length?c.d.map(d=>`<span${tip(d)}>${d}</span>`).join(', '):'qualquer uma (à sua escolha)'}</p><p><b>Fraqueza:</b> ${c.f}</p><p class="ref">Livro: p. ${c.p}.</p></div></div>`;
  }
  if(i===2){
   h+=`<p class="lead">A quem você deve lealdade, ao menos em público.${c?` A maioria dos ${c.n} é ${c.s==='Independente'?'independente':`da ${c.s==='Anarquistas'?'causa anarquista':c.s}`}.`:''}</p>
@@ -692,7 +699,9 @@ document.addEventListener('click',e=>{
  if(d.go!==undefined){S.passo=+d.go;flash='';render();window.scrollTo(0,0)}
  else if(d.ir){const n=S.passo+(+d.ir);if(+d.ir>0&&pend(S.passo))flash='Atenção: '+pend(S.passo)+' Você pode voltar depois.';else flash='';S.passo=Math.max(0,Math.min(STEPS.length-1,n));render();window.scrollTo(0,0)}
  else if(d.cb&&d.cb!=='x'&&!b.disabled)clique(d.cb,d.v);
- else if(d.cla){if(S.cla!==d.cla){S.d={};S.b.d={};if(d.cla==='nosf'){S.a['Aparência']=0;S.b.a['Aparência']=0}S.extra=''}S.cla=d.cla;if(!S.seita)S.seita=cla().s;render()}
+ else if(d.cla){if(S.cla!==d.cla){S.d={};S.b.d={};if(d.cla==='nosf'){S.a['Aparência']=0;S.b.a['Aparência']=0}S.extra=''}S.cla=d.cla;if(!S.seita)S.seita=cla().s;render();
+  // com as imagens, os cartões ficam altos: leva até a explicação do clã escolhido
+  if(IMG[d.cla])document.querySelector('.detail')?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
  else if(d.set){const [k,v]=d.set.split('|');S[k]=v;render()}
  else if(d.pa){const [g,n]=d.pa.split('|');const o=Object.keys(S.pa).find(x=>S.pa[x]===+n);S.pa[o]=S.pa[g];S.pa[g]=+n;render()}
  else if(d.ph){const [g,n]=d.ph.split('|');const o=Object.keys(S.ph).find(x=>S.ph[x]===+n);S.ph[o]=S.ph[g];S.ph[g]=+n;render()}

@@ -164,3 +164,40 @@ def conferir_ficha_criada(f):
     if len(f["vitalidade"]) != 7 or any(v["dano"] for v in f["vitalidade"]):
         p.append("Vitalidade: 7 níveis, sem dano")
     return p
+
+
+# ---- evolução (evolucao.js): personagens inventados
+def _evolucao(cla, disciplinas, xp):
+    return (f"# Ficha — Teste\n\n- Clã: {cla}  - Geração: 12ª\n\n## Vantagens\n- Disciplinas: {disciplinas}\n\n"
+            f"## Experiência\n- Total ganho: {xp}   Disponível: {xp}\n")
+
+
+FICHAS_EVOLUCAO = [_evolucao("Tzimisce", "Auspícios 1 · Vicissitude 2", 9), _evolucao("Caitiff", "Quietus 1 (Silêncio Mortal)", 10),
+                   _evolucao("Malkaviano", "Demência 2 · Potência 1", 7),
+                   _evolucao("Brujah", "Rapidez 1, Potência 2 (forte, sempre), Presença 1", 0)]
+
+
+def conferir_evolucao(fichas, check):
+    def no(i, disciplina, nivel):
+        for g in fichas[i]["ramos"]:
+            for r in g["ramos"]:
+                if r["nome"] == disciplina:
+                    return r["nos"][nivel - 1]
+        return {}
+    a = no(0, "Auspícios", 1), no(0, "Auspícios", 2), no(0, "Vicissitude", 3), no(0, "Animalismo", 1), no(0, "Auspícios", 4)
+    check([x.get("estado") for x in a] == ["tem", "pode", "falta", "falta", "falta"], "o que já tem, o que pode e o que falta", a)
+    check(a[1]["custo"] == "5 XP" and "faltam 1." in a[2]["requisito"], "Disciplina do clã: nível atual × 5, com o que falta", a[2])
+    check("faltam 1." in a[3]["requisito"] and "professor" in a[3]["requisito"], "Disciplina nova: 10 e um professor", a[3])
+    check("soma" not in a[4]["requisito"] and "30" in a[4]["requisito"], "o total até um nível distante (5 + 10 + 15)", a[4])
+    check(no(1, "Quietus", 2).get("custo") == "6 XP" and no(1, "Quietus", 2).get("estado") == "pode", "Caitiff: nível atual × 6", no(1, "Quietus", 2))
+    check(fichas[2]["eu"]["item"] == "malk" and no(2, "Potência", 2).get("custo") == "7 XP", "Disciplina de fora do clã: nível atual × 7")
+    check(fichas[3]["eu"]["tem"] == {"Rapidez": 1, "Potência": 2, "Presença": 1}, "Disciplinas separadas por vírgula também são lidas", fichas[3]["eu"])
+    import json
+    import pathlib
+    import re
+    ferr = pathlib.Path(__file__).resolve().parent.parent / "ferramentas"
+    criar = {m[0]: (m[1], re.findall(r"'([^']+)'", m[2])) for m in re.findall(
+        r"\{id:'(\w+)',n:'([^']+)'.*?,d:\[([^\]]*)\]", (ferr / "criar-ficha.html").read_text(encoding="utf-8"))}
+    evo = {m[0]: (m[1], json.loads(m[2])) for m in re.findall(
+        r'\{ id: "(\w+)", nome: "([^"]+)".*?trilhas: (\[[^\]]*\])', (ferr / "evolucao.js").read_text(encoding="utf-8"))}
+    check(len(criar) == 14 and criar == evo, "os clãs do catálogo são os mesmos da criação de ficha", set(criar) ^ set(evo))
