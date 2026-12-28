@@ -1344,6 +1344,8 @@ def main():
                       lambda: testes_solo(montar_solo(pasta), env),
                       lambda: testes_perfil_e_oneshot(pasta, env),
                       lambda: testes_conversa_longa(pasta, env, pathlib.Path(env["FAKE_DIR"])),
+                      lambda: testes_escolhas(pasta, env, pathlib.Path(env["FAKE_DIR"])),
+                      lambda: testes_despedida(pasta, env, pathlib.Path(env["FAKE_DIR"])),
                       lambda: testes_catalogo(pasta, env),
                       lambda: testes_oficina(pasta, env),
                       lambda: testes_primeira_abertura(pasta, env)):
@@ -1443,6 +1445,176 @@ def testes_conversa_longa(pasta, env, controle):
         check({"cena", "duvidas"} <= {l["tipo"] for l in linhas} and linhas[-1]["custo"] == 0.01, "o consumo de cada resposta fica anotado")
     finally:
         (controle / "tokens.txt").unlink(missing_ok=True)
+        srv.derrubar()
+
+
+def enviar_solo(srv, texto):
+    """Uma mensagem na mesa solo. Devolve os eventos do fluxo."""
+    r = urllib.request.Request(srv.base + "/api/enviar", data=json.dumps({"texto": texto}).encode(), method="POST",
+                               headers={"X-Mesa": "1", "Content-Type": "application/json"})
+    with urllib.request.urlopen(r, timeout=90) as resp:
+        return [json.loads(l) for l in resp.read().decode("utf-8").splitlines() if l.strip()]
+
+
+def testes_escolhas(pasta, env, controle):
+    """Botões: as opções que o Narrador oferece e as 3 sugestões de ação (cada jogador liga a sua e só vê a sua)."""
+    secao("Opções do Narrador e sugestões de ação")
+    M, extra = {"X-Mesa": "1"}, controle / "extra.txt"
+    for f in (pasta / "campanha").glob("chat*.jsonl"):
+        f.unlink()
+    srv = Servidor(pasta, env, grupo=False).abrir()
+    ultima = lambda: srv.req("GET", "/api/historico")[1]["mensagens"][-1]
+    try:
+        extra.write_text("Qual época?\n[opções: Anos 1920 ; Dias de hoje; ; Anos 1920]\nE o tom?\n[Opcoes: Horror ; Investigação]", encoding="utf-8")
+        evs = enviar_solo(srv, "OPCOES")
+        fluxo = "".join(e.get("texto", "") for e in evs if e.get("tipo") == "texto")
+        check("⟦op:Anos 1920¦Dias de hoje⟧" in fluxo and "⟦op:Horror¦Investigação⟧" in fluxo and "[op" not in fluxo.lower(),
+              "as opções do Narrador chegam prontas para virar botões, sem repetidas", fluxo)
+        extra.write_text("Época?\n[opções: A ; B]\n[cena: hoje ; Cais ; noite]\n[opções: C ; D]\n[sugestões: x ; y ; z] Fim.", encoding="utf-8")
+        fluxo = "".join(e.get("texto", "") for e in enviar_solo(srv, "MARCAS-JUNTAS") if e.get("tipo") == "texto")
+        check("⟦op:A¦B⟧" in fluxo and "⟦op:C¦D⟧" in fluxo and not re.search(r"\[(op|sug|cena)", fluxo) and "Fim." in fluxo,
+              "várias marcas no mesmo pedaço: todas são tratadas, na ordem", fluxo)
+        p = ultimo_pedido(controle)
+        check("BOTÕES DE ESCOLHA" in p and "sugestões de ação ligadas" not in p, "desligadas (padrão), a mesa não pede sugestões")
+        check("sugestoes" not in ultima(), "e nada fica guardado")
+        extra.write_text("[sugestões: abro a porta ; escuto atrás dela ; grito ; quarta]", encoding="utf-8")
+        evs = enviar_solo(srv, "SEM-PEDIR")
+        check(not any(e.get("tipo") == "sugestoes" for e in evs) and "abro a porta" not in txt(evs),
+              "sugestão que ninguém pediu some do texto")
+        st, r = srv.req("POST", "/api/config", {"sugestoes": True}, headers=M)
+        check(st == 200 and r["config"]["sugestoes"] is True, "⚙ → Jogo liga as sugestões", r)
+        evs = enviar_solo(srv, "COM-SUGESTOES")
+        sug = [e for e in evs if e.get("tipo") == "sugestoes"]
+        check(len(sug) == 1 and sug[0]["lista"] == ["abro a porta", "escuto atrás dela", "grito"], "chegam 3 sugestões, à parte", sug)
+        check("[sugest" not in "".join(e.get("texto", "") for e in evs if e.get("tipo") == "texto").lower(), "e nunca no texto da narração")
+        check("sugestões de ação ligadas. Termine com" in ultimo_pedido(controle), "o Narrador recebe o pedido")
+        check(ultima().get("sugestoes") == ["abro a porta", "escuto atrás dela", "grito"], "ao reabrir a página, elas continuam lá")
+        extra.write_text("Fim de cena, sem nenhuma marca, com texto bastante para contar como narração de verdade, com mais de cento e vinte letras.", encoding="utf-8")
+        enviar_solo(srv, "ESQUECEU")
+        enviar_solo(srv, "LEMBRETE")
+        check("veio sem as sugestões" in ultimo_pedido(controle), "se o Narrador esquece, a mesa lembra na próxima")
+    finally:
+        srv.req("POST", "/api/config", {"sugestoes": False}, headers=M)
+        srv.derrubar()
+    for f in (pasta / "campanha").glob("chat-grupo*.jsonl"):
+        f.unlink()
+    (pasta / "ferramentas" / "jogadores-grupo.json").unlink(missing_ok=True)
+    srv, ap = Servidor(pasta, env, grupo=True).abrir(), {}
+    try:
+        T = {"Ana": entrar(srv, "Ana", ap, True), "Bia": entrar(srv, "Bia", ap), "Caio": entrar(srv, "Caio", ap)}
+        for i, n in enumerate(T):
+            (pasta / "personagens" / f"sug-{i}.md").write_text(ficha("Heroi " + n, n), encoding="utf-8")
+            srv.req("POST", "/api/escolher-ficha", {"arquivo": f"sug-{i}.md"}, token=T[n])   # recusado se já tem outro
+        heroi = rodada(srv, T, "Caio")[1]["eu"]["personagem"]
+        st, r = srv.req("POST", "/api/pref", {"sugestoes": True}, token=T["Bia"])
+        check(r["eu"]["sugestoes"] is True and r["eu"]["rolar_sozinho"] is False, "no grupo, cada jogador liga a sua", r)
+        srv.req("POST", "/api/pref", {"sugestoes": True}, token=T["Caio"])
+        extra.write_text("[sugestões: Bia = SUG-BIA um ; dois ; três]\n[sugestões: " + heroi + " = SUG-CAIO um ; dois ; três]\n"
+                         "[sugestões: Ana = SUG-ANA ; dois ; três]", encoding="utf-8")
+        def jogar(texto):
+            n = rodada(srv, T)[0]["numero"]
+            for quem in T:
+                srv.req("POST", "/api/declarar", {"texto": f"{texto} de {quem}"}, token=T[quem])
+            return esperar(lambda: rodada(srv, T)[0]["numero"] > n and not rodada(srv, T)[0]["narrando"], 40)
+        check(jogar("AGE"), "a rodada anda com as sugestões ligadas")
+        p = ultimo_pedido(controle)
+        check("ligadas para Bia" in p and "Caio" in p.split("ligadas para")[1].split(".")[0] and "Ana" not in p.split("ligadas para")[1].split(".")[0],
+              "o Narrador sabe quem quer sugestões", p[:300])
+        vis = {n: rodada(srv, T, n)[1]["mensagens"][-1] for n in T}
+        check(vis["Bia"].get("sugestoes", [""])[0] == "SUG-BIA um" and "SUG-CAIO" not in txt(vis["Bia"]), "Bia vê só as dela", vis["Bia"])
+        check(vis["Caio"].get("sugestoes", [""])[0] == "SUG-CAIO um" and "SUG-BIA" not in txt(vis["Caio"]),
+              "Caio vê só as dele (o Narrador usou o nome do personagem)", vis["Caio"])
+        check("SUG-" not in txt(vis["Ana"]), "quem não ligou não vê nenhuma, nem o anfitrião", vis["Ana"])
+        evs = srv.req("GET", "/api/eventos?desde=1", token=T["Bia"])[1]
+        check("SUG-BIA" in txt(evs) and "SUG-CAIO" not in txt(evs), "nem pelos avisos ao vivo")
+        T["Bia"] = entrar(srv, "Bia", ap)
+        check(srv.req("GET", "/api/historico", token=T["Bia"])[1]["eu"]["sugestoes"] is True, "a escolha fica guardada com o nome")
+    finally:
+        extra.unlink(missing_ok=True)
+        srv.derrubar()
+
+
+def testes_despedida(pasta, env, controle):
+    """Depois do fim da sessão, a mesa espera as impressões e fecha sozinha."""
+    secao("Fim da sessão: nada a declarar, contagem e pausa ao escrever")
+    fim = "Vamos parar: fim da sessão. Siga o CLAUDE.md."
+    M, impressoes = {"X-Mesa": "1"}, pasta / "campanha" / "preferencias-jogadores.md"
+    curto = dict(env, MESA_DESPEDIDA="4", MESA_DESPEDIDA_ESCREVENDO="6")
+    pede = lambda srv, corpo, **k: srv.req("POST", "/api/despedida", corpo, **k)
+    estado = lambda srv, **k: srv.req("GET", "/api/estado", **k)[1].get("despedida")
+    fechou = lambda srv, s: esperar(lambda: srv.proc.poll() is not None, s)
+
+    srv = Servidor(pasta, env, grupo=False).abrir()
+    try:
+        enviar_solo(srv, "ANTES-DO-FIM")
+        check(estado(srv) is None and pede(srv, {"acao": "nada"}, headers=M)[0] == 400, "no meio do jogo não há despedida")
+        (controle / "erro.txt").write_text("overloaded", encoding="utf-8")
+        enviar_solo(srv, fim)
+        (controle / "erro.txt").unlink()
+        check(estado(srv) is None, "se o resumo falhou, a mesa não começa a fechar")
+        enviar_solo(srv, fim)
+        d = estado(srv)
+        check(d and 290 <= d["resta"] <= 300 and not d["pausada"], "depois do resumo, começam os 5 minutos", d)
+        pede(srv, {"acao": "continuar"}, headers=M)
+        check(estado(srv) is None, "\"Continuar jogando\" cancela o fechamento")
+        enviar_solo(srv, fim)
+        check(pede(srv, {"acao": "nada"})[0] == 403, "outro site não consegue fechar a mesa")
+        st, r = pede(srv, {"acao": "nada"}, headers=M)
+        check(st == 200 and r["despedida"]["fechando"], "\"Nada a declarar\" encerra na hora", r)
+        check(fechou(srv, 25) and srv.proc.returncode == 0, "e a mesa fecha", srv.proc.poll())
+    finally:
+        (controle / "erro.txt").unlink(missing_ok=True)
+        srv.derrubar()
+
+    srv = Servidor(pasta, curto, grupo=False).abrir()
+    try:
+        enviar_solo(srv, fim)
+        pede(srv, {"acao": "escrevendo", "texto": "Gostei"}, headers=M)
+        time.sleep(5)
+        d = estado(srv)
+        check(d and d["pausada"] and d["escrevo"] and d["resta"] >= 3 and not d["fechando"], "escrevendo, a contagem fica pausada", d)
+        pede(srv, {"acao": "escrevendo", "texto": "Gostei muito do NAO-ENVIADO"}, headers=M)
+        time.sleep(4)
+        check(not estado(srv)["fechando"], "cada letra nova renova a espera")
+        check(esperar(lambda: (estado(srv) or {}).get("fechando"), 8), "parou de escrever e esqueceu de enviar: a mesa fecha")
+        check(esperar(lambda: impressoes.exists() and "NAO-ENVIADO" in impressoes.read_text(encoding="utf-8"), 5), "e o que ficou sem enviar vai para as impressões")
+        check(fechou(srv, 25), "a mesa fecha sozinha")
+    finally:
+        srv.derrubar()
+
+    srv = Servidor(pasta, curto, grupo=False).abrir()
+    try:
+        enviar_solo(srv, fim)
+        pede(srv, {"acao": "escrevendo", "texto": "oi"}, headers=M)
+        pede(srv, {"acao": "escrevendo", "texto": ""}, headers=M)
+        check(not estado(srv)["pausada"], "apagou o texto: a contagem volta")
+        enviar_solo(srv, "Gostei do suspense")
+        d = estado(srv)
+        check(d and d["respondeu"] and not d["pausada"] and d["resta"] >= 3, "respondeu: a contagem recomeça", d)
+        check(esperar(lambda: (estado(srv) or {}).get("fechando"), 8), "sem mais nada, a mesa fecha no fim da contagem")
+    finally:
+        srv.derrubar()
+
+    srv, ap = Servidor(pasta, dict(env, MESA_DESPEDIDA="8"), grupo=True).abrir(), {}
+    (pasta / "ferramentas" / "jogadores-grupo.json").unlink(missing_ok=True)
+    try:
+        T = {"Ana": entrar(srv, "Ana", ap, True), "Bia": entrar(srv, "Bia", ap)}
+        def espera_fim():
+            return esperar(lambda: (estado(srv, token=T["Ana"]) or {"narrando": True})["narrando"] is False, 40)
+        srv.req("POST", "/api/encerrar-sessao", {}, token=T["Ana"])
+        check(espera_fim(), "no grupo, a despedida começa para todos")
+        check(pede(srv, {"acao": "todos"}, token=T["Bia"])[0] == 400, "só o anfitrião encerra para todos")
+        pede(srv, {"acao": "nada"}, token=T["Bia"])
+        d = estado(srv, token=T["Ana"])
+        check(estado(srv, token=T["Bia"])["pronto"] and not d["pronto"] and not d["fechando"], "o botão de um não fecha a mesa dos outros", d)
+        srv.req("POST", "/api/declarar", {"texto": "IMPRESSAO-DA-ANA"}, token=T["Ana"])
+        check(esperar(lambda: "IMPRESSAO-DA-ANA" in ultimo_pedido(controle), 15), "quem responde não espera por quem já encerrou")
+        check(espera_fim(), "o Narrador agradece")
+        pede(srv, {"acao": "nada"}, token=T["Ana"])
+        check(esperar(lambda: estado(srv, token=T["Ana"])["fechando"], 5), "todos terminaram: a mesa fecha")
+        check(srv.req("POST", "/api/declarar", {"texto": "tarde"}, token=T["Bia"])[0] == 409, "depois disso, nada mais entra")
+        check(fechou(srv, 25), "a mesa em grupo fecha")
+    finally:
         srv.derrubar()
 
 

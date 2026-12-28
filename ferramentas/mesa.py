@@ -14,6 +14,7 @@ import re
 import seguro  # gravação à prova de queda de energia
 import sistema  # o que é próprio do jogo (campo de tempo da cena)
 import shutil
+import time
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 DADOS = pathlib.Path(os.environ.get("MESA_DADOS") or RAIZ)   # campanhas e fichas (MESA_DADOS: perfil do menu principal)
@@ -129,28 +130,56 @@ def fichas():
     return [f for f in PERSONAGENS.glob("*.md") if f.name != FICHA_MODELO]
 
 
+# gravações pela metade (a trilha, a cena...): existem por um instante e não fazem parte da campanha
+PASSAGEIROS = shutil.ignore_patterns("*.tmp", "*.gravando")
+
+
+def insistir(acao):
+    """No Windows, um arquivo que outra parte da mesa ou o antivírus está usando recusa a operação por um instante:
+    tenta de novo por até 2 segundos."""
+    for tentativa in range(40):
+        try:
+            return acao()
+        except OSError:                              # shutil.Error também é OSError
+            if tentativa == 39:
+                raise
+            time.sleep(0.05)
+
+
+def remover(caminho):
+    def tirar():
+        try:
+            shutil.rmtree(caminho) if caminho.is_dir() else caminho.unlink(missing_ok=True)
+        except FileNotFoundError:
+            if caminho.exists():                     # sumiu só um arquivo de dentro: tenta o resto de novo
+                raise
+    insistir(tirar)
+
+
 def guardar_atual():
     """Copia a campanha em jogo para campanhas-salvas/<id>/ (substitui a cópia anterior dela)."""
     if campanha_vazia():
         return None
-    destino = SALVAS / id_atual()
-    if destino.exists():
-        shutil.rmtree(destino)
-    shutil.copytree(CAMPANHA, destino / "campanha")
-    (destino / "personagens").mkdir(parents=True)
-    for f in fichas():
-        shutil.copy2(f, destino / "personagens" / f.name)
+    destino, nova = SALVAS / id_atual(), SALVAS / ".guardando"
+
+    def copiar():
+        remover(nova)
+        shutil.copytree(CAMPANHA, nova / "campanha", ignore=PASSAGEIROS)
+        (nova / "personagens").mkdir(parents=True)
+        for f in fichas():
+            shutil.copy2(f, nova / "personagens" / f.name)
+    insistir(copiar)
+    # a cópia anterior só sai depois que a nova está inteira
+    remover(destino)
+    insistir(lambda: nova.rename(destino))
     return destino
 
 
 def limpar_atual():
     for item in CAMPANHA.iterdir():
-        if item.is_dir():
-            shutil.rmtree(item)
-        else:
-            item.unlink()
+        remover(item)
     for f in fichas():
-        f.unlink()
+        remover(f)
 
 
 def zerar():

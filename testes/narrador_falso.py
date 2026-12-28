@@ -58,6 +58,9 @@ def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     pedido = sys.stdin.buffer.read().decode("utf-8")
+    if "--append-system-prompt-file" in sys.argv:        # as instruções vieram num arquivo (claude.cmd no Windows)
+        i = sys.argv.index("--append-system-prompt-file")
+        sys.argv[i:i + 2] = ["--append-system-prompt", pathlib.Path(sys.argv[i + 1]).read_text(encoding="utf-8")]
     with (CONTROLE / "pedidos.log").open("a", encoding="utf-8") as f:
         f.write("=== PEDIDO " + " ".join(sys.argv[1:]) + "\n" + pedido + "\n")
     erro = CONTROLE / "erro.txt"

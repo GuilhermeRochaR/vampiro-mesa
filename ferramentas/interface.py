@@ -38,6 +38,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import unicodedata
@@ -118,6 +119,7 @@ CONFIG_PADRAO = {
     "arte_itens": "auto",              # arte de cada item: "auto" (sai sozinha), "manual" (só no botão) ou "nao"
     "trilha_no_pc": True,              # a trilha toca no PC (trilha.py); nos aparelhos, cada um liga a sua
     "prazo_rodada": 0,                 # modo grupo: segundos para a rodada fechar sozinha após a 1ª ação (0 = sem prazo)
+    "sugestoes": False,                # solo: 3 sugestões de ação a cada vez (no grupo, cada jogador liga a sua)
 }
 
 trava = threading.Lock()
@@ -180,7 +182,7 @@ def salvar_config(novo):
         cfg.pop(velha, None)
     pc_antes = cfg.get("trilha_no_pc") is not False
     img_antes = (bool(cfg.get("ilustracoes")), cfg.get("gerador_imagens") or "pollinations", cfg.get("frequencia_imagens"))
-    for k in ("microfone_pc", "ilustracoes", "trilha_no_pc"):
+    for k in ("microfone_pc", "ilustracoes", "trilha_no_pc", "sugestoes"):
         if k in novo:
             cfg[k] = bool(novo[k])
     if novo.get("provedor") in ("claude", "deepseek"):
@@ -831,7 +833,21 @@ def prompt_mesa():
             "agradeça e se despeça sem abrir cena nova. TRILHA: nunca rode trilha.py --desligar por conta própria "
             "(nem no fim da sessão), porque isso cala a música de todos os aparelhos; só se o anfitrião pedir para "
             "desligar a trilha da campanha. Um jogador que não quer música desliga o botão de música do aparelho dele. "
-            + prompt_cena() + (" " + prompt_curta() if mesa.narracao_curta() else ""))
+            + prompt_cena() + " " + PROMPT_ESCOLHAS + (" " + prompt_curta() if mesa.narracao_curta() else ""))
+
+
+# Sem aspas nem barra vertical, como o prompt_mesa. As duas marcas nunca aparecem no texto: viram botões na página.
+PROMPT_ESCOLHAS = (
+    "BOTÕES DE ESCOLHA: quando você oferecer opções prontas (perguntas da Sessão Zero e da one-shot, premissas, limites, "
+    "personagens prontos, ou alternativas que você mesmo listou), explique-as no texto como sempre e, logo depois da "
+    "pergunta, ponha numa linha sozinha [opções: primeira ; segunda ; terceira], de 2 a 6, cada uma com até 10 palavras, "
+    "escrita como a resposta do jogador. Uma marca por pergunta. A mesa mostra botões, e quem quiser escreve outra coisa. "
+    "Na cena comum não ofereça opções. SUGESTÕES DE AÇÃO: só quando o aviso da mesa pedir, termine a narração com uma "
+    "linha para cada jogador pedido, antes da marca [cena], no formato que o aviso mostra, com exatamente 3 ações de até "
+    "15 palavras, em primeira pessoa, como o jogador escreveria. Elas são possíveis agora, bem diferentes entre si e entre "
+    "os jogadores, e combinam com a ficha e o jeito do personagem; de vez em quando uma foge do perfil (ousada, engraçada, "
+    "arriscada). Baseie-se só no que o personagem percebe: nunca entregue segredo, pista não achada, resposta de questão "
+    "ou enigma, nem qual é a melhor. Não cite as sugestões no texto. Sem sugestões quando a resposta tiver [opções].")
 
 
 PALAVRAS_CURTA = 60            # alvo de cada resposta na narração curta
@@ -1806,6 +1822,22 @@ def mexer_npc(nome_jogador, corpo):
     return 200, npcs_publico(nome_jogador)
 
 
+MARCA_OPCOES = re.compile(r"\[\s*op[çc][õo]es\s*:\s*([^\]\n]{1,1100})\]", re.I)
+MARCA_SUGESTOES = re.compile(r"\[\s*sugest[õo]es\s*:\s*([^\]\n]{1,1100})\]", re.I)
+
+
+def separar_escolhas(texto, maximo):
+    """"a ; b ; c" → ["a", "b", "c"], sem repetidas, vazias nem os sinais que a página usa."""
+    saida = []
+    for p in str(texto).split(";"):
+        p = re.sub(r"\s+", " ", re.sub(r"[⟦⟧¦*`]", "", p)).strip(" .")[:200]
+        if re.fullmatch(r"[\"“][^\"“”]*[\"”]", p):         # a opção inteira entre aspas: elas saem
+            p = p[1:-1].strip()
+        if p and p not in saida:
+            saida.append(p)
+    return saida[:maximo]
+
+
 class FiltroIlustracao:
     """Troca [ilustração: ...] (Pollinations) e [desenho]<svg>…</svg>[/desenho] (desenho do Claude) por ⟦img:id⟧
     no texto que chega em pedaços (gerar=False: só some com as marcas)."""
@@ -1818,6 +1850,8 @@ class FiltroIlustracao:
         self.saida, self.buf, self.gerar, self.gerador = saida, "", gerar, gerador
         self.errou = False              # o Narrador usou a marca do outro gerador
         self.cena = None                # conteúdo da última marca [cena: ...] (aplicada no fim da resposta)
+        self.sugestoes = []             # [(nome ou "", [ações])] das marcas [sugestões: ...]
+        self.ofereceu = False           # houve [opções: ...] nesta resposta
 
     def __call__(self, t):
         self.buf += t
@@ -1828,49 +1862,35 @@ class FiltroIlustracao:
             self.saida(t)
 
     def _talvez(self, pedaco):
-        if len(pedaco) > 800 or "]" in pedaco or "\n" in pedaco:
+        if len(pedaco) > 1200 or "]" in pedaco or "\n" in pedaco:
             return False
         p = normalizar(pedaco).replace("[ ", "[")
+        if any(a.startswith(p) or p.startswith(a) for a in ("[opcoes:", "[sugestoes:")):
+            return True
+        if len(pedaco) > 800:
+            return False
         return (self.ALVO.startswith(p) or p.startswith(self.ALVO) or "[desenho]".startswith(p)
                 or "[cena:".startswith(p) or p.startswith("[cena:"))
 
     def _processar(self, final):
+        """Trata sempre a marca que vem primeiro no texto: tratar outra antes mandaria a primeira crua para a tela."""
         while True:
-            c = MARCA_CENA.search(self.buf)
-            if c:                                   # lugar e hora do topo: nunca aparece no texto
-                antes, self.buf = self.buf[:c.start()], self.buf[c.end():]
-                self.cena = c.group(1)
-                self._emitir(antes)
-                continue
-            d = self.DESENHO.search(self.buf)
-            if d:
-                antes, self.buf = self.buf[:d.start()], self.buf[d.end():]
-                if self.gerar and self.gerador == "claude":
-                    ident = secrets.token_hex(6)
-                    salvar_desenho(ident, d.group(1))
-                    antes = antes.rstrip(" ") + f"\n\n⟦img:{ident}⟧\n\n"
-                elif self.gerar:
-                    self.errou = True
-                self._emitir(antes)
-                continue
+            achadas = [(m.start(), tipo, m) for tipo, m in (
+                ("cena", MARCA_CENA.search(self.buf)), ("sugestoes", MARCA_SUGESTOES.search(self.buf)),
+                ("opcoes", MARCA_OPCOES.search(self.buf)), ("desenho", self.DESENHO.search(self.buf)),
+                ("ilustracao", self.TAG.search(self.buf))) if m]
+            inicio, tipo, m = min(achadas, key=lambda a: a[0]) if achadas else (len(self.buf), "", None)
             aberto = self.buf.lower().find("[desenho]")
-            if aberto >= 0:                         # desenho ainda chegando: segura (o SVG nunca aparece como texto)
+            if 0 <= aberto and (aberto < inicio or not m):   # desenho ainda chegando: segura (o SVG nunca aparece como texto)
                 self._emitir(self.buf[:aberto])
                 if final or len(self.buf) - aberto > self.MAX_DESENHO:
                     self.buf = ""                      # desenho cortado ou grande demais: some
                 else:
                     self.buf = self.buf[aberto:]
                 return
-            m = self.TAG.search(self.buf)
             if m:
                 antes, self.buf = self.buf[:m.start()], self.buf[m.end():]
-                if self.gerar and self.gerador == "claude":
-                    self.errou = True
-                elif self.gerar:
-                    ident = secrets.token_hex(6)
-                    gerar_imagem(ident, m.group(1))
-                    antes = antes.rstrip(" ") + f"\n\n⟦img:{ident}⟧\n\n"
-                self._emitir(antes)
+                self._emitir(self._trocar(tipo, m.group(1), antes))
                 continue
             i = self.buf.rfind("[")
             if not final and i >= 0 and self._talvez(self.buf[i:]):
@@ -1880,6 +1900,32 @@ class FiltroIlustracao:
                 self._emitir(self.buf)
                 self.buf = ""
             return
+
+    def _trocar(self, tipo, conteudo, antes):
+        """Cuida de uma marca e devolve o texto que vem antes dela, já com o que aparece no lugar da marca."""
+        novo = ""
+        if tipo == "cena":                              # lugar e hora do topo: nunca aparece no texto
+            self.cena = conteudo
+        elif tipo == "sugestoes":                       # sugestões de ação: vão à parte, só para o jogador delas
+            nome, igual, resto = conteudo.partition("=")
+            acoes = separar_escolhas(resto if igual else conteudo, 3)
+            if acoes:
+                self.sugestoes.append((nome.strip() if igual else "", acoes))
+        elif tipo == "opcoes":                          # opções do Narrador: a página mostra como botões
+            ops = separar_escolhas(conteudo, 6)
+            if ops:
+                self.ofereceu = True
+                novo = f"⟦op:{'¦'.join(ops)}⟧"
+        elif self.gerar and (tipo == "desenho") == (self.gerador == "claude"):
+            ident = secrets.token_hex(6)
+            if tipo == "desenho":
+                salvar_desenho(ident, conteudo)
+            else:
+                gerar_imagem(ident, conteudo)
+            novo = f"⟦img:{ident}⟧"
+        elif self.gerar:
+            self.errou = True                           # a marca do outro gerador
+        return antes.rstrip(" ") + f"\n\n{novo}\n\n" if novo else antes
 
     def fim(self):
         self._processar(final=True)
@@ -1950,6 +1996,7 @@ def ultimas_falas(limite=14000):
             t, rot = m.get("texto", ""), "JOGADOR"
         else:
             continue
+        t = re.sub(r"⟦op:([^⟧]*)⟧", lambda o: "(opções oferecidas: " + o.group(1).replace("¦", "; ") + ")", t or "")
         t = re.sub(r"\[desenho\].*?\[/desenho\]|⟦[^⟧]*⟧", "", t or "", flags=re.S | re.I).strip()
         if t:
             partes.append(f"{rot}: {t}")
@@ -2063,6 +2110,17 @@ def erro_amigavel(bruto, arq_sessao=None):
     return msg + (f" (detalhe: {detalhe})" if detalhe else "")
 
 
+def instrucoes_em_arquivo(args, qual):
+    """Claude instalado como claude.cmd: o Windows corta comandos com mais de 8 mil letras, e as instruções da mesa
+    já passam disso. Nesse caso elas vão num arquivo temporário. O claude.exe aceita 32 mil e segue como sempre."""
+    if not args[0].lower().endswith((".cmd", ".bat")) or "--append-system-prompt" not in args:
+        return args
+    i = args.index("--append-system-prompt")
+    arq = pathlib.Path(tempfile.gettempdir()) / f"mesa-{PORTA}-instrucoes-{qual}.txt"
+    arq.write_text(args[i + 1], encoding="utf-8")
+    return args[:i] + ["--append-system-prompt-file", str(arq)] + args[i + 2:]
+
+
 def conversar(texto, escrever, sessao_nova=False, salvar=True, arq_sessao=None, extras=(), editar=False):
     """Envia `texto` ao Narrador e chama escrever(dict) para cada evento.
     salvar=False: quem chama guarda o histórico (modo grupo).
@@ -2080,6 +2138,7 @@ def conversar(texto, escrever, sessao_nova=False, salvar=True, arq_sessao=None, 
         cfg_s = ler_config()
         args += ["--append-system-prompt", prompt_mesa() + (" " + prompt_ilustracao(cfg_s) if cfg_s.get("ilustracoes") else "")]
     args += list(extras)
+    args = instrucoes_em_arquivo(args, "cena" if principal else arq_sessao.stem)
     flags = 0x08000000 if os.name == "nt" else 0   # CREATE_NO_WINDOW
     proc = subprocess.Popen(args, cwd=str(DADOS), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE, creationflags=flags, env=env)
@@ -2094,10 +2153,12 @@ def conversar(texto, escrever, sessao_nova=False, salvar=True, arq_sessao=None, 
             avisos_narrador.clear()
         if mesa.narracao_curta() and MARCA_FIM not in texto and texto != PEDIDO_ANOTAR:
             recados += "[Aviso da mesa: narração curta ligada, responda em poucas frases.]\n"
+        querem = quem_quer_sugestoes() if MARCA_FIM not in texto and texto != PEDIDO_ANOTAR and not despedida["ativa"] else []
+        recados += aviso_sugestoes(querem)
     proc.stdin.write((recados + texto).encode("utf-8"))
     proc.stdin.close()
 
-    resposta, ferramentas = [], []
+    resposta, ferramentas, deu_erro, sugeridas = [], [], False, {}
 
     def soltar(t):
         resposta.append(t)
@@ -2173,6 +2234,7 @@ def conversar(texto, escrever, sessao_nova=False, salvar=True, arq_sessao=None, 
                                ev.get("total_cost_usd"))
                 if not ev.get("is_error"):
                     continue
+                deu_erro = True
                 msg = ev.get("result") or "; ".join(ev.get("errors", [])) or "erro desconhecido"
                 escrever({"tipo": "erro", "texto": erro_amigavel(msg, arq_sessao)})
         proc.wait()
@@ -2192,6 +2254,11 @@ def conversar(texto, escrever, sessao_nova=False, salvar=True, arq_sessao=None, 
                     seguro.apagar(CAMPANHA / CONVERSA_RENOVADA)
                 else:                                      # falhou: a próxima tentativa leva as últimas falas de novo
                     seguro.gravar(SESSAO, MARCA_NOVA)
+            sugeridas = sugestoes_por_jogador(filtro_img.sugestoes, querem)
+            for quem, acoes in sugeridas.items():
+                escrever({"tipo": "sugestoes", "para": quem or None, "lista": acoes})
+            if querem and not sugeridas and not filtro_img.ofereceu and len("".join(resposta).strip()) > 120:
+                avisos_narrador.append("a sua última narração veio sem as sugestões de ação que a mesa pediu.")
             try:
                 if filtro_img.cena is not None:
                     aplicar_marca_cena(filtro_img.cena)     # o navegador vê a versão nova e relê o topo
@@ -2204,17 +2271,234 @@ def conversar(texto, escrever, sessao_nova=False, salvar=True, arq_sessao=None, 
             except Exception as e:                  # o topo nunca derruba a narração
                 print("Aviso: não consegui atualizar o lugar e a hora:", e)
             if mesa.narracao_curta() and MARCA_FIM not in texto:
-                palavras = len(re.findall(r"\w+", "".join(resposta)))
+                palavras = len(re.findall(r"\w+", re.sub(r"⟦[^⟧]*⟧", "", "".join(resposta))))
                 if palavras > limite_curta():
                     avisos_narrador.append(f"a sua última resposta teve umas {palavras} palavras, longa demais para a "
                                            "narração curta. Corte: só o que aconteceu e a deixa para agir.")
         if salvar and (resposta or ferramentas):
-            salvar_chat("narrador", "".join(resposta).strip(), {"ferramentas": ferramentas})
+            salvar_chat("narrador", "".join(resposta).strip(),
+                        {"ferramentas": ferramentas, **({"sugestoes": sugeridas[""]} if sugeridas.get("") else {})})
         if principal:
             threading.Thread(target=seguro.copia_de_seguranca, daemon=True).start()
             if resposta and texto != PEDIDO_ANOTAR and MARCA_FIM not in texto:
                 renovar_se_longa()
+            if texto != PEDIDO_ANOTAR:
+                despedida_apos_resposta(texto, bool(resposta) and not deu_erro and proc.returncode == 0)
         escrever({"tipo": "fim"})
+
+
+# ---- sugestões de ação: cada jogador liga a sua em ⚙ → Jogo; o Narrador escreve 3 no fim da narração
+
+def quem_quer_sugestoes():
+    """Os jogadores na mesa que ligaram as sugestões ([""] no solo)."""
+    if not MODO_GRUPO:
+        return [""] if ler_config().get("sugestoes") else []
+    with cond:
+        return sorted(n for n, j in jogadores.items() if j.get("sugestoes") and online(j))
+
+
+def aviso_sugestoes(querem):
+    if not querem:
+        return ""
+    if querem == [""]:
+        return "[Aviso da mesa: sugestões de ação ligadas. Termine com [sugestões: ação ; ação ; ação].]\n"
+    with cond:
+        linhas = ", ".join(rotulo(n) for n in querem)
+    return (f"[Aviso da mesa: sugestões de ação ligadas para {linhas}. Termine com uma linha para cada um: "
+            f"[sugestões: {querem[0]} = ação ; ação ; ação].]\n")
+
+
+def sugestoes_por_jogador(marcas, querem):
+    """{jogador: [ações]} do que o Narrador escreveu, só para quem pediu. Nome que não é de ninguém: fica de fora,
+    para as sugestões de um não aparecerem para outro."""
+    saida = {}
+    for nome, acoes in marcas:
+        if querem == [""]:
+            alvo = ""
+        else:
+            with cond:
+                alvo = next((n for n in querem if normalizar(nome) in nomes_do_jogador(n)
+                             or normalizar(nome) == normalizar(rotulo(n))), None) if nome else \
+                    (querem[0] if len(querem) == 1 else None)
+        if alvo is not None and querem:
+            saida[alvo] = acoes
+    return saida
+
+
+# ---- despedida: depois do fim da sessão, a mesa espera as impressões e fecha sozinha
+# A contagem anda enquanto ninguém escreve. Quem começa a escrever (ou a gravar no 🎤) pausa a contagem; se parar de
+# mexer no texto por muito tempo (dormiu, fechou a página), a mesa fecha e o que ficou sem enviar vai para as impressões.
+DESPEDIDA_SEG = float(os.environ.get("MESA_DESPEDIDA") or 300)
+DESPEDIDA_ESCREVENDO = float(os.environ.get("MESA_DESPEDIDA_ESCREVENDO") or 600)
+DESPEDIDA_SAIDA = 5.0                  # tempo para as páginas abertas verem que a mesa fechou
+IMPRESSOES = "preferencias-jogadores.md"
+despedida = {"ativa": False, "vez": 0, "resta": 0.0, "prontos": set(), "respondeu": set(), "escrevendo": {}, "fechando": False}
+
+
+def cancelar_despedida():
+    with cond:
+        despedida.update(ativa=False, vez=despedida["vez"] + 1, prontos=set(), respondeu=set(), escrevendo={})
+
+
+def despedida_apos_resposta(texto, deu_certo):
+    """Chamada ao fim de cada narração: o fim da sessão começa a contagem; uma resposta às impressões a recomeça."""
+    if despedida["fechando"]:
+        return
+    if MARCA_FIM in texto:
+        if not deu_certo or encerrando_pelo_menu.is_set():   # pelo menu, é ele que fecha a mesa
+            return
+        with cond:
+            vez = despedida["vez"] + 1
+            despedida.update(ativa=True, vez=vez, resta=DESPEDIDA_SEG, prontos=set(), respondeu=set(), escrevendo={})
+        threading.Thread(target=_vigiar_despedida, args=(vez,), daemon=True).start()
+    elif despedida["ativa"]:
+        if sessao_pendente():                      # já são várias falas depois do fim: resolveram continuar jogando
+            cancelar_despedida()
+        else:
+            with cond:
+                despedida["resta"] = DESPEDIDA_SEG
+
+
+def _narrando_agora():
+    return trava.locked() or (MODO_GRUPO and bool(rodada["narrando"]))
+
+
+def despedida_falou(nome):
+    """O jogador enviou a mensagem: não está mais escrevendo."""
+    if despedida["ativa"]:
+        with cond:
+            despedida["escrevendo"].pop(nome or "", None)
+            despedida["respondeu"].add(nome or "")
+            despedida["prontos"].discard(nome or "")
+
+
+def _vigiar_despedida(vez):
+    antes = time.monotonic()
+    while True:
+        time.sleep(0.5)
+        agora = time.monotonic()
+        passou, antes = agora - antes, agora
+        fechar = narrar_pendentes = False
+        try:
+            with cond:
+                if not despedida["ativa"] or despedida["vez"] != vez or despedida["fechando"]:
+                    return
+                if _narrando_agora():
+                    continue
+                escrevendo = despedida["escrevendo"].values()
+                if any(agora - e["quando"] < DESPEDIDA_ESCREVENDO for e in escrevendo):
+                    continue                        # alguém está escrevendo: a contagem fica pausada
+                if escrevendo:
+                    fechar = True                   # começou a escrever e largou
+                else:
+                    despedida["resta"] -= min(passou, 5)     # o PC dormiu: não desconta a noite inteira de uma vez
+                    na_mesa = [n for n, j in jogadores.items() if online(j)] if MODO_GRUPO else []
+                    todos = bool(na_mesa) and all(n in despedida["prontos"] for n in na_mesa) and not rodada["acoes"]
+                    if todos:
+                        fechar = True
+                    elif despedida["resta"] <= 0:
+                        narrar_pendentes = MODO_GRUPO and bool(rodada["acoes"]) and not rodada.get("falhou")
+                        fechar = not narrar_pendentes
+            if narrar_pendentes and fechar_rodada(sozinho=True):   # alguém respondeu e os outros não: o Narrador lê
+                fechar = True
+            if fechar:
+                fechar_a_mesa("depois do fim da sessão")
+                return
+        except Exception as e:                      # nunca derruba a mesa
+            print("Aviso (despedida):", e)
+
+
+def guardar_nao_enviado(textos):
+    """O que ficou escrito sem enviar vai para as impressões: o Narrador lê no início da próxima sessão."""
+    textos = [(q, re.sub(r"\s+", " ", t).strip()) for q, t in textos if t and t.strip()]
+    if not textos:
+        return
+    arq = CAMPANHA / IMPRESSOES
+    antes = arq.read_text(encoding="utf-8") if arq.exists() else "# Preferências dos jogadores\n"
+    blocos = "".join(f"\n## {q} — {time.strftime('%d/%m/%Y')}\n- Começou a escrever ao fim da sessão, mas não chegou a "
+                     f"enviar: \"{t}\"\n" for q, t in textos)
+    seguro.gravar(arq, antes.rstrip("\n") + "\n" + blocos)
+
+
+def fechar_a_mesa(motivo):
+    with cond:
+        if despedida["fechando"]:
+            return
+        despedida["fechando"] = True
+        textos = [(rotulo(n) if n else "Jogador", e["texto"]) for n, e in despedida["escrevendo"].items()]
+        if MODO_GRUPO:                              # respostas que o Narrador não conseguiu ler (falhou)
+            textos += [(rotulo(n), a.get("publica") or a.get("privada")) for n, a in rodada["acoes"].items()
+                       if NADA_A_DECLARAR not in (a.get("publica"), a.get("privada"))]
+    try:
+        guardar_nao_enviado(textos)
+    except OSError as e:
+        print("Aviso: não consegui guardar o que ficou sem enviar:", e)
+    print(f"Mesa fechada sozinha: {motivo}.")
+    threading.Thread(target=_sair, daemon=True).start()
+
+
+def _sair():
+    time.sleep(DESPEDIDA_SAIDA)
+    try:
+        if not CONVIDADO:                           # a música do PC é do dono: a mesa de um convidado não mexe nela
+            fechar_tocador()
+        p = tunel.get("proc")
+        if p and p.poll() is None:
+            p.kill()
+        seguro.copia_de_seguranca()
+        sys.stdout.flush()
+    except Exception:
+        pass
+    os._exit(0)
+
+
+def estado_despedida(nome):
+    """O que a página de `nome` mostra (None = não é hora de despedida)."""
+    eu = nome or ""
+    with cond:
+        if not despedida["ativa"]:
+            return None
+        vivos = {n for n, e in despedida["escrevendo"].items() if time.monotonic() - e["quando"] < DESPEDIDA_ESCREVENDO}
+        return {"resta": max(0, int(despedida["resta"] + 0.5)), "pausada": bool(vivos), "escrevo": eu in vivos,
+                "outros": sorted(vivos - {eu}), "pronto": eu in despedida["prontos"], "respondeu": eu in despedida["respondeu"],
+                "narrando": _narrando_agora(), "fechando": despedida["fechando"]}
+
+
+def mexer_despedida(nome, corpo, anfitriao=True):
+    """acao: "escrevendo" {texto, gravando}, "nada" (nada a declarar), "todos" (encerra já, só o anfitrião) ou
+    "continuar" (volta a jogar, só o anfitrião). Devolve o erro ("" se deu certo)."""
+    eu, acao = nome or "", corpo.get("acao")
+    if not despedida["ativa"]:
+        return "A mesa não está encerrando."
+    if acao == "escrevendo":
+        texto = str(corpo.get("texto") or "")[:MAX_TEXTO]
+        with cond:
+            if texto.strip() or corpo.get("gravando"):
+                despedida["escrevendo"][eu] = {"texto": texto, "quando": time.monotonic()}
+                despedida["prontos"].discard(eu)
+            else:
+                despedida["escrevendo"].pop(eu, None)
+        return ""
+    if acao not in ("nada", "todos", "continuar"):
+        return "Pedido desconhecido."
+    if acao != "nada" and not anfitriao:
+        return "Só o anfitrião pode fazer isso."
+    if _narrando_agora():
+        return "Espere o Narrador terminar."
+    if acao == "continuar":
+        if despedida["fechando"]:
+            return "A mesa já está fechando."
+        cancelar_despedida()
+        seguro.apagar(CAMPANHA / SESSAO_ENCERRADA)
+        return ""
+    with cond:
+        despedida["escrevendo"].pop(eu, None)
+        despedida["prontos"].add(eu)
+    if acao == "todos" or not MODO_GRUPO:
+        fechar_a_mesa("a pedido, depois do fim da sessão")
+    else:
+        verificar_fechamento()                      # quem respondeu não fica esperando por este
+    return ""
 
 
 # ---------------------------------------------------------------- modo grupo (multiplayer por rodadas)
@@ -2324,9 +2608,11 @@ class FiltroPrivado:
 
     def __init__(self, saida):
         self.saida, self.buf, self.para = saida, "", None
-        self.segmentos, self.ferramentas = [], []
+        self.segmentos, self.ferramentas, self.sugestoes = [], [], {}
 
     def __call__(self, ev):
+        if ev.get("tipo") == "sugestoes":
+            self.sugestoes[ev["para"]] = ev["lista"]
         if ev.get("tipo") != "texto":
             if ev.get("tipo") in ("ferramenta", "dados"):
                 self.ferramentas.append({k: v for k, v in ev.items() if k != "tipo"} | {"cat": ev.get("cat", "dados")})
@@ -2384,6 +2670,8 @@ def filtrar_msg(m, nome):
                 a = {"nome": a["nome"], "personagem": a.get("personagem", ""), "privado": True, "oculta": True}
             acoes.append(a)
         return dict(m, acoes=acoes)
+    if quem == "narrador" and isinstance(m.get("sugestoes"), dict):     # cada um só vê as sugestões dele
+        m = dict(m, sugestoes=m["sugestoes"].get(nome) or [])
     if quem == "narrador" and "segmentos" in m:
         segs = [s for s in m["segmentos"] if pode_ver(nome, s.get("para"))]
         ferr = [f for f in m.get("ferramentas", []) if pode_ver(nome, f.get("para"))]
@@ -2445,7 +2733,8 @@ def rotulo(nome):
 
 def todos_declararam():
     on = [n for n, j in jogadores.items() if online(j)]
-    return bool(rodada["acoes"]) and all(n in rodada["acoes"] for n in on)
+    prontos = despedida["prontos"] if despedida["ativa"] else ()     # fim da sessão: "nada a declarar, encerrar"
+    return bool(rodada["acoes"]) and all(n in rodada["acoes"] or n in prontos for n in on)
 
 
 def estado_rodada(nome):
@@ -2729,7 +3018,8 @@ def narrar(pedido, acoes=None, recados=()):
         verificar_npcs()                     # o Narrador pode ter registrado NPCs novos no arte-npcs.md
         if filtro.segmentos or filtro.ferramentas:
             publico = "".join(s["texto"] for s in filtro.segmentos if not s["para"]).strip()
-            nid = salvar_chat("narrador", publico, {"segmentos": filtro.segmentos, "ferramentas": filtro.ferramentas})
+            nid = salvar_chat("narrador", publico, {"segmentos": filtro.segmentos, "ferramentas": filtro.ferramentas,
+                                                    **({"sugestoes": filtro.sugestoes} if filtro.sugestoes else {})})
         narracao_atual = None
         # sem nenhum texto: o Narrador não respondeu (internet caiu, Claude fora do ar, limite de uso, "Parar")
         falhou = bool(acoes) and not any(s["texto"].strip() for s in filtro.segmentos)
@@ -2802,6 +3092,17 @@ def rolar_dados(nome, ident):
         rolagens_pendentes.pop(ident)
         publicar({"tipo": "rolou", "id": ident, "por": nome, "para": r["para"]})
     return ""
+
+
+def mudar_sugestoes(nome, ligar):
+    """Cada jogador liga as sugestões de ação dele; fica guardado com o nome."""
+    with cond:
+        jogadores[nome]["sugestoes"] = ligar
+        registro = ler_json(JOGADORES_GRUPO) or {}
+        r = registro.get(normalizar(nome))
+        if r is not None:
+            r["sugestoes"] = ligar
+            gravar_json(JOGADORES_GRUPO, registro)
 
 
 def mudar_rolagem_automatica(nome, ligar):
@@ -3052,7 +3353,8 @@ def historico_grupo(nome):
 def dados_jogador(nome):
     j = jogadores[nome]
     return {"nome": nome, "ficha": j.get("ficha", ""), "personagem": j.get("personagem", ""),
-            "anfitriao": bool(j.get("anfitriao")), "rolar_sozinho": bool(j.get("rolar_sozinho"))}
+            "anfitriao": bool(j.get("anfitriao")), "rolar_sozinho": bool(j.get("rolar_sozinho")),
+            "sugestoes": bool(j.get("sugestoes"))}
 
 
 # ------------------------------------------------ de quem é cada ficha (modo grupo)
@@ -3254,7 +3556,8 @@ def entrar(corpo):
                             "ou navegador novo, peça ao anfitrião para liberar o seu nome (Convidar → Jogadores). "
                             "Se não, entre com outro nome.")
         registro[k] = {"nome": nome, "marca": marca_aparelho(aparelho), "visto": time.strftime("%Y-%m-%d %H:%M"),
-                       "rolar_sozinho": bool((r or {}).get("rolar_sozinho"))}
+                       "rolar_sozinho": bool((r or {}).get("rolar_sozinho")),
+                       "sugestoes": bool((r or {}).get("sugestoes"))}
         gravar_json(JOGADORES_GRUPO, registro)
         token = secrets.token_urlsafe(24)
         if not j:
@@ -3267,7 +3570,7 @@ def entrar(corpo):
         for velho in meus[:-MAX_APARELHOS]:          # o aparelho mais antigo sai (precisa entrar de novo)
             tokens.pop(velho, None)
         j.update(tokens=meus[-MAX_APARELHOS:], anfitriao=anfitriao or bool(j.get("anfitriao")), visto=agora,
-                 rolar_sozinho=registro[k]["rolar_sozinho"])
+                 rolar_sozinho=registro[k]["rolar_sozinho"], sugestoes=registro[k]["sugestoes"])
         jogadores[nome] = j
         tokens[token] = nome
         publicar({"tipo": "rodada"})
@@ -3301,7 +3604,7 @@ def liberar_jogador(nome):
 def info_campanhas():
     vazia = mesa.campanha_vazia()
     atual = None if vazia else mesa.id_atual()
-    salvas = sorted([p for p in mesa.SALVAS.glob("*") if p.is_dir()]) if mesa.SALVAS.exists() else []
+    salvas = sorted([p for p in mesa.SALVAS.glob("[!.]*") if p.is_dir()]) if mesa.SALVAS.exists() else []
     return {"vazia": vazia, "atual": None if vazia else mesa.resumo(CAMPANHA), "id_atual": atual,
             "formato": mesa.formato(), "narracao_curta": mesa.narracao_curta(),
             "salvas": [{"id": p.name, "resumo": mesa.resumo(p / "campanha"), "modo": modo_da_pasta(p / "campanha"),
@@ -3360,6 +3663,8 @@ def modo_mesa():
 
 def falta_companhia():
     """Crônica em grupo só anda com pelo menos dois jogadores na mesa (e, se ela já começou, com personagem)."""
+    if despedida["ativa"]:
+        return ""                                   # a sessão já acabou: as impressões não dependem dos outros
     with cond:
         on = [j for j in jogadores.values() if online(j)]
         if mesa.campanha_vazia():
@@ -3474,7 +3779,7 @@ def listar_cronicas():
     if not mesa.campanha_vazia():
         lista.append(dados_cronica(mesa.id_atual(), CAMPANHA, PERSONAGENS, atual=True))
     atual = lista[0]["id"] if lista else None
-    salvas = sorted([p for p in mesa.SALVAS.glob("*") if p.is_dir()]) if mesa.SALVAS.exists() else []
+    salvas = sorted([p for p in mesa.SALVAS.glob("[!.]*") if p.is_dir()]) if mesa.SALVAS.exists() else []
     for p in salvas:
         if p.name != atual and (p / "campanha").is_dir():
             lista.append(dados_cronica(p.name, p / "campanha", p / "personagens"))
@@ -3528,6 +3833,7 @@ def escolher_cronica(nome, corpo):
         return "", "Ação desconhecida."
     cronica_escolhida = True
     if acao != "fechar":
+        cancelar_despedida()
         retomar_trilha()
     return pedido, ""
 
@@ -3545,6 +3851,7 @@ def trocar_campanha(acao, ident="", apagar_atual=False, formato="campanha", narr
     global timer_fechar
     if not trava.acquire(blocking=False):
         return "", "Espere o Narrador terminar de responder."
+    cancelar_despedida()
     try:
         pasta = None
         if acao == "carregar":
@@ -3750,6 +4057,7 @@ def ativar_grupo(cronica="", nova=False, formato="", narracao=""):
     global cronica_escolhida
     if MODO_GRUPO:
         return ler_config()["chave_anfitriao"], ""
+    cancelar_despedida()
     if nova:
         _, erro = trocar_campanha("nova", formato=formato, narracao=narracao)
         if erro:
@@ -3800,6 +4108,7 @@ def desativar_grupo(manter_link=False):
     global MODO_GRUPO, SESSAO, CHAT, cronica_escolhida
     if not trava.acquire(blocking=False):
         return "Espere o Narrador terminar de responder."
+    cancelar_despedida()
     try:
         p = tunel.get("proc")
         if manter_link:
@@ -5074,9 +5383,9 @@ class Manipulador(BaseHTTPRequestHandler):
             enc = encerrando_pelo_menu.is_set()
             v = versao() + ("-fim" if enc else "")
             if q.get("v") == v:
-                self.responder(200, {"versao": v, "igual": True})
+                self.responder(200, {"versao": v, "igual": True, "despedida": estado_despedida(None)})
             else:
-                self.responder(200, {"versao": v, "ficha": ler_ficha(), "cena": ler_cena(),
+                self.responder(200, {"versao": v, "despedida": estado_despedida(None), "ficha": ler_ficha(), "cena": ler_cena(),
                                      "notas": notas_visiveis(None), "itens": itens_visiveis(None),
                                      "trilha": estado_trilha(), "combate": ler_combate(), "encerrando": enc})
         elif caminho == "/api/visual":
@@ -5128,9 +5437,9 @@ class Manipulador(BaseHTTPRequestHandler):
             v = versao(arq) if arq else versao(CAMPANHA / "estado-atual.md")
             v += "-" + str(len(notas_visiveis(nome)))
             if q.get("v") == v:
-                self.responder(200, {"versao": v, "igual": True})
+                self.responder(200, {"versao": v, "igual": True, "despedida": estado_despedida(nome)})
             else:
-                self.responder(200, {"versao": v, "ficha": ler_ficha(arq) if arq else None, "cena": ler_cena(),
+                self.responder(200, {"versao": v, "despedida": estado_despedida(nome), "ficha": ler_ficha(arq) if arq else None, "cena": ler_cena(),
                                      "notas": notas_visiveis(nome), "itens": itens_visiveis(nome),
                                      "trilha": estado_trilha(), "combate": ler_combate()})
         elif caminho == "/api/visual":
@@ -5324,8 +5633,15 @@ class Manipulador(BaseHTTPRequestHandler):
                                        str(corpo.get("narracao") or ""))
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "chave": chave})
             return
+        if caminho == "/api/despedida":
+            erro = mexer_despedida(None, corpo)
+            self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "despedida": estado_despedida(None)})
+            return
         if caminho != "/api/enviar":
             self.responder(404, {"erro": "não encontrado"})
+            return
+        if despedida["fechando"]:
+            self.responder(409, {"erro": "A sessão já foi encerrada."})
             return
         texto = (corpo.get("texto") or "").strip()
         if not texto:
@@ -5336,6 +5652,7 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder(409, {"erro": "O Narrador ainda está respondendo."})
             return
         try:
+            despedida_falou(None)
             self.send_response(200)
             self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
@@ -5502,7 +5819,14 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder(401, {"erro": "Entre na mesa de novo."})
             return
         anfitriao = jogadores[nome].get("anfitriao")
-        if caminho == "/api/declarar":
+        if caminho == "/api/despedida":
+            erro = mexer_despedida(nome, corpo, bool(anfitriao))
+            self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "despedida": estado_despedida(nome)})
+        elif caminho == "/api/declarar" and despedida["fechando"]:
+            self.responder(409, {"erro": "A sessão já foi encerrada."})
+        elif caminho == "/api/declarar":
+            if str(corpo.get("texto") or "").strip():
+                despedida_falou(nome)
             if corpo.get("nada"):
                 declarar(nome, NADA_A_DECLARAR, False)
             else:
@@ -5540,7 +5864,10 @@ class Manipulador(BaseHTTPRequestHandler):
             erro = rolar_dados(nome, str(corpo.get("id") or ""))
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True})
         elif caminho == "/api/pref":
-            mudar_rolagem_automatica(nome, bool(corpo.get("rolar_sozinho")))
+            if "rolar_sozinho" in corpo:
+                mudar_rolagem_automatica(nome, bool(corpo["rolar_sozinho"]))
+            if "sugestoes" in corpo:
+                mudar_sugestoes(nome, bool(corpo["sugestoes"]))
             self.responder(200, {"ok": True, "eu": dados_jogador(nome)})
         elif caminho == "/api/duvida":
             self.fluxo_duvida(nome, corpo)

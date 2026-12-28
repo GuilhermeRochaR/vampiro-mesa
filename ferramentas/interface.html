@@ -1122,6 +1122,31 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
 .audio-msg .barra::before { content: ""; position: absolute; left: 0; right: 0; top: 7px; height: 4px; border-radius: 2px; background: var(--linha); }
 .audio-msg .barra i { position: absolute; left: 0; top: 7px; height: 4px; width: 0; border-radius: 2px; background: var(--ouro); }
 .audio-msg .tempo { font-family: var(--mono); font-size: 11.5px; color: var(--suave); min-width: 34px; text-align: right; }
+/* opções do Narrador e sugestões de ação: tocar é o mesmo que escrever e enviar */
+.escolhas { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 16px; }
+.escolhas .rot-esc { font-family: var(--mono); font-size: 12px; letter-spacing: .06em; color: var(--suave); }
+.escolhas button.escolha { display: flex; align-items: baseline; gap: 10px; width: 100%; height: auto; min-height: 44px; padding: 10px 14px; text-align: left;
+  font-family: inherit; font-size: .95em; line-height: 1.4; letter-spacing: 0; white-space: normal; color: var(--texto); background: var(--painel2); background-image: none;
+  border: 1px solid var(--linha); border-radius: 10px; box-shadow: none; text-shadow: none; text-transform: none; }
+.escolhas button.escolha:hover:not(:disabled), .escolhas button.escolha:focus-visible { border-color: var(--ouro); background: color-mix(in srgb, var(--ouro) 9%, var(--painel2)); }
+.escolhas button.escolha:focus-visible { outline: 2px solid var(--ouro); outline-offset: 2px; }
+.escolhas button.escolha[aria-pressed="true"] { border-color: var(--ouro); background: color-mix(in srgb, var(--ouro) 15%, var(--painel2)); }
+.escolhas button.escolha .num { flex: none; color: var(--ouro); font-family: var(--mono); font-size: .85em; min-width: 1.1em; }
+.escolhas button.escolha:disabled { opacity: .6; }
+.escolhas .dica-esc { font-size: 13px; color: var(--suave); }
+.escolhas .mandar-esc { align-self: flex-start; height: 44px; }
+/* fim da sessão: impressões ou encerrar */
+#despedida { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--ouro); border-radius: 10px;
+  background: color-mix(in srgb, var(--ouro) 7%, var(--painel)); }
+#despedida[hidden] { display: none; }
+#despedida .txt { flex: 1 1 240px; line-height: 1.4; }
+#despedida .txt small { display: block; color: var(--suave); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+#despedida .bts { display: flex; flex-wrap: wrap; gap: 8px; }
+#despedida button { height: 44px; padding: 0 16px; }
+body.despedida #rodada, body.despedida .opcoes-envio, body.despedida #sugPrivada, body.despedida #entrada .dica { display: none !important; }
+#sessaoFim { z-index: 90; }
+#sessaoFim .caixa { max-width: 460px; text-align: center; }
+#sessaoFim .acoes { justify-content: center; flex-wrap: wrap; }
 /* "fulano está digitando" */
 .digitando-aviso { font-size: 13.5px; color: var(--suave); font-style: italic; padding: 2px 2px 8px; }
 #digConversa { padding: 4px 18px 6px; }
@@ -1255,6 +1280,7 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
   <div id="entrada">
     <div class="coluna">
       <div id="combate" hidden></div>
+      <div id="despedida" role="status" hidden></div>
       <div id="rodada" class="so-grupo"></div>
       <form id="form">
         <div class="campo-fala"><textarea id="texto" rows="1" placeholder="O que você faz?"></textarea>
@@ -1387,6 +1413,14 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
     <p>Tem certeza?</p>
     <div class="nota">O Narrador vai escrever o resumo da sessão, dar a experiência (explicando cada ponto) e anotar onde a história parou.</div>
     <div class="acoes"><button class="sec" type="button" id="confNao">Não</button><button type="button" id="confSim">Sim</button></div>
+  </div>
+</div>
+
+<div class="janela" id="sessaoFim" role="dialog" aria-modal="true" aria-labelledby="sessaoFimTit" hidden>
+  <div class="caixa">
+    <h2 id="sessaoFimTit">SESSÃO ENCERRADA</h2>
+    <p>Até a próxima! O resumo, a experiência e o ponto onde a história parou já estão guardados.</p>
+    <div class="acoes"><button type="button" class="sec" id="fimLer">Reler o resumo</button><button type="button" id="fimMenu" hidden>Voltar ao Menu</button></div>
   </div>
 </div>
 
@@ -1531,6 +1565,8 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
       <summary><span class="ic">✎</span><span>Jogo<small>Dados, ilustrações e o 🎤</small></span></summary>
       <label class="chave"><input type="checkbox" id="cfgRolarSozinho"><span class="trilho"></span>
         <span class="txt">Rolar meus dados sozinho<small>Desligado: os dados esperam você tocar em <b>Rolar os dados</b>.</small></span></label>
+      <label class="chave"><input type="checkbox" id="cfgSugestoes"><span class="trilho"></span>
+        <span class="txt">Sugerir 3 ações a cada vez<small>O Narrador propõe três ações para o seu personagem no fim da narração. Toque em uma para usá-la, ou escreva a sua. Vale a partir da próxima narração, só para você.</small></span></label>
       <label class="chave"><input type="checkbox" id="cfgVerIlustra"><span class="trilho"></span>
         <span class="txt">Mostrar ilustrações<small>As imagens que aparecem na narração.</small></span></label>
       <label class="chave" id="blocoCorrecao"><input type="checkbox" id="cfgCorrConciso"><span class="trilho"></span>
@@ -1755,6 +1791,7 @@ function markdown(md) {
     if (!t) { fecharPar(); fecharLista(); continue; }
     let m;
     if ((m = t.match(/^⟦img:([0-9a-f]{12})⟧$/))) { fecharPar(); fecharLista(); html += figuraIlustracao(m[1]); continue; }
+    if ((m = t.match(/^⟦op:([^⟧]+)⟧$/))) { fecharPar(); fecharLista(); html += ESCOLHAS.html(m[1].split("¦")); continue; }
     if (/^(-{3,}|\*{3,})$/.test(t)) { fecharPar(); fecharLista(); html += "<hr>"; }
     else if ((m = t.match(/^(#{1,3})\s+(.*)/))) { fecharPar(); fecharLista(); html += `<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`; }
     else if ((m = l.match(/^\s*[-*]\s+(.*)/))) { fecharPar(); if (lista !== "ul") { fecharLista(); html += "<ul>"; lista = "ul"; } html += `<li>${inline(m[1])}</li>`; }
@@ -1768,6 +1805,65 @@ function markdown(md) {
 
 /* a fila da placa de vídeo é uma só para todas as mesas: quantas imagens saem antes desta (0 = é a vez dela) */
 function textoFila(n, padrao) { return n > 0 ? `⏳ Na fila: ${n === 1 ? "1 imagem" : n + " imagens"} na frente. O jogo continua normalmente.` : padrao; }
+/* ---------------- botões de escolha: as opções do Narrador (⟦op:a¦b¦c⟧) e as 3 sugestões de ação ----------------
+   Só valem na última narração, até o jogador responder. Tocar é o mesmo que escrever aquilo e enviar: no grupo vira a
+   ação declarada, que dá para trocar, editar ou retirar enquanto a rodada não fecha. */
+const ESCOLHAS = {
+  atual: null, ligadas: true,
+  botao(t, i) { return `<button type="button" class="liso escolha" aria-pressed="false" disabled><span class="num">${i + 1}</span><span class="t">${esc(t)}</span></button>`; },
+  html(ops) { return `<div class="escolhas opcoes" role="group" aria-label="Opções do Narrador">${ops.map((t, i) => this.botao(t, i)).join("")}</div>`; },
+  ativar(d) { this.desativar(); if (!d) return; this.atual = d; this.refrescar(d); },
+  desativar() {
+    const d = this.atual; this.atual = null; if (!d) return;
+    d.querySelectorAll(".sugestoes, .mandar-esc").forEach(x => x.remove());
+    d.querySelectorAll("button.escolha").forEach(b => { b.disabled = true; });
+  },
+  /* chamada também quando o texto é redesenhado (os dados pousaram) */
+  refrescar(d) {
+    if (!d || d !== this.atual) return;
+    d.querySelectorAll(".sugestoes").forEach(x => x.remove());
+    const esperando = d._n && d._n.esperando;       /* a sugestão contaria o resultado antes de os dados caírem */
+    if (this.ligadas && !esperando && d._sug && d._sug.length) {
+      const s = document.createElement("div"); s.className = "escolhas sugestoes"; s.setAttribute("role", "group"); s.setAttribute("aria-label", "Sugestões de ação");
+      s.innerHTML = '<div class="rot-esc">SUGESTÕES PARA VOCÊ</div>' + d._sug.map((t, i) => this.botao(t, i)).join("") +
+        '<div class="dica-esc">Toque em uma para usá-la ou escreva a sua ação.</div>';
+      const reac = d.querySelector(":scope > .reacoes"); if (reac) reac.before(s); else d.appendChild(s);
+    }
+    d.querySelectorAll("button.escolha").forEach(b => { b.disabled = false; });
+    this.marcar();
+  },
+  /* no grupo, a escolha declarada fica marcada até a rodada fechar */
+  marcar() {
+    if (!GRUPO || !this.atual) return;
+    const ditas = [minhas.publica, minhas.privada].filter(Boolean).map(a => a.texto);
+    /* com várias perguntas, a marca das opções é a do jogador montando as respostas */
+    this.atual.querySelectorAll((this.varios() ? ".sugestoes " : "") + "button.escolha").forEach(b => b.setAttribute("aria-pressed", String(ditas.includes(b.querySelector(".t").textContent))));
+  },
+  varios() { return this.atual && this.atual.querySelectorAll(".opcoes").length > 1; },
+  tocar(b) {
+    if (!this.atual || !this.atual.contains(b) || b.disabled) return;
+    const texto = b.querySelector(".t").textContent, grupo = b.closest(".escolhas");
+    if (!grupo.classList.contains("opcoes") || !this.varios()) { this.mandar(texto); return; }
+    /* várias perguntas na mesma narração: marca uma resposta em cada e manda tudo junto */
+    const ligar = b.getAttribute("aria-pressed") !== "true";
+    grupo.querySelectorAll("button.escolha").forEach(x => x.setAttribute("aria-pressed", String(x === b && ligar)));
+    const escolhidas = () => [...this.atual.querySelectorAll('.opcoes button.escolha[aria-pressed="true"] .t')].map(x => x.textContent);
+    let m = this.atual.querySelector(".mandar-esc");
+    if (!escolhidas().length) { if (m) m.remove(); return; }
+    if (!m) {
+      m = document.createElement("button"); m.type = "button"; m.className = "mandar-esc";
+      const ops = this.atual.querySelectorAll(".opcoes"); ops[ops.length - 1].after(m);
+      m.onclick = () => this.mandar(escolhidas().join("; "));
+    }
+    const n = escolhidas().length, total = this.atual.querySelectorAll(".opcoes").length;
+    m.textContent = n < total ? `Enviar ${n} de ${total} respostas` : "Enviar respostas";
+  },
+  mandar(texto) {
+    if (GRUPO) { enviarGrupo(texto, true); return; }
+    if (ocupado) return;
+    enviar(texto + textoOpcTeste()); limparOpcTeste();
+  },
+};
 /* ---------------- ilustrações: ⟦img:id⟧ na narração; a imagem fica pronta alguns segundos depois ---------------- */
 const IMGS = {};                    /* id -> "ok" | "erro" | "esperando" */
 const TIPOS = {};                   /* id -> "jpg" (Pollinations) | "svg" (desenho do Claude) */
@@ -1899,7 +1995,7 @@ function novaNarracao() {
   const d = document.createElement("div"); d.className = "msg narrador";
   const extras = document.createElement("div"); const corpo = document.createElement("div");
   d.append(extras, corpo); lista.appendChild(d);
-  return { d, extras, corpo, texto: "" };
+  return d._n = { d, extras, corpo, texto: "" };
 }
 /* vivo = acabou de chegar (mostra o botão de rolar); falso = histórico (já aparece rolado) */
 function addFerramenta(n, ev, vivo) {
@@ -1948,6 +2044,7 @@ function repintar(n) {
     const a = document.createElement("div"); a.className = "espera-rolagem"; a.textContent = "🎲 O que acontece aparece depois da rolagem…";
     n.corpo.appendChild(a);
   }
+  ESCOLHAS.refrescar(n.d);
 }
 function cartaoRolagem(r, ev, vivo, ordem, n) {
   const para = ev.para;
@@ -2111,7 +2208,7 @@ function addMsgSolo(m) {
   if (m.quem === "jogador") { addJogador(m.texto, m.hora); return null; }
   const n = novaNarracao();
   (m.ferramentas || []).forEach(f => addFerramenta(n, f));
-  pintar(n.corpo, m.texto);
+  pintar(n.corpo, m.texto); n.d._sug = m.sugestoes;
   return n.d;
 }
 async function carregarHistorico() {
@@ -2120,6 +2217,7 @@ async function carregarHistorico() {
   let ultimaNarr = null;
   for (const m of j.mensagens) ultimaNarr = addMsgSolo(m);
   ancorar(ultimaNarr);          /* ao abrir: a última narração aparece do começo */
+  ESCOLHAS.ativar(j.ocupado ? null : ultimaNarr);
   if (!j.mensagens.length) {
     lista.innerHTML = '<div class="msg narrador vazio">A conversa com o Narrador continua daqui. Escreva o que o seu personagem faz.<br><br>Quer outra história? Botão <b>Campanha</b> lá em cima. Jogar com amigos? <b>Jogar em grupo</b>.</div>';
   }
@@ -2169,7 +2267,7 @@ function setOcupado(v, semParar) {
 async function enviar(texto, nova) {
   if (ocupado || !texto.trim()) return;
   if (lista.querySelector(".vazio")) lista.innerHTML = "";
-  ancorar(null);
+  ancorar(null); ESCOLHAS.desativar(); DESPEDIDA.enviou();
   addJogador(texto);
   rolar(true);
   setOcupado(true);
@@ -2192,6 +2290,7 @@ async function enviar(texto, nova) {
         const ev = JSON.parse(linha);
         if (ev.tipo === "texto") { n.texto += ev.texto; repintar(n); novidade(); }
         else if (ev.tipo === "ferramenta" || ev.tipo === "dados") addFerramenta(n, ev.tipo === "dados" ? { ...ev, cat: "dados" } : ev, true);
+        else if (ev.tipo === "sugestoes") n.d._sug = ev.lista;
         else if (ev.tipo === "erro") { const e = document.createElement("div"); e.className = "erro"; e.textContent = ev.texto; n.d.appendChild(e); }
         rolar();
       }
@@ -2199,10 +2298,11 @@ async function enviar(texto, nova) {
   } catch (e) {
     const d = document.createElement("div"); d.className = "erro"; d.textContent = "Erro: " + e.message; n.d.appendChild(d);
   } finally {
-    pens.remove(); setOcupado(false); atualizarFicha(); focar(campo); rolar(); narracaoTerminou();
+    pens.remove(); setOcupado(false); ESCOLHAS.ativar(n.d); atualizarFicha(); focar(campo); rolar(); narracaoTerminou();
   }
 }
 
+lista.addEventListener("click", e => { const b = e.target.closest("button.escolha"); if (b) ESCOLHAS.tocar(b); });
 $("#form").addEventListener("submit", e => {
   e.preventDefault(); const t = campo.value;
   if (GRUPO) { if (t.trim()) { campo.value = ""; ajustar(); enviarGrupo(t); } return; }
@@ -2218,6 +2318,7 @@ $("#botaoFicha").addEventListener("click", () => document.body.classList.toggle(
 /* ---------------- configurações ---------------- */
 const NOMES_ESFORCO = { low: "baixo", medium: "médio", high: "alto", xhigh: "muito alto", max: "máximo" };
 function mostrarNarrador(c) {
+  if (!GRUPO && "sugestoes" in c) { ESCOLHAS.ligadas = !!c.sugestoes; ESCOLHAS.refrescar(ESCOLHAS.atual); }
   definirEstilo(c.estilo_desenho);
   if (NO_PC && "trilha_no_pc" in c) TRILHA.doPC(c);
   $("#narradorTopo").textContent = c.provedor === "deepseek"
@@ -2230,6 +2331,7 @@ function trocarBlocos() {
 }
 async function abrirConfig() {
   $("#cfgRolarSozinho").checked = GRUPO ? !!(EU && EU.rolar_sozinho) : !!PREF.rolarSozinho;
+  $("#cfgSugestoes").checked = ESCOLHAS.ligadas;
   $("#cfgTrilha").checked = !!PREF.trilha; $("#cfgVolume").value = PREF.trilhaVol; $("#cfgVolumeNum").textContent = PREF.trilhaVol + "%";
   $("#cfgVerIlustra").checked = PREF.ilustra !== false;
   mostrarCorrecao();
@@ -2337,9 +2439,10 @@ async function salvarRolagem() {
     if (ligar) Object.values(ROLAGENS_UI).filter(x => x.meu).forEach(x => x.rolar());
     return;
   }
-  if (!!(EU && EU.rolar_sozinho) === ligar) return;
-  const r = await postar("api/pref", { rolar_sozinho: ligar });
-  if (r.eu) EU = r.eu;
+  const sug = $("#cfgSugestoes").checked;
+  if (!!(EU && EU.rolar_sozinho) === ligar && !!(EU && EU.sugestoes) === sug) return;
+  const r = await postar("api/pref", { rolar_sozinho: ligar, sugestoes: sug });
+  if (r.eu) { EU = r.eu; ESCOLHAS.ligadas = !!EU.sugestoes; ESCOLHAS.refrescar(ESCOLHAS.atual); }
 }
 $("#formConfig").addEventListener("submit", async e => {
   e.preventDefault();
@@ -2368,6 +2471,7 @@ $("#formConfig").addEventListener("submit", async e => {
     modelo_deepseek: $("#cfgModeloDeepseek").value.trim() || "deepseek-chat",
     chave_deepseek: $("#cfgChave").value.trim(),
   };
+  if (!GRUPO) dados.sugestoes = $("#cfgSugestoes").checked;     /* no grupo, cada jogador tem a sua */
   if (GRUPO) { dados.senha_grupo = $("#cfgSenha").value.trim(); dados.prazo_rodada = +$("#cfgPrazo").value || 0; }
   const st = $("#cfgStatus");
   if (dados.provedor === "deepseek" && !dados.chave_deepseek && !$("#notaChave").textContent.startsWith("Chave já")) {
@@ -2670,6 +2774,8 @@ async function atualizarFicha() {
   try {
     if (GRUPO && !TOKEN) return;
     const j = await (await api("api/estado?v=" + versao + (fichaVista ? "&ficha=" + encodeURIComponent(fichaVista) : ""))).json();
+    if (!("versao" in j)) throw new Error("a mesa não respondeu");
+    DESPEDIDA.chegou(j.despedida);
     if (j.igual) return;
     versao = String(j.versao);
     if (j.encerrando && !GRUPO && !ENCERRANDO_MENU) {   /* o anfitrião encerrou a sessão pelo menu */
@@ -2694,8 +2800,89 @@ async function atualizarFicha() {
     document.querySelectorAll("#ficha details summary").forEach(s => {
       if (abertos.includes(s.textContent)) s.parentElement.open = true;
     });
-  } catch (e) { /* servidor fechado: tenta de novo no próximo ciclo */ }
+  } catch (e) { DESPEDIDA.semResposta(); /* servidor fechado: tenta de novo no próximo ciclo */ }
 }
+
+/* ---------------- despedida: depois do fim da sessão, a mesa espera as impressões e fecha sozinha ----------------
+   A contagem é do PC da mesa; aqui só aparece. Quem escreve (ou grava no 🎤) pausa a contagem. */
+const DESPEDIDA = {
+  d: null, quando: 0, falhas: 0, fim: false, ultimo: 0, mandado: "", timer: null, desenho: "", confirma: false,
+  chegou(d) {
+    this.falhas = 0;
+    if (this.fim) return;
+    if (d && d.fechando) { this.encerrou(); return; }
+    const nova = d && !this.d;
+    this.d = d || null; this.quando = Date.now();
+    document.body.classList.toggle("despedida", !!d && !d.narrando);
+    if (nova) { this.mandado = ""; this.confirma = false; }
+    if (d && !d.narrando) {
+      if (this.gravando() || (nova && campo.value.trim())) this.escreveu();
+    }
+    this.pintar();
+  },
+  semResposta() { if (this.d && !this.fim && ++this.falhas >= 3) this.encerrou(); },
+  gravando() { const b = document.querySelector('[data-mic="#texto"]'); return !!b && (b.classList.contains("ouvindo") || b.classList.contains("corrigindo")); },
+  /* avisa o PC que há texto sendo escrito (no máximo a cada 3 s, e sempre a última versão) */
+  escreveu() {
+    if (!this.d || this.fim) return;
+    clearTimeout(this.timer);
+    const mandar = () => {
+      const gravando = this.gravando(), texto = campo.value, k = gravando + "|" + texto;
+      if (k === this.mandado) return;                 /* nada mudou: não conta como estar escrevendo */
+      this.mandado = k; this.ultimo = Date.now();
+      postar("api/despedida", { acao: "escrevendo", texto, gravando }).then(r => { if (r && r.despedida) this.chegou(r.despedida); }).catch(() => {});
+    };
+    const falta = campo.value.trim() ? 3000 - (Date.now() - this.ultimo) : 0;
+    if (falta <= 0) mandar(); else this.timer = setTimeout(mandar, falta);
+  },
+  enviou() { clearTimeout(this.timer); this.mandado = ""; },
+  async pedir(acao) {
+    clearTimeout(this.timer);
+    const r = await postar("api/despedida", { acao });
+    if (r.erro) { RECADO.mostrar(r.erro); return; }
+    if (acao === "continuar") RECADO.mostrar("A sessão continua: é só jogar.");
+    this.chegou(r.despedida);
+  },
+  pintar() {
+    const el = $("#despedida"), d = this.d;
+    if (!d || d.narrando || this.fim) { if (!el.hidden) { el.hidden = true; el.innerHTML = ""; } this.desenho = ""; return; }
+    const seg = Math.max(0, d.resta - (d.pausada ? 0 : Math.round((Date.now() - this.quando) / 1000)));
+    const relogio = Math.floor(seg / 60) + ":" + String(seg % 60).padStart(2, "0");
+    const anf = !GRUPO || !!(EU && EU.anfitriao);
+    const outros = d.outros.length ? (d.outros.length > 1 ? d.outros.join(", ") + " estão escrevendo" : d.outros[0] + " está escrevendo") : "";
+    const titulo = d.escrevo ? "Pode escrever com calma: a mesa espera você." : d.pronto ? "Obrigado por jogar! Falta só o resto da mesa."
+      : d.respondeu ? "Obrigado por contar!" : "Quer contar o que achou? É só escrever abaixo.";
+    const k = JSON.stringify([titulo, d.pronto, d.respondeu, anf, this.confirma]);
+    if (k !== this.desenho) {
+      this.desenho = k;
+      el.innerHTML = `<div class="txt">${esc(titulo)}<small></small></div><div class="bts">
+        ${d.pronto ? "" : `<button type="button" data-d="nada">${d.respondeu ? "Encerrar" : "Nada a declarar, encerrar"}</button>`}
+        ${GRUPO && anf ? `<button type="button" class="sec" data-d="todos">${this.confirma ? "Toque de novo para encerrar" : "Encerrar para todos"}</button>` : ""}
+        ${anf ? '<button type="button" class="sec" data-d="continuar" title="Voltar a jogar: a mesa não fecha">Continuar jogando</button>' : ""}</div>`;
+      el.querySelectorAll("[data-d]").forEach(b => b.onclick = () => {
+        if (b.dataset.d === "todos" && !this.confirma) {
+          this.confirma = true; this.pintar(); setTimeout(() => { this.confirma = false; this.pintar(); }, 5000); return;
+        }
+        b.disabled = true; this.pedir(b.dataset.d).catch(() => {}).finally(() => { b.disabled = false; });
+      });
+      el.hidden = false; rolar();
+    }
+    const linha = d.pausada ? (outros ? outros + ". " : "") + "Contagem pausada em " + relogio + "." : "A mesa fecha sozinha em " + relogio + ".";
+    const s = el.querySelector("small"); if (s.textContent !== linha) s.textContent = linha;
+  },
+  encerrou() {
+    if (this.fim) return;
+    this.fim = true; clearTimeout(this.timer); this.pintar(); document.body.classList.remove("despedida"); ESCOLHAS.desativar();
+    $("#entrada").hidden = true;
+    document.querySelectorAll(".janela").forEach(j => { j.hidden = true; });
+    const menu = $("#fimMenu"), temMenu = PREFIXO_MESA.startsWith("/m/") && (!GRUPO || (EU && EU.anfitriao));
+    menu.hidden = !temMenu; menu.onclick = () => { location.href = "/"; };
+    $("#fimLer").onclick = () => { $("#sessaoFim").hidden = true; };
+    $("#sessaoFim").hidden = false; (temMenu ? menu : $("#fimLer")).focus();
+  },
+};
+setInterval(() => DESPEDIDA.pintar(), 500);
+campo.addEventListener("input", () => DESPEDIDA.escreveu());
 
 /* ---------------- abas da lateral: Ficha / Notas / Dúvidas ---------------- */
 let abaAtual = "Ficha";
@@ -3034,6 +3221,7 @@ function addMsgGrupo(m) {
     (m.ferramentas || []).forEach(f => addFerramenta(n, f));
     if (m.segmentos) { n.segs = m.segmentos.map(x => ({ ...x })); repintar(n); }
     else pintar(n.corpo, m.texto);
+    n.d._sug = m.sugestoes;
     REACOES.marcar(n.d, m.id);
     return n.d;
   }
@@ -3464,6 +3652,7 @@ function renderSegs(n) {
   marcarTermos(n.corpo);
 }
 function iniciarNarracao() {
+  ESCOLHAS.desativar();
   narrAtual = novaNarracao(); narrAtual.segs = [];
   ancorar(narrAtual.d);
   narrAtual.pens = document.createElement("div"); narrAtual.pens.className = "digitando";
@@ -3482,6 +3671,7 @@ function aplicarEvento(ev) {
   else if (ev.tipo === "recarregar_chat") { carregarGrupo(); return; }
   else if (ev.tipo === "rolou") { rolarTodos(ev.id); return; }
   else if (ev.tipo === "encerrado") { mesaEncerrada(); return; }
+  else if (ev.tipo === "sugestoes") { if (narrAtual) narrAtual.d._sug = ev.lista; return; }
   else if (["texto", "ferramenta", "dados", "erro"].includes(ev.tipo)) {
     if (!narrAtual) iniciarNarracao();
     if (ev.tipo === "texto") {
@@ -3492,7 +3682,7 @@ function aplicarEvento(ev) {
     } else if (ev.tipo === "erro") { const e = document.createElement("div"); e.className = "erro"; e.textContent = ev.texto; narrAtual.d.appendChild(e); }
     else addFerramenta(narrAtual, ev.tipo === "dados" ? { ...ev, cat: "dados" } : ev, true);
   } else if (ev.tipo === "fim") {
-    if (narrAtual) { narrAtual.pens.remove(); if (narrAtual.falouEmPrivado) sugerirPrivada(); REACOES.marcar(narrAtual.d, ev.id); narrAtual = null; narracaoTerminou(); }
+    if (narrAtual) { narrAtual.pens.remove(); if (narrAtual.falouEmPrivado) sugerirPrivada(); REACOES.marcar(narrAtual.d, ev.id); ESCOLHAS.ativar(narrAtual.d); narrAtual = null; narracaoTerminou(); }
     atualizarFicha();
   }
   rolar();
@@ -3543,7 +3733,7 @@ function renderRodada(r) {
       $("#usaFdv").checked = !!(x && x.fdv); $("#usaEsp").checked = !!(x && x.esp); marcarOpcTeste(); tipoEnvio("acao"); ajustar(); campo.focus(); rotuloEnviar();
       el.classList.remove("aberta"); }
   });
-  rotuloEnviar();
+  rotuloEnviar(); ESCOLHAS.marcar();
 }
 /* as ações já declaradas aparecem no fim da cena, na ordem, até o Narrador responder (assim ninguém fica achando
    que a ação não foi): durante a narração, valem para a próxima rodada */
@@ -3604,19 +3794,20 @@ async function postar(url, dados) {
   const r = await api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dados) });
   return r.json().catch(() => ({}));
 }
-async function enviarGrupo(t) {
-  ancorar(null); DIGITANDO.avisar("cena", "", true);
+async function enviarGrupo(t, deBotao) {
+  ancorar(null); DESPEDIDA.enviou(); DIGITANDO.avisar("cena", "", true);
   try {
     const r = await postar("api/declarar", { texto: t, privado: $("#privada").checked, fdv: $("#usaFdv").checked, esp: $("#usaEsp").checked });
-    if (r && r.erro) { campo.value = t; ajustar(); alertaRodada(r.erro); }
+    if (r && r.erro) { if (deBotao) RECADO.mostrar(r.erro); else { campo.value = t; ajustar(); } alertaRodada(r.erro); }
     else { $("#privada").checked = false; $("#sugPrivada").hidden = true; limparOpcTeste(); }
   } catch (e) { alertaRodada("Erro: " + e.message); }
+  if (deBotao) return;
   if (TOQUE.matches) campo.blur(); else campo.focus();   // no celular, fecha o teclado para você ler a cena
 }
 
 async function carregarGrupo() {
   const j = await (await api("api/historico")).json();
-  EU = j.eu; ultimoEv = j.ultimo; narrAtual = null; PENDENTES = new Set(j.pendentes || []);
+  EU = j.eu; ESCOLHAS.ligadas = !!(EU && EU.sugestoes); ultimoEv = j.ultimo; narrAtual = null; PENDENTES = new Set(j.pendentes || []);
   Object.keys(ROLAGENS_UI).forEach(k => delete ROLAGENS_UI[k]);
   mostrarEu();
   lista.innerHTML = "";
@@ -3626,6 +3817,7 @@ async function carregarGrupo() {
   try { j.mensagens.forEach(m => { const el = addMsgGrupo(m); if (m.quem === "narrador") ultimaNarr = el; else if (m.quem === "rodada") ultimaNarr = null; }); }
   finally { CONVERSA.carregando = false; }
   ancorar(ultimaNarr);          /* ao abrir: a última narração aparece do começo */
+  ESCOLHAS.ativar(j.andamento ? null : ultimaNarr);
   if (!j.mensagens.some(m => !["mesa", "cochicho"].includes(m.quem))) mostrarGuiaGrupo(j.campanha_vazia);
   ANTERIORES.botao(j.tem_anterior);
   if (j.andamento) {
