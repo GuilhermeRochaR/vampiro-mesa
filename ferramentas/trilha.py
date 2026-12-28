@@ -17,6 +17,9 @@ Uso:
   py -3.12 ferramentas/trilha.py --desligar    # desliga a trilha da campanha (em todos os aparelhos) e fecha o tocador
   py -3.12 ferramentas/trilha.py --fechar      # só fecha o tocador do PC (a campanha continua com a trilha)
 
+Com a interface aberta, o PC só toca quando a mesa está na tela dele e foi nele o último toque: quem joga de
+outro lugar ouve no próprio aparelho, e o PC de casa fica em silêncio.
+
 Pedir o mesmo clima que já está tocando não reinicia a música.
 Com mais de uma faixa na pasta, ao fim de cada faixa entra outra da mesma pasta (com transição).
 Erros do tocador em segundo plano: campanha/trilha.log.
@@ -32,6 +35,7 @@ import random
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -49,7 +53,8 @@ sys.path.insert(0, str(AQUI))
 import sistema  # noqa: E402  climas do jogo (Vampiro, Lobisomem, Cthulhu)
 CLIMA_INICIAL = sistema.CLIMA_INICIAL          # campanha sem clima anotado ainda
 LOG = RAIZ / "campanha" / "trilha.log"
-PORTA = 47322 + (sistema.PORTA - 8765)         # cada jogo tem o seu tocador (dá para abrir duas mesas)
+PORTA = int(os.environ.get("TRILHA_PORTA") or 0) or 47322 + (sistema.PORTA - 8765)         # cada jogo tem o seu tocador (dá para abrir duas mesas)
+MUDA = pathlib.Path(tempfile.gettempdir()) / f"mesa-trilha-{PORTA}-muda"   # a mesa avisa: ninguém está jogando neste PC
 TAXA = 44100
 EXT = {".mp3", ".ogg", ".wav", ".flac"}
 CLIMAS = sistema.CLIMAS
@@ -119,6 +124,24 @@ def toca_no_pc():
         return True
 
 
+def calar_pc(sim):
+    """A interface mantém este aviso enquanto se joga de outro lugar: o tocador que abrir já começa em silêncio."""
+    try:
+        if sim:
+            MUDA.write_text("1", encoding="utf-8")
+        else:
+            MUDA.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def calado():
+    try:
+        return time.time() - MUDA.stat().st_mtime < 20     # aviso velho não vale (a mesa já fechou)
+    except OSError:
+        return False
+
+
 def normalizar(clima):
     import unicodedata
     clima = unicodedata.normalize("NFKD", clima.strip().lower())
@@ -170,7 +193,7 @@ class Tocador:
         self.clima_usado = None    # clima de onde vêm as faixas (após reserva)
         self.faixa = None
         self.trocando = False
-        self.pausado = False       # a página da mesa saiu da tela: a música para onde está e volta dali
+        self.pausado = calado()    # a mesa não está na tela do PC, ou se joga de fora: para onde está e volta dali
 
     # chamado pelo áudio, em tempo real
     def callback(self, saida, frames, _tempo, _status):

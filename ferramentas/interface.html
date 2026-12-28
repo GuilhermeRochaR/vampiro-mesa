@@ -1734,7 +1734,7 @@ body.despedida #rodada, body.despedida .opcoes-envio, body.despedida #sugPrivada
     <details class="cfg-sec">
       <summary><span class="ic">♫</span><span>Trilha no PC<small>Música nas caixas de som do PC</small></span></summary>
       <label class="chave"><input type="checkbox" id="cfgTrilhaPC"><span class="trilho"></span>
-        <span class="txt">Tocar a trilha também no PC<small>Desligue quando jogar de outro lugar (pelo celular).</small></span></label>
+        <span class="txt">Tocar a trilha no PC<small>Só toca quando a mesa está aberta e em uso no próprio PC. Jogando de outro lugar, ele fica em silêncio.</small></span></label>
       <div class="volume" id="linhaVolPC"><span id="cfgVolPCRot">Volume no PC</span><input type="range" id="cfgVolPC" aria-labelledby="cfgVolPCRot" min="0" max="100" step="1"><span id="cfgVolPCNum"></span></div>
     </details>
 
@@ -2884,7 +2884,7 @@ function avisoMenu(texto) {
 async function atualizarFicha() {
   try {
     if (GRUPO && !TOKEN) return;
-    const j = await (await api("api/estado?v=" + versao + (fichaVista ? "&ficha=" + encodeURIComponent(fichaVista) : ""))).json();
+    const j = await (await api("api/estado?v=" + versao + (fichaVista ? "&ficha=" + encodeURIComponent(fichaVista) : "") + usoDaPagina())).json();
     if (!("versao" in j)) throw new Error("a mesa não respondeu");
     DESPEDIDA.chegou(j.despedida);
     if (j.igual) return;
@@ -5062,10 +5062,17 @@ document.querySelectorAll("button.mic").forEach(b => {
   if (MIC.rec) { MIC.enviando = true; MIC.parar(); }
 }, true));
 
+/* a música do PC só toca quando é nele que se joga: cada página conta se está na tela, se tem som e há quantos
+   segundos foi o último toque (sem toque, vale a hora em que abriu); quem decide é a mesa (interface.py) */
+let ULTIMO_USO = Date.now();
+["pointerdown", "keydown", "wheel"].forEach(ev => document.addEventListener(ev, () => { ULTIMO_USO = Date.now(); }, { capture: true, passive: true }));
+function usoDaPagina() {
+  return "&uso=" + Math.round((Date.now() - ULTIMO_USO) / 1000) + "&vis=" + (document.hidden ? 0 : 1) + "&som=" + (NO_PC || TRILHA.ligada() ? 1 : 0);
+}
 const TRILHA = {
   ctx: null, mestre: null, els: [], ganhos: [], atual: 0, estado: null, chave: "", fila: [], pos: 0, destravado: false,
   /* aberta no próprio PC da mesa: quem toca é o tocador do PC (trilha.py), não o navegador. O botão, a chave e o
-     volume daqui ligam, desligam e ajustam esse tocador (a opção "Tocar a trilha também no PC") */
+     volume daqui ligam, desligam e ajustam esse tocador (a opção "Tocar a trilha no PC") */
   pc: null, volPC: 18, _tv: null,
   doPC(c) {
     this.pc = c.trilha_no_pc !== false; this.volPC = Math.round((+c.trilha_volume || 0) * 100); this.atualizar();
@@ -5135,6 +5142,7 @@ const TRILHA = {
   },
   tocar(url) {
     const velho = this.atual, novo = 1 - velho, a = this.els[novo];
+    clearTimeout(a._p);        /* a pausa marcada por silenciar() (desligar e religar logo em seguida) calaria a faixa nova */
     a.loop = this.fila.length === 1; a.src = url; try { a.currentTime = 0; } catch (e) {}
     if (!this.ganhos.length) a.volume = 0;
     a.play().then(() => { this.rampa(novo, 1, 3); }).catch(() => { this.destravado = false; this.chave = ""; this.atualizar(); });
@@ -5314,8 +5322,7 @@ async function abrirCelular(ligar) {
   else corpoLink = `<div class="nota">A mesa precisa de um link pela internet para o celular ou outro computador alcançar este PC de qualquer lugar
       (programinha gratuito do Cloudflare, sem mexer no roteador).${c.tunel_erro ? " " + esc(c.tunel_erro) + "." : ""}</div>
       <button type="button" class="grande" id="celularLigar" style="margin-top:10px">Criar o link</button>`;
-  corpo.innerHTML = explica + corpoLink + `<div class="nota" style="margin-top:12px">Dica: em <b>⚙ Configurações</b>, desligue
-      <b>Tocar a trilha também no PC</b> quando o PC estiver em casa e você jogando de outro lugar.</div>`;
+  corpo.innerHTML = explica + corpoLink + `<div class="nota" style="margin-top:12px">A música toca no aparelho em que você joga; o PC da mesa fica em silêncio enquanto você joga de fora.</div>`;
   $("#celularCopiar").disabled = !linkCelular;
   const b = $("#celularLigar"); if (b) b.onclick = () => { b.disabled = true; b.textContent = "Criando…"; abrirCelular(true); };
   clearTimeout(abrirCelular.t);

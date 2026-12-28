@@ -103,6 +103,7 @@ def preparar_narrador_falso(pasta):
         sh.chmod(0o755)
     env = dict(os.environ, PATH=str(bino) + os.pathsep + os.environ.get("PATH", ""), FAKE_DIR=str(controle),
                PYTHONIOENCODING="utf-8", PYTHONUTF8="1", MESA_SEM_IMAGENS_LOCAL="1",
+               TRILHA_PORTA=str(porta_livre()),     # nunca mexe no tocador de uma mesa de verdade
                MESA_OFICINA=str(pasta / "_oficina"), MESA_OFICINA_OCIOSA="6", MESA_TESTE_OFICINA="0.6")
     for k in ("OPENAI_API_KEY", "DEEPSEEK_API_KEY"):
         env.pop(k, None)                  # nenhuma chave de verdade nos testes (nem para os serviços falsos)
@@ -181,6 +182,17 @@ def esperar(cond, segundos=20, passo=0.2):
             return True
         time.sleep(passo)
     return bool(cond())
+
+
+def apagar(arq):
+    """No Windows, um arquivo que a mesa está lendo naquele instante não se apaga: tenta de novo."""
+    for _ in range(25):
+        try:
+            return arq.unlink(missing_ok=True)
+        except PermissionError:
+            time.sleep(0.2)
+    arq.unlink(missing_ok=True)
+
 
 def criar_conversando(srv, texto, token=None, headers=None, estilo=""):
     """Uma mensagem na criação de personagem conversando com o Narrador. Devolve (status, eventos do fluxo)."""
@@ -1246,6 +1258,8 @@ console.log(JSON.stringify(out));""",
     check(all(x["faces"] and x["res"].get("cls") for x in out["rolagens"]) and
           not any("undefined" in json.dumps(x, ensure_ascii=False) or "NaN" in json.dumps(x) for x in out["rolagens"]),
           "os dados e o resultado de cada rolagem aparecem certos", out["rolagens"])
+    check(not any(x["res"].get("txt", "").startswith("Vence ") for x in out["rolagens"]),
+          "quem ganha vem antes: 'Fulano vence'", [x["res"] for x in out["rolagens"]])
 
 
 CRIAR_FICHA_JS = r"""
@@ -1343,7 +1357,7 @@ def main():
     pasta = montar_mesa()
     try:
         env, _ = preparar_narrador_falso(pasta)
-        for etapa in (lambda: testes_de_unidade(pasta, env), testes_pagina, testes_ficha, testes_dado_em_segredo, testes_lembrar, testes_evolucao, testes_upar,
+        for etapa in (lambda: testes_de_unidade(pasta, env), testes_pagina, testes_ficha, testes_dado_em_segredo, testes_trilha_nao_emudece, testes_lembrar, testes_evolucao, testes_upar,
                       lambda: testes_config_openai(pasta, env), lambda: testes_link_no_ar(pasta, env),
                       lambda: testes_grupo(pasta, env),
                       lambda: testes_solo(montar_solo(pasta), env),
@@ -1352,6 +1366,7 @@ def main():
                       lambda: testes_escolhas(pasta, env, pathlib.Path(env["FAKE_DIR"])),
                       lambda: testes_despedida(pasta, env, pathlib.Path(env["FAKE_DIR"])),
                       lambda: testes_catalogo(pasta, env),
+                      lambda: testes_som_no_lugar_certo(pasta, env),
                       lambda: testes_upar_mesa(pasta, env),
                       lambda: testes_oficina(pasta, env),
                       lambda: testes_primeira_abertura(pasta, env)):
@@ -1759,6 +1774,104 @@ def testes_dado_em_segredo():
     check(all(x["texto"] == [1, 1] for x in d), "o texto do Narrador espera o dado e depois aparece")
 
 
+def testes_som_no_lugar_certo(pasta, env):
+    """A música do PC só toca com a mesa na tela dele e em uso nele; jogando de fora, só o aparelho toca."""
+    secao("A música toca só onde se joga")
+    recebidos, tocador = [], socket.socket()
+    tocador.bind(("127.0.0.1", int(env["TRILHA_PORTA"])))
+    tocador.listen(8)
+
+    def ouvir():
+        while True:
+            try:
+                con, _ = tocador.accept()
+            except OSError:
+                return
+            with con:
+                pedido = json.loads(con.makefile(encoding="utf-8").readline() or "{}")
+                if pedido.get("cmd") == "pausar":
+                    recebidos.append(pedido["sim"])
+                con.sendall(b"ok\n")
+    threading.Thread(target=ouvir, daemon=True).start()
+    cfg = pasta / "ferramentas" / "config-interface.json"
+    antes = cfg.read_text(encoding="utf-8")
+    cfg.write_text(json.dumps({**json.loads(antes), "trilha_no_pc": True}), encoding="utf-8")
+    fora = {"Cf-Ray": "teste", "X-Chave": CHAVE}
+    ver = lambda uso, vis=1, som=1, h=None: srv.req("GET", f"/api/estado?uso={uso}&vis={vis}&som={som}", headers=h)
+    mudo = lambda sim, s=4: esperar(lambda: recebidos and recebidos[-1] is sim, s)
+    srv = Servidor(pasta, env, grupo=False).abrir()
+    try:
+        check(mudo(True), "sem página no PC, ele começa em silêncio", recebidos)
+        st, _ = ver(0, h=fora)
+        time.sleep(1.5)
+        check(st == 200 and recebidos[-1] is True, "jogando só de fora, o PC continua em silêncio", recebidos)
+        r = subprocess.run([sys.executable, "-c", "import trilha; print(trilha.calado())"], capture_output=True, text=True,
+                           cwd=str(pasta / "ferramentas"), env=env)
+        check(r.stdout.strip() == "True", "um tocador que abrir agora já começa mudo", r.stdout + r.stderr)
+        ver(300)
+        time.sleep(1.5)
+        check(recebidos[-1] is True, "a mesa esquecida aberta no PC não toca enquanto se joga de fora", recebidos)
+        time.sleep(2)
+        ver(0)
+        check(mudo(False), "voltou a usar o PC: a música volta nele", recebidos)
+        time.sleep(2)
+        ver(0, h=fora)
+        check(mudo(True), "voltou a jogar de fora: o PC se cala", recebidos)
+        ver(0, som=0, h=fora)
+        ver(5)
+        check(mudo(False), "aparelho de fora sem música não cala o PC", recebidos)
+        srv.req("POST", "/api/trilha-pausa", {"pausar": True}, headers={"X-Mesa": "1", **fora})
+        time.sleep(1)
+        check(recebidos[-1] is False, "minimizar o aparelho de fora não pausa o PC", recebidos)
+        srv.req("POST", "/api/trilha-pausa", {"pausar": True}, headers={"X-Mesa": "1"})
+        check(mudo(True), "minimizar a mesa no PC pausa na hora", recebidos)
+        ver(0)
+        check(mudo(False) and mudo(True, 14), "fechar a página do PC cala a música em segundos", recebidos)
+        srv.req("GET", "/api/estado?uso=abc&vis=1&som=1")
+        check(srv.req("GET", "/api/estado?uso=nan&vis=1&som=1")[0] == 200, "número estranho não derruba a mesa")
+    finally:
+        srv.derrubar()
+        tocador.close()
+        cfg.write_text(antes, encoding="utf-8")
+
+
+TRILHA_JS = r"""
+const pausas = [];
+class Audio { constructor() { this.paused = true; this.volume = 1; } addEventListener() {} pause() { this.paused = true; } 
+  set src(v) { this._src = v; this.vez = (this.vez || 0) + 1; } get src() { return this._src; }
+  play() { this.paused = false; const v = this.vez; return Promise.resolve().then(() => { if (v !== this.vez) throw Error("AbortError"); }); } }
+const window = {}, NO_PC = false, PREF = { trilha: true, trilhaVol: 50 }, document = { hidden: false };
+const elemento = { classList: { toggle() {}, remove() {} } }, $ = () => elemento, salvarPref = () => {}, postar = () => Promise.resolve({});
+"""
+
+
+def testes_trilha_nao_emudece():
+    """Desligar e religar a música logo em seguida (ou um silêncio curto) não pode deixá-la muda."""
+    node = shutil.which("node")
+    if not node:
+        return
+    secao("Desligar e religar a música")
+    html = (RAIZ / "ferramentas" / "interface.html").read_text(encoding="utf-8")
+    ini = html.index("const TRILHA = {")
+    codigo = TRILHA_JS + html[ini:html.index("\n};", ini) + 3] + r"""
+const espera = ms => new Promise(r => setTimeout(r, ms)), clima = c => ({ clima: c, usado: c, faixas: c ? ["a", "b"] : [] });
+const tocando = () => TRILHA.els.some((a, i) => i === TRILHA.atual && !a.paused);
+(async () => {
+  const r = {};
+  TRILHA.aplicar(clima("calmo")); TRILHA.preparar(); TRILHA.atualizar(); await espera(100); r.inicio = tocando();
+  TRILHA.ligar(false); await espera(300); TRILHA.ligar(true); await espera(4000); r.religou = tocando();
+  TRILHA.aplicar(clima("")); await espera(300); TRILHA.aplicar(clima("tensao")); await espera(4000); r.silencio_curto = tocando();
+  TRILHA.ligar(false); await espera(2600); r.desligou = !tocando();
+  console.log(JSON.stringify(r)); process.exit(0);
+})();
+"""
+    r = subprocess.run([node, "-"], input=codigo, capture_output=True, text=True, encoding="utf-8")
+    d = json.loads(r.stdout) if r.returncode == 0 and r.stdout else {}
+    check(d.get("inicio") and d.get("religou"), "religar em seguida continua tocando", d or r.stderr[-600:])
+    check(d.get("silencio_curto"), "um silêncio curto não cala a música seguinte", d)
+    check(d.get("desligou"), "desligar continua calando", d)
+
+
 def testes_lembrar():
     """lembrar.py: acha o que foi jogado (diário, sessões, conversas passadas) e não inventa quando não acha."""
     secao("Memória do Narrador (lembrar.py)")
@@ -1960,7 +2073,7 @@ def testes_upar_mesa(pasta, env):
 
     def zerar(dono=""):
         for f in ("evolucao.json", "combate.json"):
-            (camp / f).unlink(missing_ok=True)
+            apagar(camp / f)
         arq.write_text(caso["md"].replace("- Jogador:", f"- Jogador: {dono} ", 1) if dono else caso["md"], encoding="utf-8")
         for quem, o_que in caso.get("mestres", ()):
             comando("mestre", quem, o_que)
@@ -1994,7 +2107,7 @@ def testes_upar_mesa(pasta, env):
         (camp / "combate.json").write_text(json.dumps({"turno": 1, "ordem": [{"nome": "Capanga", "ini": 9}], "vez": 0}), encoding="utf-8")
         st, r = upar(pedido())
         check(st == 409 and "combate" in txt(r) and info()["pode"] is False and igual(), "no meio do combate não dá", r)
-        (camp / "combate.json").unlink()
+        apagar(camp / "combate.json")
         comando("fechar", "perseguição no cais")
         st, r = upar(pedido())
         check(st == 409 and "perseguição no cais" in txt(r) and igual(), "cena tensa: o Narrador fecha e o jogador vê o motivo", r)
@@ -2009,7 +2122,7 @@ def testes_upar_mesa(pasta, env):
         check(st == 409 and "Narrador" in txt(r) and igual(), "com o Narrador escrevendo, espera", r)
         (controle / "lento.flag").unlink()
         t.join(60)
-        (camp / "combate.json").unlink(missing_ok=True)       # o Narrador falso abre um combate em cada resposta
+        apagar(camp / "combate.json")       # o Narrador falso abre um combate em cada resposta
         antes = zerar()
         corpo, saida = pedido(), []
         ts = [threading.Thread(target=lambda: saida.append(upar(corpo))) for _ in range(12)]
@@ -2031,7 +2144,7 @@ def testes_upar_mesa(pasta, env):
         # o pedido do jogador, e não o das anotações, que pode vir logo depois quando a conversa está longa
         ps = [p for p in (controle / "pedidos.log").read_text(encoding="utf-8").split("=== PEDIDO") if "Sigo." in p and "JÁ foram atualizados" in p]
         check(len(ps) == 1 and boas[0]["resumo"][0] in ps[0], "o Narrador fica sabendo, para não aplicar de novo")
-        (camp / "combate.json").unlink(missing_ok=True)
+        apagar(camp / "combate.json")
         antes = zerar()
         antes += "\n- Situação: " + sistema_teste.SITUACOES_FIM[0] + "\n"
         arq.write_text(antes, encoding="utf-8")
@@ -2039,8 +2152,8 @@ def testes_upar_mesa(pasta, env):
     finally:
         (controle / "lento.flag").unlink(missing_ok=True)
         srv.derrubar()
-        arq.unlink(missing_ok=True)
-    (camp / ".personagem").unlink(missing_ok=True)
+        apagar(arq)
+    apagar(camp / ".personagem")
 
     secao("Upar em grupo: cada um na própria ficha")
     srv = Servidor(pasta, env, grupo=True).abrir()
@@ -2071,9 +2184,9 @@ def testes_upar_mesa(pasta, env):
         check(srv.req("GET", "/api/estado", token=T["Iara"])[1]["ficha"]["nome"] in caso["md"], "a ficha continua aberta para a Iara")
     finally:
         srv.derrubar()
-        arq.unlink(missing_ok=True)
+        apagar(arq)
         for f in ("evolucao.json", "combate.json"):
-            (camp / f).unlink(missing_ok=True)
+            apagar(camp / f)
 
 
 def testes_oficina(pasta, env):

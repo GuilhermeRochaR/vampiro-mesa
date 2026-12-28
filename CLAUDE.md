@@ -11,6 +11,8 @@ Fale sempre em português do Brasil. Use os termos da edição brasileira do liv
    fingindo que é do livro: se precisar improvisar, diga **"(improviso)"** e anote em `regras/regras-da-casa.md`.
 2. **Os dados são reais.** Nunca imagine um resultado. Toda rolagem passa por `ferramentas/rolar.py`
    (as rolagens dos NPCs também). Mostre ao jogador a parada, a dificuldade e o resultado.
+   - Ao anunciar um resultado, o nome vem antes do verbo: "Tico vence", "Bia acerta", e não "Vence Tico". Se numa
+     frase essa ordem soar estranha, escreva do jeito mais natural.
 3. **O personagem é do jogador.** Nunca decida o que o personagem do jogador faz, fala ou sente.
    Descreva o mundo e as reações dele, e devolva a vez: "O que você faz?".
    Exceção: o que as regras impõem (frenesi, Rötschreck, Dominação, Laço de Sangue). Aí explique a regra.

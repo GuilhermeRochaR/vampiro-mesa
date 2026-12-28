@@ -118,7 +118,7 @@ CONFIG_PADRAO = {
     "estilo_desenho": "pontilhismo",   # desenho do Claude: traco, pontilhismo, quadradinhos ou caracteres
     "frequencia_imagens": "cenas",     # "cenas" (só cenas novas e momentos marcantes) ou "sempre" (toda resposta narrativa)
     "arte_itens": "auto",              # arte de cada item: "auto" (sai sozinha), "manual" (só no botão) ou "nao"
-    "trilha_no_pc": True,              # a trilha toca no PC (trilha.py); nos aparelhos, cada um liga a sua
+    "trilha_no_pc": True,              # a trilha toca no PC (só quando se joga nele); nos aparelhos, cada um liga a sua
     "prazo_rodada": 0,                 # modo grupo: segundos para a rodada fechar sozinha após a 1ª ação (0 = sem prazo)
     "sugestoes": True,                 # solo: 3 sugestões de ação a cada vez (no grupo, cada jogador tem a sua escolha)
     "sugestoes_avisado": False,        # o jogador já viu o aviso de que dá para desligar as sugestões
@@ -4304,6 +4304,55 @@ PEDIDO_FIM = ("Vamos parar: fim da sessão. Siga \"Fim de cena e fim de sessão\
 # ---------------------------------------------------------------- o menu principal vê a mesa e encerra a sessão
 
 encerrando_pelo_menu = threading.Event()   # o dono do PC pediu, pelo menu, o fim da sessão desta mesa
+uso_pagina = {"pc": {"visto": 0.0, "uso": 0.0}, "fora": {"visto": 0.0, "uso": 0.0}}
+
+
+def anotar_uso(q, remoto):
+    """A página conta, a cada consulta, se está na tela, se tem som e há quantos segundos foi o último toque."""
+    if "uso" not in q:
+        return
+    agora = time.time()
+    try:
+        uso = agora - max(0.0, float(q["uso"]))
+    except ValueError:
+        return
+    u = uso_pagina["fora" if remoto else "pc"]
+    if remoto and q.get("som") != "1":
+        u["uso"] = 0.0                              # aparelho sem música não cala a do PC
+        return
+    if q.get("vis") == "1":
+        u["visto"] = agora
+    if uso > u["uso"]:
+        u["uso"] = uso
+
+
+def pc_deve_tocar(agora=None):
+    """A música sai no PC só com a mesa na tela dele, e se foi nele o último toque (jogar de fora cala o PC)."""
+    pc, fora = uso_pagina["pc"], uso_pagina["fora"]
+    return (agora or time.time()) - pc["visto"] < 8 and pc["uso"] >= fora["uso"] - 1
+
+
+def pausa_da_pagina(pausar, remoto):
+    """A página do PC saiu da tela ou voltou: vale na hora, sem esperar o vigia."""
+    if remoto:
+        return
+    uso_pagina["pc"]["visto"] = 0.0 if pausar else time.time()
+    trilha.enviar({"cmd": "pausar", "sim": not pc_deve_tocar()}, espera=1.0)
+
+
+def vigiar_tocador():
+    """Pausa e retoma o tocador do PC conforme o lugar em que se joga."""
+    antes, quando = None, 0.0
+    while True:
+        toca, agora = pc_deve_tocar(), time.time()
+        if toca != antes or agora - quando > 5:     # repete: o tocador pode ter acabado de abrir
+            trilha.calar_pc(not toca)
+            if trilha.toca_no_pc():
+                trilha.enviar({"cmd": "pausar", "sim": not toca}, espera=1.0)
+            antes, quando = toca, agora
+        time.sleep(0.5)
+
+
 visto_solo = [0.0]                         # a página solo perguntou do estado (está aberta em algum aparelho)
 MARCA_FIM = "Vamos parar: fim da sessão"
 
@@ -5465,6 +5514,7 @@ class Manipulador(BaseHTTPRequestHandler):
             return
         if caminho == "/api/estado":
             visto_solo[0] = time.time()
+            anotar_uso(q, self.remoto())
             enc = encerrando_pelo_menu.is_set()
             v = versao() + ("-fim" if enc else "")
             if q.get("v") == v:
@@ -5520,6 +5570,8 @@ class Manipulador(BaseHTTPRequestHandler):
             return
         anfitriao = jogadores[nome].get("anfitriao")
         if caminho == "/api/estado":
+            if anfitriao or not self.remoto():      # os amigos de fora não calam a música de quem está no PC
+                anotar_uso(q, self.remoto())
             arq = PERSONAGENS / pathlib.Path(q.get("ficha") or jogadores[nome].get("ficha") or "nada").name
             arq = arq if arq.suffix == ".md" and arq.name != "ficha-modelo.md" and arq.exists() else None
             v = versao(arq) if arq else versao(CAMPANHA / "estado-atual.md")
@@ -5635,7 +5687,7 @@ class Manipulador(BaseHTTPRequestHandler):
             self.responder(200, baixar_modelo(str(corpo.get("componente", ""))))
             return
         if caminho == "/api/trilha-pausa":       # a página do PC saiu da tela (outra aba, minimizada): pausa o tocador
-            trilha.enviar({"cmd": "pausar", "sim": bool(corpo.get("pausar"))}, espera=1.0)
+            pausa_da_pagina(bool(corpo.get("pausar")), self.remoto())
             self.responder(200, {"ok": True})
             return
         if caminho == "/api/config":
@@ -6016,7 +6068,7 @@ class Manipulador(BaseHTTPRequestHandler):
             else:
                 self.responder(200, baixar_modelo(str(corpo.get("componente", ""))))
         elif caminho == "/api/trilha-pausa":
-            trilha.enviar({"cmd": "pausar", "sim": bool(corpo.get("pausar"))}, espera=1.0)
+            pausa_da_pagina(bool(corpo.get("pausar")), self.remoto())
             self.responder(200, {"ok": True})
         elif caminho == "/api/config":
             trocou, aviso = salvar_config(corpo)
@@ -6245,6 +6297,9 @@ def main():
     else:
         print(f"Interface da mesa em {url}  (feche esta janela para encerrar)")
     ao_encerrar()
+    if not CONVIDADO:
+        trilha.calar_pc(True)                       # o PC começa em silêncio até a mesa aparecer na tela dele
+        threading.Thread(target=vigiar_tocador, daemon=True).start()
     if cronica_escolhida:
         retomar_trilha()
     threading.Thread(target=seguro.copia_de_seguranca, daemon=True).start()
