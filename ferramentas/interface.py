@@ -119,7 +119,8 @@ CONFIG_PADRAO = {
     "arte_itens": "auto",              # arte de cada item: "auto" (sai sozinha), "manual" (só no botão) ou "nao"
     "trilha_no_pc": True,              # a trilha toca no PC (trilha.py); nos aparelhos, cada um liga a sua
     "prazo_rodada": 0,                 # modo grupo: segundos para a rodada fechar sozinha após a 1ª ação (0 = sem prazo)
-    "sugestoes": False,                # solo: 3 sugestões de ação a cada vez (no grupo, cada jogador liga a sua)
+    "sugestoes": True,                 # solo: 3 sugestões de ação a cada vez (no grupo, cada jogador tem a sua escolha)
+    "sugestoes_avisado": False,        # o jogador já viu o aviso de que dá para desligar as sugestões
 }
 
 trava = threading.Lock()
@@ -182,13 +183,13 @@ def salvar_config(novo):
         cfg.pop(velha, None)
     pc_antes = cfg.get("trilha_no_pc") is not False
     img_antes = (bool(cfg.get("ilustracoes")), cfg.get("gerador_imagens") or "pollinations", cfg.get("frequencia_imagens"))
-    for k in ("microfone_pc", "ilustracoes", "trilha_no_pc", "sugestoes"):
+    for k in ("microfone_pc", "ilustracoes", "trilha_no_pc", "sugestoes", "sugestoes_avisado"):
         if k in novo:
             cfg[k] = bool(novo[k])
     if novo.get("provedor") in ("claude", "deepseek"):
         cfg["provedor"] = novo["provedor"]
-    if novo.get("esforco", "") in ("", "low", "medium", "high", "xhigh", "max"):
-        cfg["esforco"] = novo.get("esforco", "")
+    if novo.get("esforco") in ("", "low", "medium", "high", "xhigh", "max"):
+        cfg["esforco"] = novo["esforco"]
     for k in ("modelo_claude", "modelo_deepseek"):
         if k in novo:
             cfg[k] = re.sub(r"[^\w.\-\[\]]", "", str(novo[k]))[:80]
@@ -2287,7 +2288,7 @@ def conversar(texto, escrever, sessao_nova=False, salvar=True, arq_sessao=None, 
         escrever({"tipo": "fim"})
 
 
-# ---- sugestões de ação: cada jogador liga a sua em ⚙ → Jogo; o Narrador escreve 3 no fim da narração
+# ---- sugestões de ação: vêm ligadas, e cada jogador desliga a sua em ⚙ → Jogo; o Narrador escreve 3 no fim da narração
 
 def quem_quer_sugestoes():
     """Os jogadores na mesa que ligaram as sugestões ([""] no solo)."""
@@ -3094,14 +3095,14 @@ def rolar_dados(nome, ident):
     return ""
 
 
-def mudar_sugestoes(nome, ligar):
-    """Cada jogador liga as sugestões de ação dele; fica guardado com o nome."""
+def mudar_pref(nome, campo, valor):
+    """Escolha de cada jogador (sugestões de ação, aviso já visto); fica guardada com o nome."""
     with cond:
-        jogadores[nome]["sugestoes"] = ligar
+        jogadores[nome][campo] = valor
         registro = ler_json(JOGADORES_GRUPO) or {}
         r = registro.get(normalizar(nome))
         if r is not None:
-            r["sugestoes"] = ligar
+            r[campo] = valor
             gravar_json(JOGADORES_GRUPO, registro)
 
 
@@ -3354,7 +3355,7 @@ def dados_jogador(nome):
     j = jogadores[nome]
     return {"nome": nome, "ficha": j.get("ficha", ""), "personagem": j.get("personagem", ""),
             "anfitriao": bool(j.get("anfitriao")), "rolar_sozinho": bool(j.get("rolar_sozinho")),
-            "sugestoes": bool(j.get("sugestoes"))}
+            "sugestoes": bool(j.get("sugestoes")), "sugestoes_avisado": bool(j.get("sugestoes_avisado"))}
 
 
 # ------------------------------------------------ de quem é cada ficha (modo grupo)
@@ -3557,7 +3558,8 @@ def entrar(corpo):
                             "Se não, entre com outro nome.")
         registro[k] = {"nome": nome, "marca": marca_aparelho(aparelho), "visto": time.strftime("%Y-%m-%d %H:%M"),
                        "rolar_sozinho": bool((r or {}).get("rolar_sozinho")),
-                       "sugestoes": bool((r or {}).get("sugestoes"))}
+                       "sugestoes": bool((r or {}).get("sugestoes", True)),
+                       "sugestoes_avisado": bool((r or {}).get("sugestoes_avisado"))}
         gravar_json(JOGADORES_GRUPO, registro)
         token = secrets.token_urlsafe(24)
         if not j:
@@ -3570,7 +3572,8 @@ def entrar(corpo):
         for velho in meus[:-MAX_APARELHOS]:          # o aparelho mais antigo sai (precisa entrar de novo)
             tokens.pop(velho, None)
         j.update(tokens=meus[-MAX_APARELHOS:], anfitriao=anfitriao or bool(j.get("anfitriao")), visto=agora,
-                 rolar_sozinho=registro[k]["rolar_sozinho"], sugestoes=registro[k]["sugestoes"])
+                 rolar_sozinho=registro[k]["rolar_sozinho"], sugestoes=registro[k]["sugestoes"],
+                 sugestoes_avisado=registro[k]["sugestoes_avisado"])
         jogadores[nome] = j
         tokens[token] = nome
         publicar({"tipo": "rodada"})
@@ -5866,8 +5869,9 @@ class Manipulador(BaseHTTPRequestHandler):
         elif caminho == "/api/pref":
             if "rolar_sozinho" in corpo:
                 mudar_rolagem_automatica(nome, bool(corpo["rolar_sozinho"]))
-            if "sugestoes" in corpo:
-                mudar_sugestoes(nome, bool(corpo["sugestoes"]))
+            for campo in ("sugestoes", "sugestoes_avisado"):
+                if campo in corpo:
+                    mudar_pref(nome, campo, bool(corpo[campo]))
             self.responder(200, {"ok": True, "eu": dados_jogador(nome)})
         elif caminho == "/api/duvida":
             self.fluxo_duvida(nome, corpo)

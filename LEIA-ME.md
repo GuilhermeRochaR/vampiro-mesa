@@ -60,8 +60,8 @@ Tudo se faz pela janela da mesa, com botões no topo:
   a ficha aparece sozinha. Também dá para escolher uma ficha que já existe.
 - **Jogar em grupo**: abre a mesa para os amigos na hora, sem fechar nada (veja abaixo).
 - **Botões de escolha**: quando o Narrador oferece opções (na Sessão Zero, por exemplo), elas viram botões; tocar é o
-  mesmo que escrever aquilo e enviar. Em **⚙ → Jogo → Sugerir 3 ações a cada vez**, cada jogador pode ligar três sugestões
-  de ação para o seu personagem no fim de cada narração (começa desligado). Dá sempre para escrever a sua.
+  mesmo que escrever aquilo e enviar. No fim de cada narração vêm também três sugestões de ação para o seu personagem;
+  cada jogador pode desligá-las em **⚙ → Jogo → Sugerir 3 ações a cada vez**. Dá sempre para escrever a sua.
 - **Fim da sessão**: depois do resumo, a mesa pergunta o que você achou e fecha sozinha em 5 minutos. O botão **Nada a
   declarar, encerrar** fecha na hora; enquanto alguém escreve ou fala no 🎤, a contagem fica pausada (até 10 minutos parado).
 - **⚙ Configurações**: Narrador (Claude ou DeepSeek), **Ilustrações** e **Microfone**. Começam

@@ -132,7 +132,7 @@ button:hover { background: var(--sangue-vivo); }
 button:disabled { opacity: .45; cursor: default; }
 button.sec { background: transparent; color: var(--suave); border-color: var(--linha); }
 button.sec:hover { color: var(--texto); border-color: var(--suave); background: transparent; }
-.dica { font-size: 13px; color: var(--fraco); margin-top: 6px; font-family: var(--mono); }
+.dica { font-size: 14px; line-height: 1.45; color: var(--suave); margin-top: 8px; text-wrap: pretty; }
 
 /* ---------- ficha ---------- */
 #ficha { background: var(--painel); border-left: 1px solid var(--linha); overflow-y: auto; height: 100vh; padding: 20px 20px 40px; }
@@ -262,7 +262,7 @@ body.grupo:not(.anfitriao) .so-anfitriao { display: none !important; }
 .msg.mesa { font-size: 15.5px; color: var(--suave); margin: 0 0 12px; padding-left: 10px; border-left: 2px solid var(--linha); white-space: pre-wrap; }
 .msg.mesa b { color: var(--texto); font-weight: 600; }
 .privado { border: 1px dashed #6b4b52; background: #1d1416; border-radius: 8px; padding: 8px 12px 2px; margin: 0 0 .8em; }
-.privado .rot-priv { font-family: var(--mono); font-size: 12px; color: var(--ouro); margin-bottom: 4px; }
+.privado .rot-priv { font-size: 13.5px; color: var(--ouro); margin-bottom: 4px; }
 #rodada { margin-bottom: 10px; font-size: 15px; }
 #rodada .linha1 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 #rodada .titulo { font-family: var(--titulo); letter-spacing: .1em; color: var(--ouro); font-size: 13px; }
@@ -275,7 +275,7 @@ body.grupo:not(.anfitriao) .so-anfitriao { display: none !important; }
 #rodada .acoes { margin-top: 6px; max-height: 130px; overflow-y: auto; }
 #rodada .acao { color: var(--suave); font-size: 14.5px; margin: 2px 0; }
 #rodada .acao b { color: var(--texto); font-weight: 600; }
-#rodada .acao a { color: var(--ouro); cursor: pointer; font-family: var(--mono); font-size: 12px; margin-left: 6px; }
+#rodada .acao a { color: var(--ouro); cursor: pointer; font-size: 14px; margin-left: 6px; }
 .opcoes-envio { display: flex; gap: 16px; align-items: center; margin-top: 8px; font-size: 14px; color: var(--suave); flex-wrap: wrap; }
 .opcoes-envio label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
 .opcoes-envio input { accent-color: var(--sangue); }
@@ -357,6 +357,15 @@ body.sua-vez #btNada { border-color: var(--ouro); color: var(--ouro); }
 .cron-p.meu { border-color: var(--ouro, #c9a24a); } .cron-p.meu span { color: var(--ouro, #c9a24a); }
 .cron-pers select { background: var(--fundo); color: var(--texto); border: 1px solid var(--linha); border-radius: 8px; padding: 6px 10px;
   font-family: var(--serif); font-size: 16px; min-width: 220px; }
+/* história nova, passo a passo */
+.passos { margin-top: 10px; padding: 12px 14px 14px; border: 1px solid var(--linha); border-radius: 10px; background: var(--painel2); }
+.passos .passo-topo { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; color: var(--suave); font-size: 14.5px; }
+.passos .passo-topo button { height: 44px; padding: 0 14px; }
+.passos h3 { font-family: var(--titulo); color: var(--ouro); font-weight: 500; font-size: 17px; margin: 14px 0 8px; }
+.passos .grande { height: auto !important; min-height: 56px; padding: 9px 14px; margin: 0; line-height: 1.3; white-space: normal; }
+.passos .grande small { display: block; margin-top: 2px; font-family: var(--serif); font-size: 14px; letter-spacing: 0; text-transform: none; font-variant: normal; font-weight: 400; }
+.passos .grande + .grande { margin-top: 8px; }
+button.grande[hidden] { display: none; }
 .cron-det .acoes { margin-top: auto; padding-top: 16px; }
 .camp-atual { background: var(--painel2); border: 1px solid var(--linha); border-radius: 8px; padding: 10px 12px; font-size: 15.5px; }
 .guia { background: var(--painel2); border: 1px solid var(--linha); border-radius: 12px; padding: 18px 20px; font-style: normal; color: var(--texto); }
@@ -460,7 +469,7 @@ button.perigo.conf { background: #7a1d1d; color: #fff; }
 #opcCochicho[hidden] { display: none; }
 /* ações já declaradas na rodada: aparecem no fim da cena até o Narrador responder */
 #pendentes { padding-top: 4px; }
-#pendentes .rot-pend { font-family: var(--mono); font-size: 11.5px; color: var(--fraco); letter-spacing: .06em; text-align: center; margin: 6px 0 8px; }
+#pendentes .rot-pend { font-size: 13px; color: var(--fraco); letter-spacing: .06em; text-align: center; margin: 6px 0 8px; }
 #pendentes .msg.jogador { opacity: .78; border-style: dashed; }
 #abaDuvidas[hidden], .aba[hidden] { display: none !important; }
 
@@ -675,7 +684,8 @@ body.sem-ilustra .ilustra { display: none; }
 #botaoTrilha.pedindo { color: #fff; border-color: var(--sangue); animation: chama 1.6s infinite; }
 #botaoTrilha.desligada { opacity: .55; }
 .volume { display: flex; align-items: center; gap: 10px; padding: 4px 0 12px 54px; border-bottom: 1px solid var(--linha); color: var(--suave); font-size: 14px; }
-.volume input { flex: 1; accent-color: var(--sangue); }
+.volume[hidden] { display: none; }
+.volume input { flex: 1; min-width: 0; accent-color: var(--sangue); }
 
 /* ---------- conversa de criação de personagem ---------- */
 #janelaCriacao .caixa { width: min(760px, 96vw); height: min(86vh, 900px); display: flex; flex-direction: column; padding-bottom: 14px; }
@@ -877,7 +887,9 @@ body.sem-ilustra .ilustra { display: none; }
   #janelaCriacao .caixa { height: 94%; max-height: 94%; padding-bottom: 0; }
   #formCriacao { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
   #textoCriacao { font-size: 16px; }
-  .volume { padding-left: 54px; }
+  .volume { padding-left: 54px; flex-wrap: wrap; }
+  .volume > span:first-child { flex: 0 0 100%; }
+  .volume input { min-height: 32px; }
 }
 
 /* toque (celular, tablet): explicações abrem com um toque, numa caixa embaixo da tela */
@@ -1124,17 +1136,31 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
 .audio-msg .tempo { font-family: var(--mono); font-size: 11.5px; color: var(--suave); min-width: 34px; text-align: right; }
 /* opções do Narrador e sugestões de ação: tocar é o mesmo que escrever e enviar */
 .escolhas { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 16px; }
-.escolhas .rot-esc { font-family: var(--mono); font-size: 12px; letter-spacing: .06em; color: var(--suave); }
+.escolhas .rot-esc { font-family: var(--titulo); font-size: 15px; letter-spacing: .04em; color: var(--ouro); }
 .escolhas button.escolha { display: flex; align-items: baseline; gap: 10px; width: 100%; height: auto; min-height: 44px; padding: 10px 14px; text-align: left;
   font-family: inherit; font-size: .95em; line-height: 1.4; letter-spacing: 0; white-space: normal; color: var(--texto); background: var(--painel2); background-image: none;
   border: 1px solid var(--linha); border-radius: 10px; box-shadow: none; text-shadow: none; text-transform: none; }
 .escolhas button.escolha:hover:not(:disabled), .escolhas button.escolha:focus-visible { border-color: var(--ouro); background: color-mix(in srgb, var(--ouro) 9%, var(--painel2)); }
 .escolhas button.escolha:focus-visible { outline: 2px solid var(--ouro); outline-offset: 2px; }
 .escolhas button.escolha[aria-pressed="true"] { border-color: var(--ouro); background: color-mix(in srgb, var(--ouro) 15%, var(--painel2)); }
-.escolhas button.escolha .num { flex: none; color: var(--ouro); font-family: var(--mono); font-size: .85em; min-width: 1.1em; }
+.escolhas button.escolha .num { flex: none; color: var(--ouro); font-variant-numeric: lining-nums tabular-nums; min-width: 1em; }
 .escolhas button.escolha:disabled { opacity: .6; }
-.escolhas .dica-esc { font-size: 13px; color: var(--suave); }
+.escolhas .dica-esc { font-size: 14px; color: var(--suave); }
 .escolhas .mandar-esc { align-self: flex-start; height: 44px; }
+/* aviso da primeira vez, no alto da tela: não cobre as sugestões nem a caixa de escrever */
+#avisoSug { position: fixed; z-index: 25; top: calc(72px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(440px, calc(100vw - 24px));
+  padding: 14px 16px; border: 1px solid var(--ouro); border-radius: 12px; background: var(--painel); box-shadow: 0 12px 34px #000b; line-height: 1.45; }
+#avisoSug[hidden] { display: none; }
+/* recado curto que some sozinho ("Configurações salvas.") */
+#recado { position: fixed; z-index: 40; left: 50%; bottom: calc(120px + env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: min(440px, calc(100vw - 32px)); width: max-content;
+  padding: 11px 18px; border-radius: 10px; border: 1px solid var(--linha); background: var(--painel); color: var(--texto); font-size: 16px; line-height: 1.35; box-shadow: 0 10px 30px #000a; }
+#recado.alerta { border-color: var(--sangue-vivo); }
+#recado[hidden] { display: none; }
+#config .caixa.puxando { transition: none; animation: none; }
+#config .caixa.voltando { transition: transform .2s ease-out; animation: none; }
+#avisoSug b { display: block; font-family: var(--titulo); font-weight: 500; font-size: 17px; color: var(--ouro); margin-bottom: 4px; }
+#avisoSug .bts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+#avisoSug button { height: 44px; padding: 0 16px; }
 /* fim da sessão: impressões ou encerrar */
 #despedida { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--ouro); border-radius: 10px;
   background: color-mix(in srgb, var(--ouro) 7%, var(--painel)); }
@@ -1218,7 +1244,7 @@ body.despedida #rodada, body.despedida .opcoes-envio, body.despedida #sugPrivada
 .visual .conceito { aspect-ratio: auto; max-height: 60vh; object-fit: contain; }
 .visual .retrato.so { width: min(100%, 260px); aspect-ratio: auto; max-height: 420px; object-fit: contain; }
 /* a rodada aberta: título e botões numa linha, o andamento na linha de baixo, depois quem está na mesa */
-#rodada .pessoas .rot { font-family: var(--mono); font-size: 11.5px; color: var(--fraco); align-self: center; letter-spacing: .04em; }
+#rodada .pessoas .rot { font-size: 13px; color: var(--fraco); align-self: center; letter-spacing: .04em; }
 @media (max-width: 760px) {
   #formConversa > .nota, #formDuvida > .nota { display: none; }
   #rodada.aberta { padding: 8px 12px 10px; }
@@ -1522,12 +1548,20 @@ body.despedida #rodada, body.despedida .opcoes-envio, body.despedida #sugPrivada
   </div>
 </div>
 
+<div id="avisoSug" role="status" hidden>
+  <b>Sugestões de ação</b>
+  No fim de cada narração, o Narrador propõe três ações para o seu personagem. Se preferir jogar sem elas, desligue em ⚙ Configurações → Jogo.
+  <div class="bts"><button type="button" data-sug="ok">Entendi</button><button type="button" class="sec" data-sug="desligar">Desligar sugestões</button></div>
+</div>
+
+<div id="recado" role="status" aria-live="polite" hidden></div>
+
 <div id="config" hidden>
   <form class="caixa" id="formConfig">
     <h2>CONFIGURAÇÕES</h2>
     <div class="cfg-grupo">NESTE APARELHO</div>
 
-    <details class="cfg-sec" open>
+    <details class="cfg-sec">
       <summary><span class="ic">🔔</span><span>Avisos<small>Sons e alertas que puxam a sua atenção de volta</small></span></summary>
       <label class="chave"><input type="checkbox" id="cfgSomVez"><span class="trilho"></span>
         <span class="txt">Sua vez de agir<small>Som e a caixa de texto piscando quando o Narrador termina e falta a sua ação.</small></span></label>
@@ -1537,7 +1571,7 @@ body.despedida #rodada, body.despedida .opcoes-envio, body.despedida #sugPrivada
         <span class="txt">Todos declararam<small>Um som diferente quando a rodada fecha.</small></span></label>
       <label class="chave so-grupo"><input type="checkbox" id="cfgSomConversa"><span class="trilho"></span>
         <span class="txt">Mensagem na conversa<small>Um toque a cada mensagem dos outros jogadores na aba Conversa, quando você não está nela.</small></span></label>
-      <div class="volume"><span>Volume</span><input type="range" id="cfgSomVol" min="0" max="100" step="1"><button type="button" class="sec mini" id="cfgSomTestar">Ouvir</button></div>
+      <div class="volume"><span>Volume dos avisos</span><input type="range" id="cfgSomVol" aria-label="Volume dos avisos" min="0" max="100" step="1"><button type="button" class="sec mini" id="cfgSomTestar">Ouvir</button></div>
       <label class="chave" id="rotVibrar"><input type="checkbox" id="prefVibrar"><span class="trilho"></span>
         <span class="txt">Vibrar<small>Junto com os avisos e quando os dados caem.</small></span></label>
       <label class="chave" id="rotTela"><input type="checkbox" id="prefTela"><span class="trilho"></span>
@@ -1558,7 +1592,7 @@ body.despedida #rodada, body.despedida .opcoes-envio, body.despedida #sugPrivada
       <summary><span class="ic">♫</span><span>Som da mesa<small>Trilha sonora</small></span></summary>
       <label class="chave"><input type="checkbox" id="cfgTrilha"><span class="trilho"></span>
         <span class="txt">Trilha sonora<small>A música que o Narrador escolhe para a cena.</small></span></label>
-      <div class="volume"><span>Volume</span><input type="range" id="cfgVolume" min="0" max="100" step="1"><span id="cfgVolumeNum"></span></div>
+      <div class="volume"><span id="cfgVolumeRot">Volume da música</span><input type="range" id="cfgVolume" aria-labelledby="cfgVolumeRot" min="0" max="100" step="1"><span id="cfgVolumeNum"></span></div>
     </details>
 
     <details class="cfg-sec">
@@ -1700,6 +1734,7 @@ body.despedida #rodada, body.despedida .opcoes-envio, body.despedida #sugPrivada
       <summary><span class="ic">♫</span><span>Trilha no PC<small>Música nas caixas de som do PC</small></span></summary>
       <label class="chave"><input type="checkbox" id="cfgTrilhaPC"><span class="trilho"></span>
         <span class="txt">Tocar a trilha também no PC<small>Desligue quando jogar de outro lugar (pelo celular).</small></span></label>
+      <div class="volume" id="linhaVolPC"><span id="cfgVolPCRot">Volume no PC</span><input type="range" id="cfgVolPC" aria-labelledby="cfgVolPCRot" min="0" max="100" step="1"><span id="cfgVolPCNum"></span></div>
     </details>
 
     <details class="cfg-sec">
@@ -1809,7 +1844,14 @@ function textoFila(n, padrao) { return n > 0 ? `⏳ Na fila: ${n === 1 ? "1 imag
    Só valem na última narração, até o jogador responder. Tocar é o mesmo que escrever aquilo e enviar: no grupo vira a
    ação declarada, que dá para trocar, editar ou retirar enquanto a rodada não fecha. */
 const ESCOLHAS = {
-  atual: null, ligadas: true,
+  atual: null, ligadas: true, avisado: true,
+  /* o que a mesa guardou para este jogador (no solo, a configuração; no grupo, junto com o nome) */
+  carregar(c) { this.ligadas = !!c.sugestoes; this.avisado = c.sugestoes_avisado !== false; this.refrescar(this.atual); if (!this.ligadas) $("#avisoSug").hidden = true; },
+  async responderAviso(desligar) {
+    $("#avisoSug").hidden = true; this.avisado = true;
+    const r = await postar(GRUPO ? "api/pref" : "api/config", { sugestoes_avisado: true, ...(desligar ? { sugestoes: false } : {}) }).catch(() => ({}));
+    if (GRUPO ? r.eu : r.config) { if (GRUPO) EU = r.eu; this.carregar(GRUPO ? r.eu : r.config); }
+  },
   botao(t, i) { return `<button type="button" class="liso escolha" aria-pressed="false" disabled><span class="num">${i + 1}</span><span class="t">${esc(t)}</span></button>`; },
   html(ops) { return `<div class="escolhas opcoes" role="group" aria-label="Opções do Narrador">${ops.map((t, i) => this.botao(t, i)).join("")}</div>`; },
   ativar(d) { this.desativar(); if (!d) return; this.atual = d; this.refrescar(d); },
@@ -1825,9 +1867,10 @@ const ESCOLHAS = {
     const esperando = d._n && d._n.esperando;       /* a sugestão contaria o resultado antes de os dados caírem */
     if (this.ligadas && !esperando && d._sug && d._sug.length) {
       const s = document.createElement("div"); s.className = "escolhas sugestoes"; s.setAttribute("role", "group"); s.setAttribute("aria-label", "Sugestões de ação");
-      s.innerHTML = '<div class="rot-esc">SUGESTÕES PARA VOCÊ</div>' + d._sug.map((t, i) => this.botao(t, i)).join("") +
+      s.innerHTML = '<div class="rot-esc">Sugestões para você</div>' + d._sug.map((t, i) => this.botao(t, i)).join("") +
         '<div class="dica-esc">Toque em uma para usá-la ou escreva a sua ação.</div>';
       const reac = d.querySelector(":scope > .reacoes"); if (reac) reac.before(s); else d.appendChild(s);
+      if (!this.avisado) $("#avisoSug").hidden = false;
     }
     d.querySelectorAll("button.escolha").forEach(b => { b.disabled = false; });
     this.marcar();
@@ -2318,7 +2361,7 @@ $("#botaoFicha").addEventListener("click", () => document.body.classList.toggle(
 /* ---------------- configurações ---------------- */
 const NOMES_ESFORCO = { low: "baixo", medium: "médio", high: "alto", xhigh: "muito alto", max: "máximo" };
 function mostrarNarrador(c) {
-  if (!GRUPO && "sugestoes" in c) { ESCOLHAS.ligadas = !!c.sugestoes; ESCOLHAS.refrescar(ESCOLHAS.atual); }
+  if (!GRUPO && "sugestoes" in c) ESCOLHAS.carregar(c);
   definirEstilo(c.estilo_desenho);
   if (NO_PC && "trilha_no_pc" in c) TRILHA.doPC(c);
   $("#narradorTopo").textContent = c.provedor === "deepseek"
@@ -2350,6 +2393,10 @@ async function abrirConfig() {
   trocarGerador();
   $("#cfgChaveImg").value = ""; $("#cfgChaveImg").placeholder = c.tem_chave_imagens ? "chave já salva (deixe em branco para manter)" : "deixe em branco para usar de graça";
   $("#cfgTrilhaPC").checked = c.trilha_no_pc !== false;
+  /* aberta por outro endereço (internet, celular): são dois sons, o deste aparelho e o das caixas do PC */
+  $("#cfgVolumeRot").textContent = NO_PC ? "Volume da música" : "Volume neste aparelho";
+  $("#linhaVolPC").hidden = NO_PC || !("trilha_volume" in c);
+  $("#cfgVolPC").value = Math.round((+c.trilha_volume || 0) * 100); $("#cfgVolPCNum").textContent = $("#cfgVolPC").value + "%";
   $("#cfgProvedor").value = c.provedor;
   for (const o of $("#cfgModeloClaude").options) o.hidden = o.disabled = !!c.convidado && !["haiku", "sonnet"].includes(o.value);
   for (const o of $("#cfgEsforco").options) o.hidden = o.disabled = !!c.convidado && !["low", "medium"].includes(o.value);
@@ -2419,7 +2466,20 @@ async function atualizarModelos() {
     : "";
   if (s.rodando && !$("#config").hidden) timerModelos = setTimeout(atualizarModelos, 2000);
 }
-$("#botaoConfig").addEventListener("click", abrirConfig);
+$("#avisoSug").addEventListener("click", e => { const b = e.target.closest("[data-sug]"); if (b) ESCOLHAS.responderAviso(b.dataset.sug === "desligar"); });
+$("#botaoConfig").addEventListener("click", () => {
+  document.querySelectorAll(".cfg-sec[open]").forEach(d => { d.open = false; });      /* começa com tudo recolhido */
+  $("#formConfig").scrollTop = 0; abrirConfig();
+});
+/* um item aberto por vez: ao abrir um, o que estava aberto se recolhe, e o título tocado continua à vista */
+document.querySelectorAll(".cfg-sec > summary").forEach(s => s.addEventListener("click", () => {
+  const sec = s.parentElement; if (sec.open) return;
+  document.querySelectorAll(".cfg-sec[open]").forEach(d => { d.open = false; });
+  setTimeout(() => {      /* rola o bastante para mostrar o conteúdo, sem passar do título */
+    const caixa = $("#formConfig"), c = caixa.getBoundingClientRect(), topo = s.getBoundingClientRect().top - c.top - 12, sobra = sec.getBoundingClientRect().bottom - c.bottom + 12;
+    if (topo < 0) caixa.scrollTop += topo; else if (sobra > 0) caixa.scrollTop += Math.min(sobra, topo);
+  }, 0);
+}));
 $("#cfgProvedor").addEventListener("change", trocarBlocos);
 function trocarGerador() {
   const g = $("#cfgGerador").value, on = $("#cfgIlustra").checked;
@@ -2428,9 +2488,48 @@ function trocarGerador() {
 }
 $("#cfgGerador").addEventListener("change", trocarGerador);
 $("#cfgIlustra").addEventListener("change", trocarGerador);
-$("#cfgCancelar").addEventListener("click", () => { $("#config").hidden = true; });
-$("#config").addEventListener("click", e => { if (e.target.id === "config") $("#config").hidden = true; });
-document.addEventListener("keydown", e => { if (e.key === "Escape") $("#config").hidden = true; });
+function fecharConfig() { $("#config").hidden = true; }
+$("#cfgCancelar").addEventListener("click", fecharConfig);
+$("#config").addEventListener("click", e => { if (e.target.id === "config") fecharConfig(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") fecharConfig(); });
+/* recado curto no pé da tela */
+let timerRecado = null;
+function recado(texto, alerta) {
+  const r = $("#recado"); r.textContent = texto; r.classList.toggle("alerta", !!alerta); r.hidden = false;
+  clearTimeout(timerRecado); timerRecado = setTimeout(() => { r.hidden = true; }, alerta ? 9000 : 2600);
+}
+$("#recado").addEventListener("click", () => { $("#recado").hidden = true; });
+/* no celular, puxar a folha para baixo fecha (igual ao Cancelar). Só com a lista no topo: antes disso, o dedo rola a lista */
+(() => {
+  const f = $("#formConfig");
+  let y0 = null, x0 = 0, t0 = 0, dy = 0, puxando = false;
+  const soltar = fechar => {
+    if (!puxando) { y0 = null; return; }
+    puxando = false; y0 = null;
+    f.classList.remove("puxando"); f.classList.add("voltando");
+    f.style.transform = fechar ? "translateY(100%)" : "";
+    setTimeout(() => { if (fechar) fecharConfig(); f.classList.remove("voltando"); f.style.transform = ""; }, 200);
+  };
+  f.addEventListener("touchstart", e => {
+    if (puxando) { soltar(false); return; }         /* segundo dedo: desiste */
+    y0 = null;
+    if (!MOVEL.matches || e.touches.length !== 1 || f.scrollTop > 0 || e.target.closest("input[type=range], select, textarea")) return;
+    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; t0 = Date.now(); dy = 0;
+  }, { passive: true });
+  f.addEventListener("touchmove", e => {
+    if (y0 === null) return;
+    const ddy = e.touches[0].clientY - y0, ddx = Math.abs(e.touches[0].clientX - x0);
+    if (!puxando) {
+      if (Math.abs(ddy) < 8 && ddx < 8) return;
+      if (ddy <= 0 || ddx > ddy || f.scrollTop > 0) { y0 = null; return; }      /* está rolando, não puxando */
+      puxando = true; f.classList.add("puxando");
+    }
+    if (e.cancelable) e.preventDefault();
+    dy = Math.max(0, ddy); f.style.transform = `translateY(${dy}px)`;
+  }, { passive: false });
+  f.addEventListener("touchend", () => soltar(dy > 110 || (dy > 40 && dy / Math.max(1, Date.now() - t0) > .5)), { passive: true });
+  f.addEventListener("touchcancel", () => soltar(false), { passive: true });
+})();
 /* rolagem automática: no solo fica neste aparelho; no grupo, guardada com o seu nome na mesa */
 async function salvarRolagem() {
   const ligar = $("#cfgRolarSozinho").checked;
@@ -2442,13 +2541,13 @@ async function salvarRolagem() {
   const sug = $("#cfgSugestoes").checked;
   if (!!(EU && EU.rolar_sozinho) === ligar && !!(EU && EU.sugestoes) === sug) return;
   const r = await postar("api/pref", { rolar_sozinho: ligar, sugestoes: sug });
-  if (r.eu) { EU = r.eu; ESCOLHAS.ligadas = !!EU.sugestoes; ESCOLHAS.refrescar(ESCOLHAS.atual); }
+  if (r.eu) { EU = r.eu; ESCOLHAS.carregar(EU); }
 }
 $("#formConfig").addEventListener("submit", async e => {
   e.preventDefault();
   if (GRUPO && !(EU && EU.anfitriao)) {             /* jogador: só as preferências dele */
     const st = $("#cfgStatus");
-    try { await salvarRolagem(); st.style.color = "var(--ok)"; st.textContent = "Salvo."; setTimeout(() => { $("#config").hidden = true; }, 600); }
+    try { await salvarRolagem(); fecharConfig(); recado("Configurações salvas."); }
     catch (err) { st.style.color = "var(--sangue-vivo)"; st.textContent = "Erro ao salvar: " + err.message; }
     return;
   }
@@ -2475,15 +2574,16 @@ $("#formConfig").addEventListener("submit", async e => {
   if (GRUPO) { dados.senha_grupo = $("#cfgSenha").value.trim(); dados.prazo_rodada = +$("#cfgPrazo").value || 0; }
   const st = $("#cfgStatus");
   if (dados.provedor === "deepseek" && !dados.chave_deepseek && !$("#notaChave").textContent.startsWith("Chave já")) {
-    st.style.color = "var(--sangue-vivo)"; st.textContent = "Cole a chave da DeepSeek."; return;
+    st.style.color = "var(--sangue-vivo)"; st.textContent = "Cole a chave da DeepSeek.";
+    const sec = $("#cfgChave").closest(".cfg-sec"); if (!sec.open) sec.querySelector("summary").click();
+    return;
   }
   try {
     const j = await (await api("api/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dados) })).json();
     mostrarNarrador(j.config);
-    if (j.aviso) { st.style.color = "var(--sangue-vivo)"; st.textContent = j.aviso; return; }
-    st.style.color = "var(--ok)";
-    st.textContent = j.trocou_provedor ? "Salvo. A próxima mensagem começa uma conversa nova." : "Salvo.";
-    setTimeout(() => { $("#config").hidden = true; }, j.trocou_provedor ? 1800 : 700);
+    fecharConfig();                                  /* salvou: fecha na hora; o que houver a dizer vai no recado */
+    if (j.aviso) recado("Salvo, mas atenção: " + j.aviso, true);
+    else recado(j.trocou_provedor ? "Salvo. A próxima mensagem começa uma conversa nova." : "Configurações salvas.");
   } catch (err) {
     st.style.color = "var(--sangue-vivo)"; st.textContent = "Erro ao salvar: " + err.message;
   }
@@ -3807,7 +3907,7 @@ async function enviarGrupo(t, deBotao) {
 
 async function carregarGrupo() {
   const j = await (await api("api/historico")).json();
-  EU = j.eu; ESCOLHAS.ligadas = !!(EU && EU.sugestoes); ultimoEv = j.ultimo; narrAtual = null; PENDENTES = new Set(j.pendentes || []);
+  EU = j.eu; ESCOLHAS.carregar(EU || {}); ultimoEv = j.ultimo; narrAtual = null; PENDENTES = new Set(j.pendentes || []);
   Object.keys(ROLAGENS_UI).forEach(k => delete ROLAGENS_UI[k]);
   mostrarEu();
   lista.innerHTML = "";
@@ -4009,23 +4109,28 @@ async function montarSeletorFicha() {
 
 /* crônica nova: campanha (várias sessões) ou one-shot (uma história fechada, para jogar numa tarde) */
 const NOME_FORMATO = { oneshot: "One-shot", "oneshot-encerrada": "One-shot encerrada" };
-function escolherFormato(alvo, seguir) {
-  const caixa = document.createElement("div"); caixa.className = "formato-escolha";
-  caixa.innerHTML = `<div class="nota" style="margin:10px 0 6px">Que tipo de história?</div>
-    <button type="button" class="grande" data-f="campanha">📜 Campanha: várias sessões, a história continua</button>
-    <button type="button" class="grande sec" data-f="oneshot" style="margin-top:6px">⏳ One-shot: uma aventura fechada, para jogar numa tarde</button>
-    <div class="nota">No fim da one-shot, dá para transformá-la em campanha ou encerrar por ali (botão Campanha).</div>`;
-  alvo.replaceWith(caixa);
-  caixa.querySelectorAll("[data-f]").forEach(b => b.onclick = () => {      /* segundo passo: o tamanho da narração */
-    const formato = b.dataset.f;
-    caixa.innerHTML = `<div class="nota" style="margin:10px 0 6px">${formato === "oneshot" ? "⏳ One-shot" : "📜 Campanha"}. Quanto o Narrador escreve?</div>
-      <button type="button" class="grande" data-n="">📖 Narração normal: cenas com mais clima e detalhes</button>
-      <button type="button" class="grande sec" data-n="curta" style="margin-top:6px">⚡ Narração curta: poucas frases, direto ao ponto</button>
-      <div class="nota">A curta é boa para jogar em grupo no celular. Dá para trocar no meio da história, no botão Campanha.</div>`;
-    caixa.querySelectorAll("[data-n]").forEach(n => n.onclick = () => {
-      caixa.querySelectorAll("button").forEach(x => x.disabled = true); seguir(formato, n.dataset.n);
-    });
-  });
+/* passo a passo no lugar do botão `alvo`: só o passo atual aparece, com o que já foi escolhido e o Voltar.
+   aoVoltar: voltou do primeiro passo (quem chama mostra de novo as outras opções) */
+function escolherFormato(alvo, seguir, { titulo = "História nova", aoVoltar } = {}) {
+  const caixa = document.createElement("div"); caixa.className = "passos"; caixa.setAttribute("role", "group"); caixa.setAttribute("aria-label", titulo);
+  const passo = (escolhido, pergunta, opcoes, nota, voltar, escolher) => {
+    caixa.innerHTML = `<div class="passo-topo"><button type="button" class="sec mini" data-voltar>← Voltar</button><span>${escolhido}</span></div>
+      <h3>${pergunta}</h3>
+      ${opcoes.map(([v, t, d], k) => `<button type="button" class="grande ${k ? "sec" : ""}" data-v="${v}">${t}<small>${d}</small></button>`).join("")}
+      <div class="nota">${nota}</div>`;
+    caixa.querySelector("[data-voltar]").onclick = voltar;
+    caixa.querySelectorAll("[data-v]").forEach(b => b.onclick = () => escolher(b.dataset.v));
+    caixa.querySelector("[data-v]").focus({ preventScroll: true }); caixa.scrollIntoView({ block: "nearest" });
+  };
+  const tipo = () => passo(esc(titulo), "Que tipo de história?",
+    [["campanha", "📜 Campanha", "Várias sessões: a história continua."], ["oneshot", "⏳ One-shot", "Uma aventura fechada, para jogar numa tarde."]],
+    "No fim da one-shot, dá para transformá-la em campanha ou encerrar por ali (botão Campanha).",
+    () => { caixa.replaceWith(alvo); if (aoVoltar) aoVoltar(); alvo.focus({ preventScroll: true }); }, tamanho);
+  const tamanho = formato => passo(`${esc(titulo)} · ${formato === "oneshot" ? "One-shot" : "Campanha"}`, "Quanto o Narrador escreve?",
+    [["", "📖 Narração normal", "Cenas com mais clima e detalhes."], ["curta", "⚡ Narração curta", "Poucas frases, direto ao ponto."]],
+    "A curta é boa para jogar em grupo no celular. Dá para trocar no meio da história, no botão Campanha.",
+    tipo, narracao => { caixa.querySelectorAll("button").forEach(x => x.disabled = true); seguir(formato, narracao); });
+  alvo.replaceWith(caixa); tipo();
 }
 /* escolha da crônica ao abrir a mesa (solo e anfitrião) */
 let cronicas = [], cronSel = null;
@@ -4049,7 +4154,7 @@ function desenharCronicas() {
     <button type="button" class="sec" id="cronSolo" style="width:100%">Voltar a jogar sozinho (encerra o grupo)</button>` : "";
   if (!cronicas.length) {
     corpo.innerHTML = `<div style="margin-top:18px">${novas}<div class="nota">Ainda não há crônicas${GRUPO ? " em grupo" : ""}.
-      O Narrador começa pela Sessão Zero: cidade, época, tom e limites, e depois os personagens.</div>${regraGrupo}${botaoSolo}</div>`;
+      O Narrador começa pela Sessão Zero: cidade, época, tom e limites, e depois os personagens.</div><div data-nota-grupo>${regraGrupo}</div>${botaoSolo}</div>`;
   } else {
     const c = cronicas.find(x => x.id === cronSel) || cronicas[0];
     const sessao = s => (s || "").replace(/\s*\(.*$/, "");
@@ -4095,10 +4200,16 @@ function desenharCronicas() {
       : confirmarCronica({ acao: "continuar", id: c.id });
   }
   if ($("#cronSolo")) $("#cronSolo").onclick = () => voltarSolo($("#cronSolo"), e => { $("#cronicaErro").textContent = e; });
-  corpo.querySelectorAll("[data-nova]").forEach(b => b.onclick = () => escolherFormato(b, (formato, narracao) => {
-    if (b.dataset.nova === "grupo" && !GRUPO) abrirMesaGrupo({ nova: true, formato, narracao });
-    else confirmarCronica({ acao: "nova", formato, narracao });
-  }));
+  const botoesNova = [...corpo.querySelectorAll("[data-nova]")], notaGrupo = corpo.querySelector("[data-nota-grupo]");
+  botoesNova.forEach(b => b.onclick = () => {
+    const grupo = b.dataset.nova === "grupo", outros = botoesNova.filter(x => x !== b);
+    const mostrar = sim => { outros.forEach(x => { x.hidden = !sim; }); if (notaGrupo && !grupo) notaGrupo.hidden = !sim; };
+    mostrar(false);                                        /* escolheu solo: o grupo some até voltar (e vice-versa) */
+    escolherFormato(b, (formato, narracao) => {
+      if (grupo && !GRUPO) abrirMesaGrupo({ nova: true, formato, narracao });
+      else confirmarCronica({ acao: "nova", formato, narracao });
+    }, { titulo: grupo ? "Nova crônica em grupo" : "Nova crônica solo", aoVoltar: () => mostrar(true) });
+  });
 }
 /* da mesa solo para a mesa em grupo, já com a crônica escolhida (ou uma nova em grupo) */
 async function abrirMesaGrupo(dados) {
@@ -4161,7 +4272,9 @@ async function abrirCampanha() {
       confirmarNova = true; $("#campNova").textContent = "Tem certeza? Clique de novo para guardar a atual e começar outra";
       return;
     }
-    escolherFormato($("#campNova"), (formato, narracao) => trocarCampanha({ acao: "nova", formato, narracao }));
+    const nova = $("#campNova");
+    escolherFormato(nova, (formato, narracao) => trocarCampanha({ acao: "nova", formato, narracao }),
+      { aoVoltar: () => { confirmarNova = false; nova.textContent = "✦ Começar uma história nova"; } });
   };
   $("#campNarracao").onclick = async () => {
     $("#campNarracao").disabled = true;
@@ -4970,7 +5083,7 @@ const TRILHA = {
         try {
           this.ctx = new C(); this.mestre = this.ctx.createGain(); this.mestre.gain.value = this.vol(); this.mestre.connect(this.ctx.destination);
           this.ganhos = this.els.map(a => { const g = this.ctx.createGain(); g.gain.value = 0; this.ctx.createMediaElementSource(a).connect(g); g.connect(this.mestre); return g; });
-        } catch (e) { this.ctx = null; this.ganhos = []; }
+        } catch (e) { this.ctx = this.mestre = null; this.ganhos = []; }   /* sem Web Audio, o volume vai direto no player */
       }
       this.els.forEach((a, i) => { a.preload = "auto"; a.addEventListener("ended", () => this.proxima(i)); });
     }
@@ -5026,10 +5139,14 @@ const TRILHA = {
     if (!this.els.length) return;
     this.els.forEach((a, i) => { this.rampa(i, 0, 2); clearTimeout(a._p); a._p = setTimeout(() => a.pause(), 2200); });
   },
+  volumePC(v) {
+    this.volPC = v; clearTimeout(this._tv);
+    this._tv = setTimeout(() => postar("api/config", { trilha_volume: v / 100 })
+      .then(r => { if (r.erro) RECADO.mostrar(r.erro); }).catch(() => RECADO.mostrar("O volume não foi trocado: a mesa não respondeu.")), 250);
+  },
   volume() {
     if (NO_PC && this.pc !== null) {          /* volume do tocador do PC (espera parar de arrastar) */
-      this.volPC = +PREF.trilhaVol; clearTimeout(this._tv);
-      this._tv = setTimeout(() => postar("api/config", { trilha_volume: this.volPC / 100 }), 250); return;
+      this.volumePC(+PREF.trilhaVol); return;
     }
     if (this.mestre) this.mestre.gain.value = this.vol();
     else this.els.forEach((a, i) => { if (i === this.atual && !a.paused) try { a.volume = this.vol(); } catch (e) {} });
@@ -5074,6 +5191,12 @@ document.addEventListener("visibilitychange", () => {
 $("#cfgMicPC").addEventListener("change", () => { MIC.pc = null; });   /* o 🎤 pergunta de novo ao PC */
 $("#cfgTrilhaPC").addEventListener("change", e => { if (NO_PC && TRILHA.pc !== null) { TRILHA.pc = e.target.checked; $("#cfgTrilha").checked = e.target.checked; TRILHA.atualizar(); } });
 $("#cfgVolume").addEventListener("input", e => { PREF.trilhaVol = +e.target.value; $("#cfgVolumeNum").textContent = PREF.trilhaVol + "%"; TRILHA.volume(); salvarPref(); });
+/* duas abas da mesma mesa: mexer no volume numa vale para a que está tocando */
+window.addEventListener("storage", e => {
+  if (e.key !== "prefMovel" || !e.newValue || NO_PC) return;
+  try { PREF.trilhaVol = JSON.parse(e.newValue).trilhaVol; TRILHA.volume(); $("#cfgVolume").value = PREF.trilhaVol; $("#cfgVolumeNum").textContent = PREF.trilhaVol + "%"; } catch (x) {}
+});
+$("#cfgVolPC").addEventListener("input", e => { $("#cfgVolPCNum").textContent = e.target.value + "%"; TRILHA.volumePC(+e.target.value); });
 function aplicarIlustra() { document.body.classList.toggle("sem-ilustra", !PREF.ilustra); }
 $("#cfgVerIlustra").addEventListener("change", e => { PREF.ilustra = e.target.checked; salvarPref(); aplicarIlustra(); });
 aplicarIlustra();

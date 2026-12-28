@@ -83,7 +83,7 @@ def montar_mesa():
         (camp / s).write_text("NOVA", encoding="utf-8")                   # nunca retoma uma conversa de verdade
     config = {"provedor": "claude", "modelo_claude": "sonnet", "esforco": "medium", "senha_grupo": SENHA,
               "chave_anfitriao": CHAVE, "ilustracoes": False,
-              "trilha_no_pc": False, "nova_conversa_ao_iniciar": False, "prazo_rodada": 0}
+              "trilha_no_pc": False, "nova_conversa_ao_iniciar": False, "prazo_rodada": 0, "sugestoes": False}
     (pasta / "ferramentas" / "config-interface.json").write_text(json.dumps(config), encoding="utf-8")
     return pasta
 
@@ -1475,14 +1475,19 @@ def testes_escolhas(pasta, env, controle):
         check("⟦op:A¦B⟧" in fluxo and "⟦op:C¦D⟧" in fluxo and not re.search(r"\[(op|sug|cena)", fluxo) and "Fim." in fluxo,
               "várias marcas no mesmo pedaço: todas são tratadas, na ordem", fluxo)
         p = ultimo_pedido(controle)
-        check("BOTÕES DE ESCOLHA" in p and "sugestões de ação ligadas" not in p, "desligadas (padrão), a mesa não pede sugestões")
+        check("BOTÕES DE ESCOLHA" in p and "sugestões de ação ligadas" not in p, "desligadas, a mesa não pede sugestões")
         check("sugestoes" not in ultima(), "e nada fica guardado")
         extra.write_text("[sugestões: abro a porta ; escuto atrás dela ; grito ; quarta]", encoding="utf-8")
         evs = enviar_solo(srv, "SEM-PEDIR")
         check(not any(e.get("tipo") == "sugestoes" for e in evs) and "abro a porta" not in txt(evs),
               "sugestão que ninguém pediu some do texto")
+        srv.req("POST", "/api/config", {"esforco": "low"}, headers=M)
         st, r = srv.req("POST", "/api/config", {"sugestoes": True}, headers=M)
+        check(r["config"]["esforco"] == "low", "mudar só uma opção não mexe no esforço do Narrador", r["config"].get("esforco"))
         check(st == 200 and r["config"]["sugestoes"] is True, "⚙ → Jogo liga as sugestões", r)
+        check(r["config"]["sugestoes_avisado"] is False, "quem ainda não viu recebe o aviso das sugestões")
+        r = srv.req("POST", "/api/config", {"sugestoes_avisado": True}, headers=M)[1]
+        check(r["config"]["sugestoes_avisado"] is True and r["config"]["sugestoes"] is True, "o aviso só aparece uma vez", r)
         evs = enviar_solo(srv, "COM-SUGESTOES")
         sug = [e for e in evs if e.get("tipo") == "sugestoes"]
         check(len(sug) == 1 and sug[0]["lista"] == ["abro a porta", "escuto atrás dela", "grito"], "chegam 3 sugestões, à parte", sug)
@@ -1506,9 +1511,10 @@ def testes_escolhas(pasta, env, controle):
             (pasta / "personagens" / f"sug-{i}.md").write_text(ficha("Heroi " + n, n), encoding="utf-8")
             srv.req("POST", "/api/escolher-ficha", {"arquivo": f"sug-{i}.md"}, token=T[n])   # recusado se já tem outro
         heroi = rodada(srv, T, "Caio")[1]["eu"]["personagem"]
-        st, r = srv.req("POST", "/api/pref", {"sugestoes": True}, token=T["Bia"])
-        check(r["eu"]["sugestoes"] is True and r["eu"]["rolar_sozinho"] is False, "no grupo, cada jogador liga a sua", r)
-        srv.req("POST", "/api/pref", {"sugestoes": True}, token=T["Caio"])
+        eu = rodada(srv, T, "Bia")[1]["eu"]
+        check(eu["sugestoes"] is True and eu["sugestoes_avisado"] is False, "no grupo, as sugestões já vêm ligadas, com o aviso por ver", eu)
+        st, r = srv.req("POST", "/api/pref", {"sugestoes": False, "sugestoes_avisado": True}, token=T["Ana"])
+        check(r["eu"]["sugestoes"] is False and r["eu"]["rolar_sozinho"] is False, "cada jogador desliga a sua", r)
         extra.write_text("[sugestões: Bia = SUG-BIA um ; dois ; três]\n[sugestões: " + heroi + " = SUG-CAIO um ; dois ; três]\n"
                          "[sugestões: Ana = SUG-ANA ; dois ; três]", encoding="utf-8")
         def jogar(texto):
@@ -1524,11 +1530,12 @@ def testes_escolhas(pasta, env, controle):
         check(vis["Bia"].get("sugestoes", [""])[0] == "SUG-BIA um" and "SUG-CAIO" not in txt(vis["Bia"]), "Bia vê só as dela", vis["Bia"])
         check(vis["Caio"].get("sugestoes", [""])[0] == "SUG-CAIO um" and "SUG-BIA" not in txt(vis["Caio"]),
               "Caio vê só as dele (o Narrador usou o nome do personagem)", vis["Caio"])
-        check("SUG-" not in txt(vis["Ana"]), "quem não ligou não vê nenhuma, nem o anfitrião", vis["Ana"])
+        check("SUG-" not in txt(vis["Ana"]), "quem desligou não vê nenhuma, nem o anfitrião", vis["Ana"])
         evs = srv.req("GET", "/api/eventos?desde=1", token=T["Bia"])[1]
         check("SUG-BIA" in txt(evs) and "SUG-CAIO" not in txt(evs), "nem pelos avisos ao vivo")
-        T["Bia"] = entrar(srv, "Bia", ap)
-        check(srv.req("GET", "/api/historico", token=T["Bia"])[1]["eu"]["sugestoes"] is True, "a escolha fica guardada com o nome")
+        T["Ana"] = entrar(srv, "Ana", ap, True)
+        eu = rodada(srv, T)[1]["eu"]
+        check(eu["sugestoes"] is False and eu["sugestoes_avisado"] is True, "a escolha fica guardada com o nome", eu)
     finally:
         extra.unlink(missing_ok=True)
         srv.derrubar()
