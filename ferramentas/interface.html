@@ -420,6 +420,7 @@ button.grande[hidden] { display: none; }
   box-shadow: 0 0 0 0 #d6282899; animation: chama 1.6s infinite; }
 @keyframes chama { 0% { box-shadow: 0 0 0 0 #d6282899; } 70% { box-shadow: 0 0 0 12px #d6282800; } 100% { box-shadow: 0 0 0 0 #d6282800; } }
 .rolagem.pendente .rol-res { visibility: hidden; }
+.rol-depois { display: none !important; }                 /* o que só existe por causa do resultado: aparece quando os dados pousam */
 .espera-rolagem { color: var(--fraco); font-style: italic; font-size: 15px; margin-top: 8px; animation: pisca 1.6s infinite; }
 .rol-espera { position: absolute; right: 14px; bottom: 12px; display: flex; align-items: center; gap: 10px;
   font-family: var(--serif); font-style: italic; font-size: 14px; color: var(--suave); }
@@ -2100,17 +2101,26 @@ function cartaoRolagem(r, ev, vivo, ordem, n) {
     <div class="rol-mesa"></div>
     <div class="rol-res ${res.cls}">${esc(res.txt)}${res.sub ? `<small>${esc(res.sub)}</small>` : ""}</div>`;
   const mesa = c.querySelector(".rol-mesa");
+  /* antes de os dados caírem, nada na mesa pode contar o resultado: nem a soma ("+ 3 = 4"), nem os dados que só existem
+     por causa dele (dano, 10 que rola de novo, perda). Cada coisa aparece quando pousa o dado que vem antes dela. */
+  const segredos = []; let consequencia = 0;
   const faces = [];
   const addDado = (v, extra) => {
     const w = document.createElement("span"); w.className = "d10w";
     /* a forma do dado (d6, d100...) já antes de rolar; a cor do resultado só quando ele pousa (formaDado vem do sistema.js) */
     const forma = typeof formaDado === "function" ? formaDado(r, v, extra) : "";
     const d = document.createElement("span"); d.className = "d10" + (extra ? " extra" : "") + (forma ? " " + forma : "");
-    w.appendChild(d); mesa.appendChild(w); faces.push({ w, d, v, extra });
+    w.appendChild(d); mesa.appendChild(w); esconderDepois(w); faces.push({ w, d, v, extra });
   };
+  const esconderDepois = x => { if (vivo && consequencia) { x.classList.add("rol-depois"); segredos.push({ depois: consequencia, revelar: () => x.classList.remove("rol-depois") }); } };
   for (const p of pecasRolagem(r)) {
     if (p.quebra) { const q = document.createElement("span"); q.className = "rol-quebra"; mesa.appendChild(q); }
-    else if (p.sep != null) { const s = document.createElement("span"); s.className = "rol-sep" + (p.rotulo ? " rol-rot" : ""); s.textContent = p.sep; mesa.appendChild(s); }
+    else if (p.sep != null) {
+      const s = document.createElement("span"); s.className = "rol-sep" + (p.rotulo ? " rol-rot" : ""); s.textContent = p.sep; mesa.appendChild(s);
+      if (vivo && faces.length && !consequencia && /rola de novo|^dano$|^perda|^máximo/.test(p.sep)) consequencia = faces.length;
+      esconderDepois(s);
+      if (vivo && faces.length && /=\s*-?\d/.test(p.sep)) { s.textContent = p.sep.replace(/=.*$/, "= ?"); segredos.push({ depois: faces.length, revelar: () => { s.textContent = p.sep; } }); }
+    }
     else addDado(p.v, p.extra);
   }
   const mostrar = f => { const cl = classeDado(r, f.v, f.extra); f.d.textContent = rotuloFace(r, f.v, f.extra); f.d.className = "d10" + (f.extra ? " extra " : " ") + cl;
@@ -2128,6 +2138,7 @@ function cartaoRolagem(r, ev, vivo, ordem, n) {
       const giro = setInterval(() => { f.d.textContent = faceAleatoria(r, f.v, f.extra); }, 65);
       setTimeout(() => {
         clearInterval(giro); f.w.classList.remove("rolando"); mostrar(f); f.w.classList.add("pousou"); vibrar(9);
+        segredos.forEach(s => { if (s.depois === i + 1) s.revelar(); });
         if (i === faces.length - 1) setTimeout(() => {
           soltarTexto(n);
           c.querySelector(".rol-res").classList.add("aparece");

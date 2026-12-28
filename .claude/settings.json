@@ -7,6 +7,8 @@
       "Bash(py -3.12 ferramentas/anotar.py:*)",
       "Bash(py -3.12 ferramentas/combate.py:*)",
       "Bash(py -3.12 ferramentas/itens.py:*)",
+      "Bash(py -3.12 ferramentas/evoluir.py:*)",
+      "Bash(py -3.12 ferramentas/lembrar.py:*)",
       "Bash(python ferramentas/rolar.py:*)",
       "Bash(python ferramentas/anotar.py:*)",
       "Bash(grep:*)",

@@ -177,6 +177,82 @@ FICHAS_EVOLUCAO = [_evolucao("Tzimisce", "Auspícios 1 · Vicissitude 2", 9), _e
                    _evolucao("Brujah", "Rapidez 1, Potência 2 (forte, sempre), Presença 1", 0)]
 
 
+def _ficha_upar(cla, disc, xp, tabela, aparencia=2):
+    if tabela:
+        at = ("## Atributos (7/5/3)\n| Físicos | | Sociais | | Mentais | |\n|---|---|---|---|---|---|\n| Força | 2 | Carisma | 3 | Percepção | 1 |\n"
+              f"| Destreza | 5 | Manipulação | 2 | Inteligência | 4 |\n| Vigor | 1 | Aparência | {aparencia} | Raciocínio | 3 |\n\n"
+              "## Habilidades\n| Talentos | | Perícias | | Conhecimentos | |\n|---|---|---|---|---|---|\n"
+              "| Briga | 2 | Furtividade | 0 | Ocultismo | 1 |\n| Lábia | 5 | Armas de Fogo | 4 (Pistolas) | Ciência | 0 |\n\n"
+              "Especializações (Características 4+): Destreza (Mãos rápidas)\n\n")
+    else:
+        at = ("## Atributos\n- Físicos (3): Força 1 · Destreza 2 · Vigor 3\n- Sociais (5): Carisma 5 · Manipulação 2 · Aparência "
+              f"{aparencia}\n- Mentais (7): Percepção 4 · Inteligência 2 · Raciocínio 4\n\n## Habilidades\n- Talentos (13): Prontidão 3 · Esquiva 4\n"
+              "- Perícias (9): nenhuma\n- Conhecimentos (5): Acadêmicos 2\n\nEspecializações: Esquiva (Pular 4 metros)\n\n")
+    return (f"# Ficha — Teste Longo\n\n- Jogador: Bia\n- Clã: {cla}  - Geração: 12ª\n\n{at}## Vantagens\n- Disciplinas{disc}\n"
+            "- Antecedentes (5): Recursos 2 · Aliados 3\n- Virtudes (7; 1 grátis em cada): Consciência 2 · Autocontrole 4 · Coragem 5\n\n"
+            "## Traços derivados\n- Humanidade: 6\n- Força de Vontade permanente: 5   atual: 2\n- Pontos de Sangue: atual 9 / máx. 11   gasto por turno: 1\n\n"
+            f"## Experiência\n- Total ganho: {xp + 7}   Disponível: {xp}\n- Sessão 1: +2 (Disponível: 2 na hora)\n- Histórico de gastos:\n\n"
+            "## Notas\nForça 1, Destreza 2 e Disponível: 99 citados aqui não são a ficha.\n")
+
+
+# fichas inventadas (as duas formas que existem: tabela e lista) e o que o Narrador liberou aprender
+FICHAS_UPAR = [
+    (_ficha_upar("Tzimisce", ": Auspícios 1 · Vicissitude 2", 60, False), ["animalismo", "Dominação", "Briga", "Ocultismo"]),
+    (_ficha_upar("Nosferatu", " (3; do clã: Animalismo, Ofuscação, Potência): Ofuscação 3 (Manto das Sombras, Presença Invisível, Máscara das Mil Faces) · Animalismo 1 (Sussurros Selvagens)", 45, True, 0),
+     ["Potência", "Taumaturgia"]),
+    (_ficha_upar("Caitiff", ": Rapidez 1, Potência 4", 90, True), []),
+    (_ficha_upar("Brujah", ": nenhuma", 12, False), ["Presença", "Furtividade"]),
+    (_ficha_upar("Ventrue", ":", 200, True), ["Dominação", "Fortitude", "Presença", "Furtividade", "Ciência"])]
+
+
+# o pedido que os testes da mesa mandam de verdade, e o que tem de aparecer na ficha
+PEDIDO_UPAR = {"md": _ficha_upar("Tzimisce", ": Auspícios 1 · Vicissitude 2", 60, False).replace("Teste Longo", "Teste Upar").replace("Jogador: Bia", "Jogador:"),
+               "mestres": [("Teste", "Dominação")], "pedido": {"escolhas": [{"k": "d|Auspícios"}, {"k": "d|Dominação"}], "extras": {}},
+               "espera": ["Auspícios 2 · Vicissitude 2 · Dominação 1", "Disponível: 45", "- Gasto ("]}
+
+
+def dar_recurso(md, rnd):
+    import re
+    return re.sub(r"(Total ganho: \d+   Disponível: )(\d+)", lambda m: m.group(1) + str(int(m.group(2)) + rnd.randint(3, 25)), md, count=1)
+
+
+def conferir_upado(md, sistema):
+    """Depois de cada passo, a ficha continua dentro das regras."""
+    f, p = sistema.ler_ficha(md), []
+    if any(not 0 <= i["valor"] <= 5 for k in ("atributos", "habilidades") for g in f[k] for i in g["itens"]):
+        p.append("Característica fora de 0-5")
+    if f["xp"]["disp"] < 0 or not 1 <= f["humanidade"] <= 10 or not 1 <= f["fdv"]["perm"] <= 10 or f["fdv"]["atual"] != 2:
+        p.append(f"traços {f['xp']} {f['humanidade']} {f['fdv']}")
+    if "Força 1, Destreza 2 e Disponível: 99 citados" not in md or "Recursos 2 · Aliados 3" not in md or "Total ganho" not in md:
+        p.append("mexeu no texto solto")
+    return p
+
+
+def conferir_upar(sistema, dados, check):
+    """Os números do livro (p. 141-143), um por um."""
+    md, _ = FICHAS_UPAR[0]
+
+    def fazer(k, md=md, mestres=(), feitos=None):
+        try:
+            novo, resumo, _ = sistema.evoluir(md, [{"k": k}], {}, {"mestres": list(mestres), "feitos": feitos or {}, "dados": dados})
+            return 60 - sistema.ler_ficha(novo)["xp"]["disp"], novo
+        except ValueError as e:
+            return str(e), md
+    casos = {"d|Auspícios": 5, "d|Vicissitude": 10, "a|Vigor": 12, "a|Força": 4, "h|Prontidão": 6, "h|Esquiva": 8, "v|Consciência": 4, "t|Humanidade": 12, "t|Força de Vontade": 5}
+    r = {k: fazer(k)[0] for k in casos}
+    check(r == casos, "cada compra custa o que o livro manda", {k: (r[k], casos[k]) for k in casos if r[k] != casos[k]})
+    check(fazer("d|Dominação", mestres=["Dominacao"])[0] == 10 and fazer("h|Briga", mestres=["briga"])[0] == 3, "novidade com professor: Disciplina 10, Habilidade 3")
+    check("ensine" in str(fazer("d|Dominação")[0]) and "ensine" in str(fazer("h|Briga")[0]), "novidade sem professor: recusada")
+    check("história" in str(fazer("a|Força", feitos={"a|Força": 1})[0]), "um ponto por história em cada Característica")
+    check("máximo" in str(fazer("a|Carisma")[0]) and "máximo" in str(fazer("v|Coragem")[0]), "ninguém passa de 5")
+    check("não sobe" in str(fazer("a|Aparência", FICHAS_UPAR[1][0])[0]), "Nosferatu não compra Aparência (p. 74)")
+    check("Animalismo 2 (Sussurros Selvagens, O Chamado)" in fazer("d|Animalismo", FICHAS_UPAR[1][0])[1], "o poder novo aparece ao lado da Disciplina")
+    check("- Perícias (9): Furtividade 1" in fazer("h|Furtividade", mestres=["Furtividade"])[1], "Habilidade nova entra na lista do grupo certo")
+    check("- Disciplinas: Presença 1" in fazer("d|Presença", FICHAS_UPAR[3][0], ["Presença"])[1], "a primeira Disciplina troca o \"nenhuma\"")
+    pobre = md.replace("Disponível: 60", "Disponível: 3")
+    check("Falta experiência" in str(fazer("d|Auspícios", pobre)[0]), "sem experiência, nada feito")
+
+
 def conferir_evolucao(fichas, check):
     def no(i, disciplina, nivel):
         for g in fichas[i]["ramos"]:
@@ -187,7 +263,7 @@ def conferir_evolucao(fichas, check):
     a = no(0, "Auspícios", 1), no(0, "Auspícios", 2), no(0, "Vicissitude", 3), no(0, "Animalismo", 1), no(0, "Auspícios", 4)
     check([x.get("estado") for x in a] == ["tem", "pode", "falta", "falta", "falta"], "o que já tem, o que pode e o que falta", a)
     check(a[1]["custo"] == "5 XP" and "faltam 1." in a[2]["requisito"], "Disciplina do clã: nível atual × 5, com o que falta", a[2])
-    check("faltam 1." in a[3]["requisito"] and "professor" in a[3]["requisito"], "Disciplina nova: 10 e um professor", a[3])
+    check("faltam 1." in a[3]["requisito"] and "ensine" in a[3]["requisito"], "Disciplina nova: 10 e um professor", a[3])
     check("soma" not in a[4]["requisito"] and "30" in a[4]["requisito"], "o total até um nível distante (5 + 10 + 15)", a[4])
     check(no(1, "Quietus", 2).get("custo") == "6 XP" and no(1, "Quietus", 2).get("estado") == "pode", "Caitiff: nível atual × 6", no(1, "Quietus", 2))
     check(fichas[2]["eu"]["item"] == "malk" and no(2, "Potência", 2).get("custo") == "7 XP", "Disciplina de fora do clã: nível atual × 7")

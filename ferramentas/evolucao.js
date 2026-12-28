@@ -2,6 +2,38 @@
    do jogo: os clãs, como ler a ficha, quanto custa cada passo e o pedido das ilustrações. As Disciplinas e os poderes
    vêm do glossario.js. Textos curtos, nas nossas palavras; a página do livro vai junto. */
 window.EVOLUCAO = (() => {
+  /* o que esta tela e o servidor (sistema.py: evoluir) usam em comum; os testes conferem com o glossário e a lista abaixo */
+  const DADOS = /*DADOS*/{"clas":{"brujah":["Brujah",["Rapidez","Potência","Presença"]],
+      "gangrel":["Gangrel",["Animalismo","Fortitude","Metamorfose"]],
+      "malk":["Malkavianos",["Auspícios","Demência","Ofuscação"]],
+      "nosf":["Nosferatu",["Animalismo","Ofuscação","Potência"]],
+      "tor":["Toreador",["Auspícios","Rapidez","Presença"]],
+      "tre":["Tremere",["Auspícios","Dominação","Taumaturgia"]],
+      "ven":["Ventrue",["Dominação","Fortitude","Presença"]],
+      "las":["Lasombra",["Dominação","Tenebrosidade","Potência"]],
+      "tzi":["Tzimisce",["Animalismo","Auspícios","Vicissitude"]],
+      "ass":["Assamitas",["Rapidez","Ofuscação","Quietus"]],
+      "set":["Seguidores de Set",["Ofuscação","Presença","Serpentis"]],
+      "gio":["Giovanni",["Dominação","Necromancia","Potência"]],
+      "rav":["Ravnos",["Animalismo","Quimerismo","Fortitude"]],
+      "cait":["Caitiff",[]]},
+    "disciplinas":{"Animalismo":["Sussurros Selvagens","O Chamado","Acalmar a Besta","Dominar o Espírito","Expulsando a Besta"],
+      "Auspícios":["Sentidos Aguçados","Percepção da Aura","O Toque do Espírito","Telepatia","Projeção Psíquica"],
+      "Rapidez":[],
+      "Quimerismo":["Ignis Fatuus","Fata Morgana","Aparição","Permanência","Cruel Realidade"],
+      "Demência":["Paixão","Assombrar a Alma","Olhos do Caos","A Voz da Loucura","Insanidade Total"],
+      "Dominação":["O Comando","Hipnotizar","Ordenar Esquecimentos","Condicionamento","Possessão"],
+      "Fortitude":[],
+      "Necromancia":["Visão Cadavérica","Invocar o Espírito","Compelir","Assombração","Tormento"],
+      "Ofuscação":["Manto das Sombras","Presença Invisível","A Máscara das Mil Faces","Desaparecimento do Olho da Mente","Cobrindo o Grupo"],
+      "Tenebrosidade":["Jogo de Sombras","Mortalha das Trevas","Braços do Abismo","Metamorfose Sombria","Corpo de Sombras"],
+      "Potência":[],
+      "Presença":["Fascínio","Olhar Aterrorizante","Transe","Convocação","Majestade"],
+      "Metamorfose":["Os Olhos da Besta","Garras da Besta","Fusão com a Terra","A Forma da Besta","Forma de Névoa"],
+      "Quietus":["Silêncio Mortal","O Toque do Escorpião","O Chamado de Dagon","A Carícia de Baal","O Gosto da Morte"],
+      "Serpentis":["Os Olhos da Serpente","A Língua da Serpente","A Pele da Víbora","A Forma da Serpente","O Coração das Trevas"],
+      "Taumaturgia":["Um Gosto por Sangue","Fúria do Sangue","Potência do Sangue","Furto de Vitae","Caldeirão de Sangue"],
+      "Vicissitude":["Aspecto Maleável","Moldar a Carne","Moldar os Ossos","Forma Horripilante","Forma Sanguínea"]}}/*FIM*/;
   const CLAS = [
     { id: "brujah", nome: "Brujah", apelido: "Ralé", grupo: "Camarilla", trilhas: ["Rapidez", "Potência", "Presença"], p: 68, cor: "#b3352f",
       texto: "Rebeldes e idealistas, sempre com uma causa e pouca paciência.", bom: "Briga de perto, discursos inflamados e personagens que não aceitam ordens.",
@@ -78,7 +110,10 @@ window.EVOLUCAO = (() => {
       const nome = Object.keys(DISCIPLINAS).find(d => norm(d) === norm(m[1]));
       if (nome) tem[nome] = +m[2];
     }
-    return { nome: f ? f.nome : "", item: cla ? cla.id : "", tem, xp: (f && f.xp && f.xp.disp) || 0,
+    const virt = ((f && f.vantagens) || []).find(v => /^Virtudes/.test(v[0]));
+    return { nome: f ? f.nome : "", item: cla ? cla.id : "", tem,
+             a: valores(f && f.atributos), h: valores(f && f.habilidades), v: [...(virt ? virt[1] : "").matchAll(/([^\d·,;]+?)\s+(\d+)/g)].map(m => [m[1].trim(), +m[2]]),
+             hum: (f && f.humanidade) || 0, fdv: (f && f.fdv && f.fdv.perm) || 0, xp: (f && f.xp && f.xp.disp) || 0,
              recurso: `${(f && f.xp && f.xp.disp) || 0} de experiência` };
   }
 
@@ -86,23 +121,58 @@ window.EVOLUCAO = (() => {
   const fator = (doCla, caitiff) => caitiff ? 6 : doCla ? 5 : 7;
   const custo = (n, k) => n === 1 ? 10 : (n - 1) * k;
 
+  /* ---------- Atributos, Habilidades e o resto que a experiência compra (regras/resumo.md) ---------- */
+  const semProfessor = (nome, eu) => !(eu.mestres || []).some(m => norm(m) === norm(nome));
+  const jaSubiu = (k, eu) => !!(eu.feitos || {})[k];
+  const SO_UM = "Já subiu nesta história: só um ponto por história em cada Característica.";
+  /* o estado de um passo: { estado, custo, requisito, up } */
+  function passo(k, nome, n, atual, c, eu, { professor = "", impede = "", como = "" } = {}) {
+    if (n <= atual) return { estado: "tem", custo: "", requisito: "Você já tem." };
+    if (n > atual + 1) return { estado: "falta", custo: c + " XP", requisito: `Primeiro o nível ${n - 1}. Este passo custa ${c} de experiência.` };
+    const falta = c - eu.xp, motivo = impede || (jaSubiu(k, eu) ? SO_UM : "") || professor;
+    return { estado: falta <= 0 && !motivo ? "pode" : "falta", custo: c + " XP", up: { k, nome: `${nome} ${n}` },
+             requisito: [`Custa ${c} de experiência: você tem ${eu.xp}` + (falta > 0 ? `, faltam ${falta}.` : "."), motivo, como].filter(Boolean).join(" ") };
+  }
+  function linhaPontos(nome, k, atual, max, custoDe, eu, op = {}) {
+    const nos = [];
+    for (let n = 1; n <= max; n++) nos.push({ nome, nivel: n, texto: GLOSSARIO[nome] || nome, ...passo(k, nome, n, atual, custoDe(n - 1), eu, op) });
+    return { nome, texto: GLOSSARIO[nome] || "", pontos: true, nos };
+  }
+  const valores = grupos => (grupos || []).map(g => [g.grupo, g.itens.map(i => [i.nome, i.valor])]);
+
+  function ramosCaracteristicas(eu) {
+    const semUso = { impede: "Não sobe com experiência neste personagem." };
+    const g = (titulo, linhas) => ({ titulo, ramos: linhas });
+    return [...eu.a.map(([t, itens]) => g(t, itens.map(([n, v]) => linhaPontos(n, "a|" + n, v, 5, a => a * 4, eu, (n === "Aparência" && eu.item === "nosf") || !v ? semUso : {})))),
+      ...eu.h.map(([t, itens]) => g(t, itens.map(([n, v]) => linhaPontos(n, "h|" + n, v, 5, a => a ? a * 2 : 3, eu, v ? {} : { professor: semProfessor(n, eu) ? PROFESSOR : "" })))),
+      g("Virtudes", eu.v.map(([n, v]) => linhaPontos(n, "v|" + n, v, 5, a => a * 2, eu))),
+      g("Humanidade e Força de Vontade", [["Humanidade", eu.hum, 2], ["Força de Vontade", eu.fdv, 1]].filter(x => x[1]).map(([n, v, k]) => linhaPontos(n, "t|" + n, v, 10, a => a * k, eu)))].filter(x => x.ramos.length);
+  }
+  const PROFESSOR = "É novidade para o personagem: precisa de quem ensine ou de estudo (p. 142). Procure isso na história; o Narrador libera.";
+  /* a ficha como fica depois de uma escolha, para as próximas */
+  function simular(eu, up) {
+    const [t, nome] = up.k.split("|"), mais = l => l.map(([n, v]) => [n, n === nome ? v + 1 : v]), e = { ...eu, feitos: { ...eu.feitos, [up.k]: 1 } };
+    const cAt = l => (l.flatMap(g => g[1]).find(x => x[0] === nome) || [0, 0])[1], meu = CLAS.find(c => c.id === eu.item);
+    if (t === "d") { const a = eu.tem[nome] || 0; e.xp -= custo(a + 1, fator(!!meu && meu.trilhas.includes(nome), eu.item === "cait")); e.tem = { ...eu.tem, [nome]: a + 1 }; }
+    else if (t === "a") { e.xp -= cAt(eu.a) * 4; e.a = eu.a.map(([g, l]) => [g, mais(l)]); }
+    else if (t === "h") { e.xp -= cAt(eu.h) * 2 || 3; e.h = eu.h.map(([g, l]) => [g, mais(l)]); }
+    else if (t === "v") { e.xp -= eu.v.find(x => x[0] === nome)[1] * 2; e.v = mais(eu.v); }
+    else if (nome === "Humanidade") { e.xp -= eu.hum * 2; e.hum++; } else { e.xp -= eu.fdv; e.fdv++; }
+    return e;
+  }
+
   function ramo(nome, eu, doCla) {
     const d = DISCIPLINAS[nome], atual = eu.tem[nome] || 0, caitiff = eu.item === "cait", k = fator(doCla, caitiff), nos = [];
     for (let n = 1; n <= 5; n++) {
       const pod = d.passiva ? [`${nome} ${n}`, d.passiva] : d.poderes[n - 1], c = custo(n, k);
-      let estado = "falta", requisito;
-      if (n <= atual) { estado = "tem"; requisito = "Você já tem."; }
-      else if (n === atual + 1) {
-        const falta = c - eu.xp;
-        requisito = `Custa ${c} de experiência: você tem ${eu.xp}` + (falta > 0 ? `, faltam ${falta}.` : ".");
-        if (falta <= 0) estado = "pode";
-        if (!atual) requisito += " Disciplina nova também pede um professor ou muito estudo: combine com o Narrador.";
-      } else {
+      const q = passo("d|" + nome, nome, n, atual, c, eu, atual ? {} : { professor: semProfessor(nome, eu) ? PROFESSOR : "" });
+      let { estado, requisito } = q;
+      if (n > atual + 1) {
         let soma = 0; for (let i = atual + 1; i <= n; i++) soma += custo(i, k);
         requisito = `Primeiro o nível ${n - 1}. Este passo custa ${c} de experiência; de onde você está até aqui, ${soma}.`;
       }
       if (!doCla && !atual && !caitiff && estado !== "tem") estado = estado === "pode" ? "pode" : "outro";
-      nos.push({ nome: pod[0], nivel: n, texto: pod[1], estado, custo: n <= atual ? "" : c + " XP", requisito });
+      nos.push({ nome: pod[0], nivel: n, texto: pod[1], estado, custo: q.custo, requisito, up: q.up });
     }
     return { nome, texto: d.d, pagina: d.p, nos,
              nota: caitiff ? "" : doCla ? "do seu clã" : "de outro clã",
@@ -127,9 +197,11 @@ window.EVOLUCAO = (() => {
   }
 
   return {
-    aba: "EVOLUÇÃO", plural: "Clãs", singular: "clã", todas: "Todas as Disciplinas", itens: CLAS, ler, ramos,
+    aba: "EVOLUÇÃO", plural: "Clãs", singular: "clã", todas: "Todas as Disciplinas", itens: CLAS, ler, ramos, simular,
+    visoes: [{ id: "carac", nome: "Atributos e Habilidades", ramos: ramosCaracteristicas }], verOutro: "Ver outro clã",
+    saldo: (antes, depois) => `Gasta ${antes.xp - depois.xp} de experiência; sobram ${depois.xp}.`, semVolta: "A experiência é gasta e entra na ficha na hora. Não dá para desfazer.",
     resumoMenu: "Disciplinas, poderes e os clãs",
-    comoGastar: "Aqui é só para consultar. Para gastar experiência, diga ao Narrador na cena o que quer aprender.",
+    comoGastar: "Escolha o que quer melhorar e confirme. Cada Característica sobe no máximo um ponto por história, e o que o personagem nunca aprendeu pede alguém que ensine (p. 141-142). Não dá para gastar experiência no meio de um combate.",
     legenda: { tem: "já tem", pode: "pode pegar agora", falta: "ainda falta", outro: "de outro clã" },
     /* a ficha do clã no catálogo */
     detalhes: c => [

@@ -1,5 +1,5 @@
 /* Evolução e catálogo ilustrado (catalogo.js). Só usa as variáveis de cor da mesa. */
-#janelaEvo { --e-tem: var(--ouro); --e-pode: #7fbf6a; --e-falta: #8d8380; --e-outro: #a48bd0; }
+#janelaEvo { --e-tem: var(--ouro); --e-pode: #7fbf6a; --e-falta: #8d8380; --e-outro: #a48bd0; --e-escolhido: #5cc4ea; }
 #janelaEvo .caixa { width: min(1240px, 96vw); height: min(900px, 94vh); max-height: none; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
 #dica { z-index: 65; white-space: pre-line; }
 .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -19,25 +19,71 @@
 .evo-chip small { display: block; font-size: 11.5px; color: var(--ouro); }
 .evo-chip.atual { border-color: var(--ouro); background: color-mix(in srgb, var(--ouro) 16%, var(--painel2)); }
 .evo-legenda { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 14px; font-size: 14.5px; color: var(--suave); align-items: center; }
-.evo-legenda i { font-style: normal; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--e); color: var(--e); margin-right: 6px; font-size: 11px; }
-.evo-aviso { margin-left: auto; color: var(--texto); }
-.e-tem { --e: var(--e-tem); } .e-pode { --e: var(--e-pode); } .e-falta { --e: var(--e-falta); } .e-outro { --e: var(--e-outro); }
+.evo-legenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 2px solid var(--e); transform: rotate(45deg); margin: 0 9px 0 4px; } .evo-legenda :is(.e-tem, .e-escolhido) i { background: var(--e); }
+.e-tem { --e: var(--e-tem); } .e-pode { --e: var(--e-pode); } .e-falta { --e: var(--e-falta); } .e-outro { --e: var(--e-outro); } .e-escolhido { --e: var(--e-escolhido); }
 
-.evo-ramos { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; align-items: start; }
-.evo-ramo { max-width: 560px; width: 100%; border: 1px solid var(--linha); border-radius: 12px; background: var(--painel2); padding: 14px 14px 8px; }
-.evo-cab b { font-family: var(--titulo); font-weight: 600; font-size: 18px; } .evo-cab small { float: right; color: var(--suave); font-size: 12.5px; padding-top: 5px; }
-.evo-cab p { margin: 4px 0 0; font-size: 14.5px; line-height: 1.35; color: var(--suave); } .evo-cab p span { white-space: nowrap; }
-.evo-ramo ol { list-style: none; margin: 12px 0 0; padding: 0; }
-.evo-no { position: relative; display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; min-height: 46px; padding: 0 6px; border-radius: 8px; cursor: help; }
-.evo-no:hover { background: color-mix(in srgb, var(--e) 12%, transparent); }
-.evo-no i { font-style: normal; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--e); color: var(--e); display: grid; place-items: center; font-size: 14px; background: var(--painel2); z-index: 1; }
-.evo-no + .evo-no::before { content: ""; position: absolute; left: 20px; top: -9px; height: 18px; width: 2px; background: var(--linha); }
-.evo-no.e-tem + .evo-no.e-tem::before { background: var(--e-tem); }
-.evo-no.e-tem i { background: var(--e); color: #17110a; font-weight: 700; }
-.evo-no.e-pode i { box-shadow: 0 0 0 4px color-mix(in srgb, var(--e) 25%, transparent); }
-.evo-no.e-outro i { border-style: dashed; }
-.evo-no .n { font-size: 16.5px; line-height: 1.2; } .evo-no small { color: var(--e); font-size: 13.5px; white-space: nowrap; }
-.evo-no.e-falta .n, .evo-no.e-outro .n { color: color-mix(in srgb, var(--texto) 72%, transparent); }
+/* a árvore: nós em losango ligados por linhas que acendem */
+#janelaEvo .evo-ramos { display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch; }
+.evo-ramo { flex: 0 1 auto; max-width: 100%; min-width: min(250px, 100%); border: 1px solid var(--linha); border-radius: 14px; padding: 14px 14px 10px; display: flex; flex-direction: column;
+  --ramo: color-mix(in srgb, var(--fundo) 70%, #000); background: radial-gradient(120% 70% at 50% 0, color-mix(in srgb, var(--ouro) 9%, transparent), transparent 70%), var(--ramo); }
+.evo-ramo.largo { flex-basis: 100%; }
+.evo-cab { cursor: help; width: 0; min-width: 100%; } .evo-cab b { font-family: var(--titulo); font-weight: 600; font-size: 18px; } .evo-cab small { float: right; color: var(--suave); font-size: 12.5px; padding-top: 5px; }
+.evo-cab p { margin: 4px 0 0; font-size: 14.5px; line-height: 1.35; color: var(--suave); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.evo-rola { overflow-x: auto; overflow-y: hidden; margin: 14px -14px 0; padding: 4px 14px 6px; scrollbar-width: thin; } .evo-tela { position: relative; margin: 0 auto; }
+.evo-tela > svg { position: absolute; inset: 0; overflow: visible; }
+.evo-tela > svg path { fill: none; stroke: color-mix(in srgb, var(--suave) 38%, transparent); stroke-width: 2; transition: stroke .3s; }
+.evo-tela > svg path.perto { stroke: var(--e-pode); stroke-dasharray: 4 5; }
+.evo-tela > svg path.acesa { stroke: var(--e-tem); stroke-width: 3; filter: drop-shadow(0 0 5px var(--e-tem)); }
+.evo-no { position: relative; } .evo-tela .evo-no { position: absolute; }
+#janelaEvo .evo-no { width: 116px; height: 124px; padding: 2px 4px 0; display: flex; flex-direction: column; align-items: center; background: none; border: 0; box-shadow: none; color: var(--texto); font-family: var(--serif); letter-spacing: 0; text-transform: none; white-space: normal; cursor: pointer; border-radius: 10px; }
+.gema { position: relative; display: grid; place-items: center; width: 62px; height: 62px; flex: none; isolation: isolate; color: var(--e); transition: transform .15s; }
+.gema::before { content: ""; position: absolute; inset: 9px; transform: rotate(45deg); border: 2px solid var(--e); border-radius: 9px; background: color-mix(in srgb, var(--e) 10%, #0c0a0a); z-index: -1; transition: box-shadow .2s, background .2s; }
+.gema svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.evo-no:hover .gema { transform: scale(1.07); }
+.e-tem > .gema { color: #17110a; } .e-tem > .gema::before { background: linear-gradient(135deg, color-mix(in srgb, var(--e) 70%, #fff), var(--e)); box-shadow: 0 0 16px color-mix(in srgb, var(--e) 55%, transparent); }
+.e-escolhido > .gema { color: #06121a; } .e-escolhido > .gema::before { background: var(--e); box-shadow: 0 0 20px var(--e); }
+.e-pode > .gema::before { animation: evoPulsa 2.2s ease-in-out infinite; }
+@keyframes evoPulsa { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--e) 26%, transparent), 0 0 16px var(--e); } }
+.e-outro > .gema::before { border-style: dashed; }
+.evo-no.maior .gema::before { inset: 4px; border-width: 3px; }
+.evo-no.foco .gema::after { content: ""; position: absolute; inset: 3px; transform: rotate(45deg); border: 2px solid #fff; border-radius: 13px; }
+.evo-no .sel { position: absolute; left: calc(50% + 15px); top: 40px; min-width: 20px; height: 20px; border-radius: 99px; display: grid; place-items: center; font: 700 11px/1 system-ui, sans-serif; background: #0c0a0a; color: var(--e); border: 1.5px solid var(--e); } .evo-no .sel svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2.6; }
+.evo-tela .evo-no :is(.n, small) { background: var(--ramo); padding: 0 5px; border-radius: 6px; }
+.evo-no .n { font-size: 14.5px; line-height: 1.12; margin-top: 3px; text-align: center; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.evo-no small { color: color-mix(in srgb, var(--e) 75%, #fff); font-size: 12.5px; line-height: 1.2; text-align: center; }
+.evo-no.e-falta .n, .evo-no.e-outro .n { color: color-mix(in srgb, var(--texto) 74%, transparent); }
+.evo-soltos { display: flex; flex-wrap: wrap; gap: 8px 4px; margin-top: 14px; }
+/* características em pontos (Atributos, Habilidades, perícias) */
+.evo-linhas { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 2px 26px; }
+.evo-linha { display: flex; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid color-mix(in srgb, var(--linha) 60%, transparent); } .evo-linha .n { flex: 1; font-size: 16.5px; } .evo-linha .n[data-dica] { cursor: help; }
+.pips { display: flex; } #janelaEvo .pip { width: 34px; height: 44px; padding: 0; display: grid; place-items: center; background: none; border: 0; box-shadow: none; }
+.pip i { width: 17px; height: 17px; transform: rotate(45deg); border: 2px solid var(--e); border-radius: 4px; } .pip.e-tem i, .pip.e-escolhido i { background: var(--e); } .pip.e-falta i { opacity: .55; }
+.pip.e-pode i { animation: evoPulsa 2.2s ease-in-out infinite; } .pip.foco i { outline: 2px solid #fff; outline-offset: 3px; }
+/* detalhes do poder: coluna ao lado no PC, folha embaixo no celular */
+#janelaEvo .caixa { position: relative; }
+.evo-painel { position: absolute; right: 0; bottom: 62px; top: 67px; width: 330px; overflow-y: auto; padding: 20px 20px 24px; border-left: 1px solid var(--linha); background: color-mix(in srgb, var(--painel) 94%, #000); z-index: 4; animation: evoEntra .16s ease-out; }
+.evo-painel[hidden], .evo-barra[hidden], .evo-certeza[hidden] { display: none !important; }
+#janelaEvo.com-painel .evo-corpo { padding-right: 352px; }
+@keyframes evoEntra { from { opacity: 0; transform: translateX(14px); } }
+.evo-painel .topo { display: flex; gap: 14px; align-items: center; padding-right: 36px; } .evo-painel .topo b { display: block; font-family: var(--titulo); font-size: 20px; line-height: 1.15; } .evo-painel .topo small { color: var(--suave); }
+#janelaEvo .evo-painel .x { position: absolute; right: 10px; top: 10px; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; background: none; border: 0; box-shadow: none; color: var(--suave); }
+.evo-painel .estado { display: inline-block; margin-top: 14px; font-size: 13px; padding: 3px 11px; border-radius: 99px; border: 1px solid var(--e); color: color-mix(in srgb, var(--e) 75%, #fff); }
+.evo-painel p { margin: 12px 0 0; line-height: 1.45; } .evo-painel .custo { font-size: 20px; color: var(--ouro); } .evo-painel .custo small { font-size: 13px; color: var(--suave); } .evo-painel .req { color: var(--suave); font-size: 15.5px; white-space: pre-line; } .evo-painel .pg { color: var(--suave); font-size: 13.5px; }
+.evo-painel [data-escolher], .evo-painel [data-tirar] { width: 100%; height: 48px; margin-top: 18px; } .evo-painel .trava { font-size: 15px; padding: 10px 12px; border-radius: 10px; background: var(--painel2); border: 1px solid var(--linha); }
+.evo-barra { flex: none; min-height: 62px; display: flex; align-items: center; gap: 10px; padding: 8px 18px; border-top: 1px solid var(--linha); background: var(--painel); z-index: 5; } .evo-barra > div { flex: 1; min-width: 0; line-height: 1.25; } .evo-barra small { display: block; color: var(--suave); font-size: 14px; } .evo-barra span { color: var(--suave); }
+.evo-barra button { height: 46px; flex: none; } .evo-barra.cheia { border-top-color: var(--e-escolhido); box-shadow: 0 -8px 24px color-mix(in srgb, var(--e-escolhido) 14%, transparent); }
+.evo-certeza { position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; padding: 18px; background: #000b; overflow-y: auto; }
+.evo-certeza .evo-cx { width: min(440px, 100%); padding: 24px; border-radius: 16px; border: 1px solid var(--ouro); background: var(--painel); box-shadow: 0 18px 60px #000; } #janelaEvo .evo-certeza h3 { margin: 0 0 10px; font-size: 22px; color: var(--ouro); letter-spacing: .04em; }
+.evo-certeza ul { margin: 0; padding-left: 20px; line-height: 1.5; } .evo-certeza li small { color: var(--suave); } .evo-certeza p { margin: 14px 0 0; color: var(--suave); } .evo-certeza .erro-msg { color: #ffb4a8; } .evo-certeza .erro-msg:empty { display: none; }
+.evo-certeza .bts { display: flex; gap: 10px; margin-top: 20px; } .evo-certeza .bts button { flex: 1; height: 48px; }
+.ganhou { text-align: center; } .ganhou ul { list-style: none; padding: 0; } .ganhou .gema { --e: var(--e-tem); width: 92px; height: 92px; margin: 0 auto 12px; color: #17110a; } .ganhou .gema::before { background: var(--e-tem); box-shadow: 0 0 40px var(--e-tem); } .ganhou .gema svg { width: 40px; height: 40px; }
+/* o que se escolhe junto ao subir de nível */
+.evo-extras { margin-top: 18px; padding: 2px 16px 16px; border: 1px solid var(--e-escolhido); border-radius: 14px; } .evo-extras fieldset { border: 0; margin: 12px 0 0; padding: 0; min-width: 0; } .evo-extras legend { padding: 0; font-size: 16.5px; } .evo-extras legend small, .evo-extras p { color: var(--suave); font-size: 14px; margin: 2px 0 0; }
+.evo-extras .ops { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } #janelaEvo .op { height: auto; min-height: 44px; padding: 7px 14px; border: 1px solid var(--linha); border-radius: 10px; background: var(--painel2); color: var(--texto); text-align: left; white-space: normal; box-shadow: none; max-width: 300px; font-family: inherit; font-size: 16px; letter-spacing: normal; text-transform: none; font-variant: normal; } .op b { font-weight: 600; } .op small { display: block; color: var(--suave); font-size: 13px; line-height: 1.3; } #janelaEvo .op.on { border-color: var(--e-escolhido); background: color-mix(in srgb, var(--e-escolhido) 18%, var(--painel2)); }
+.evo-extras h4 { flex-basis: 100%; margin: 6px 0 0; font-size: 14px; font-weight: 600; color: var(--ouro); } .evo-extras [hidden] { display: none !important; } #janelaEvo .evo-extras input[type="search"] { display: block; width: min(340px, 100%); height: 44px; margin-top: 8px; padding: 0 14px; font: inherit; font-size: 16px; color: var(--texto); background: var(--fundo, var(--painel)); border: 1px solid var(--linha); border-radius: 10px; }
+.evo-extras .ops.longa { max-height: min(380px, 46vh); overflow-y: auto; overscroll-behavior: contain; padding: 4px 6px 10px 0; } .evo-extras .ops.nada::after { content: "Nada com esse nome."; color: var(--suave); font-size: 15px; padding: 8px 0; }
+#janelaEvo .evo-barra .ir { height: auto; background: none; border: 0; box-shadow: none; text-shadow: none; padding: 4px 0; font: inherit; font-size: 14px; letter-spacing: normal; text-transform: none; text-align: left; white-space: normal; color: var(--e-escolhido); text-decoration: underline; text-underline-offset: 3px; } .evo-extras fieldset { scroll-margin-top: 12px; }
+.evo-ver { min-height: 38px; font: inherit; font-size: 15px; background: var(--painel2); color: var(--texto); border: 1px solid var(--linha); border-radius: 99px; padding: 4px 14px; max-width: 100%; } .evo-ver.atual { border-color: var(--ouro); }
 .evo-nota { color: var(--suave); font-size: 15px; margin: 20px 0 0; }
 
 .evo-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
@@ -81,14 +127,19 @@ body.grupo #abas:has(#abaEvolucao) button { font-size: 11px; letter-spacing: .02
 @media (max-width: 760px) {
   .evo-atalho { display: block; width: 100%; height: 46px; margin: 0 0 14px; }
   #janelaEvo .caixa { width: 100%; height: 96%; max-height: 96%; } #janelaEvo .caixa::before { display: none; }
-  .evo-topo { padding: 10px 12px; gap: 8px; flex-wrap: wrap; } .evo-abas button { padding: 0 12px; font-size: 13px; }
+  .evo-topo { padding: 10px 12px; gap: 8px; flex-wrap: wrap; } .evo-abas { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; } .evo-abas button { padding: 0 12px; font-size: 13px; line-height: 1.25; }
   .evo-quem { order: 3; flex-basis: 100%; text-align: left; display: flex; gap: 10px; } .evo-quem small { padding-top: 2px; } .evo-topo #fecharEvo { margin-left: auto; }
   .evo-corpo { padding: 14px 14px 30px; }
   .evo-chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -14px; padding: 2px 14px 6px; scrollbar-width: none; } .evo-chip { flex: none; min-height: 44px; }
-  .evo-aviso { margin-left: 0; flex-basis: 100%; }
-  .evo-ramos { grid-template-columns: 1fr; }
+  .evo-ramo { width: 100%; } .evo-linhas { grid-template-columns: 1fr; } .evo-ver { flex: none; min-height: 44px; max-width: 220px; } .evo-soltos { justify-content: center; } .evo-soltos .evo-no { width: 104px; }
+  .evo-barra { padding: 8px 14px calc(8px + env(safe-area-inset-bottom)); gap: 8px; } .evo-barra button { padding: 0 14px; } .evo-extras .op { flex: 1 1 100%; max-width: none !important; }
   .evo-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .evo-cartao b { font-size: 15.5px; }
   .evo-item { grid-template-columns: 1fr; gap: 16px; } .evo-item .fig { aspect-ratio: 4 / 5; }
   .evo-nav button { min-height: 44px; }
 }
-@media (prefers-reduced-motion: reduce) { .evo-cartao { transition: none; } .evo-cartao:hover { transform: none; } }
+@media (max-width: 900px) {
+  #janelaEvo.com-painel .evo-corpo { padding-right: 14px; padding-bottom: 320px; }
+  .evo-painel { top: auto; left: 0; width: auto; bottom: 62px; max-height: 62%; border-left: 0; border-top: 1px solid var(--ouro); border-radius: 18px 18px 0 0; box-shadow: 0 -16px 40px #000c; padding: 18px 18px 20px; animation-name: evoSobe; }
+  @keyframes evoSobe { from { opacity: 0; transform: translateY(24px); } }
+}
+@media (prefers-reduced-motion: reduce) { .evo-painel, .e-pode > .gema::before, .pip.e-pode i { animation: none; } .evo-cartao { transition: none; } .evo-cartao:hover { transform: none; } }

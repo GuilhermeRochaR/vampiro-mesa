@@ -88,6 +88,7 @@ import itens           # noqa: E402  aba Notas → Itens (campanha/itens.json)
 import trilha          # noqa: E402  trilha sonora: o clima atual também toca nos aparelhos
 import seguro          # noqa: E402  gravação à prova de queda de energia
 import combate         # noqa: E402  painel de combate (campanha/combate.json)
+import evoluir         # noqa: E402  upar pela árvore (campanha/evolucao.json)
 import cena as cena_py # noqa: E402  lugar e hora no topo (campanha/estado-atual.md)
 import transcrever     # noqa: E402  🎤: o áudio de cada aparelho é transcrito pelo Whisper neste PC
 import imagens_openai  # noqa: E402  ilustrações e visual dos personagens pela OpenAI (GPT Image)
@@ -689,6 +690,10 @@ def resumo_ferramenta(nome, entrada):
         return "nota", "anotou nas Notas"
     if "itens.py" in cmd:
         return "item", "mexeu nos itens"
+    if "evoluir.py" in cmd:
+        return "nota", "atualizou a evolução"
+    if "lembrar.py" in cmd:
+        return "leitura", "procurou no que já aconteceu"
     if "combate.py" in cmd:
         return "combate", "atualizou o combate"
     if "cena.py" in cmd:
@@ -1956,8 +1961,13 @@ trava_consumo = threading.Lock()
 PEDIDO_ANOTAR = (
     "[Aviso da mesa, não é um jogador: a conversa ficou longa e vai ser trocada por uma nova, no meio da sessão. NÃO "
     "narre, não role dados e não encerre a sessão. Grave agora nos arquivos da campanha tudo o que ainda só está nesta "
-    "conversa: em campanha/estado-atual.md, o ponto exato da cena (lugar, hora, quem está presente e onde, o que acabou de "
-    "acontecer, o que cada um pretende, testes e efeitos em andamento, recursos gastos); em npcs.md, locais.md e "
+    "conversa. Primeiro, no FIM de campanha/diario.md (crie se não existir; nunca apague nem reescreva o que já está lá), "
+    "TUDO o que aconteceu desde a última linha dele, em ordem, uma linha curta por fato, com o dia do jogo: decisões, "
+    "promessas e acordos com os termos exatos, quem soube o quê, quem morreu ou mudou de lado, nomes dados, dinheiro e itens, "
+    "saltos de tempo e o que mudou neles; só o que aconteceu de verdade. Depois, campanha/estado-atual.md: REESCREVA o arquivo "
+    "inteiro (não empilhe blocos nem deixe nada de cenas passadas que contradiga agora) com o ponto exato da cena (lugar, "
+    "hora, quem está presente e onde, o que acabou de "
+    "acontecer, o que cada um pretende, testes e efeitos em andamento, recursos gastos) e os acordos que ainda valem; em npcs.md, locais.md e "
     "pontas-soltas.md, o que mudou; em cronica.md, na seção de segredos, os seus planos para as próximas cenas; nas "
     "fichas, os valores atuais. Não crie resumo de sessão nem dê experiência. No fim responda só: OK]")
 
@@ -1980,7 +1990,7 @@ def anotar_consumo(tipo, uso, custo):
         pass                                       # o consumo é só informação: nunca atrapalha o jogo
 
 
-def ultimas_falas(limite=14000):
+def ultimas_falas(limite=40000):
     """As últimas mensagens da cena para o Narrador, com as partes privadas marcadas como ele escreveu."""
     partes = []
     for m in ler_chat(60):
@@ -2020,10 +2030,11 @@ def aviso_renovada():
     except OSError:
         return ""
     return ("[Aviso da mesa: a conversa anterior ficou longa e esta continua a MESMA sessão, no mesmo instante. Antes de "
-            "responder, leia campanha/estado-atual.md, as fichas dos personagens em jogo, campanha/npcs.md, "
+            "responder, leia campanha/estado-atual.md, campanha/diario.md (o fim dele, se for longo), as fichas dos personagens em jogo, campanha/npcs.md, "
             "campanha/pontas-soltas.md, os segredos de campanha/cronica.md e campanha/preferencias-jogadores.md. Não faça "
             "recapitulação, não cumprimente, não conte uma sessão nova nem zere nada do início de sessão: continue a cena do "
-            "ponto exato em que ela parou, no mesmo tom. As últimas falas, ao pé da letra, estão em <ultimas_falas>; não as "
+            "ponto exato em que ela parou, no mesmo tom. O que veio antes você não viu: se precisar citar, procure com "
+            "ferramentas/lembrar.py e nunca complete de cabeça. As últimas falas, ao pé da letra, estão em <ultimas_falas>; não as "
             "repita.]\n<ultimas_falas>\n" + falas + "\n</ultimas_falas>\n\n")
 
 
@@ -2048,7 +2059,7 @@ def _renovar():
             if erros:
                 print("Aviso: a conversa longa não foi renovada agora:", erros[-1].get("texto"))
                 return                             # tenta de novo depois da próxima narração
-            falas = ultimas_falas()
+            falas = ultimas_falas(14000) if ler_config()["provedor"] == "deepseek" else ultimas_falas()
             seguro.gravar(CAMPANHA / CONVERSA_RENOVADA, falas)
             seguro.gravar(SESSAO, MARCA_NOVA)
             tamanho_conversa[0] = 0
@@ -4620,14 +4631,85 @@ def gerar_arte_item(prompt, rotulo=""):
     return dados
 
 
-def avisar_narrador(nome, texto):
+# ------------------------------------------------ upar pela árvore (aba EVOLUÇÃO)
+
+evoluindo = threading.Lock()               # um passo de cada vez: dois cliques não gastam duas vezes
+ESPERE_NARRADOR = "Espere o Narrador terminar de escrever."
+
+
+def motivo_sem_upar(nome, arq, narrando=None):
+    """"" se esta ficha pode upar agora; senão, o motivo em palavras do jogador."""
+    if not pode_mexer_visual(nome, arq.name):
+        return "Esta ficha é de outro jogador: aqui é só para consultar."
+    if ficha_morta(arq.name):
+        return "Este personagem saiu de jogo."
+    if despedida["fechando"]:
+        return "A sessão está sendo encerrada."
+    if combate.ler() is not None:
+        return "No meio de um combate não dá para upar."
+    if _narrando_agora() if narrando is None else narrando:
+        return ESPERE_NARRADOR
+    return evoluir.momento()
+
+
+def estado_evolucao(nome, arquivo):
+    """Para a árvore: se dá para upar agora, a marca da ficha (muda quando a ficha muda) e o que o Narrador liberou."""
+    arq = ficha_de_evolucao(nome, arquivo)
+    if not arq:
+        return {"erro": "Ficha não encontrada."}
+    md = arq.read_text(encoding="utf-8")
+    ctx = evoluir.contexto(arq.name, (sistema.ler_ficha(md, arq.name) or {}).get("nome", ""))
+    motivo = motivo_sem_upar(nome, arq)
+    return {"arquivo": arq.name, "pode": not motivo, "motivo": motivo, "marca": evoluir.marca(md),
+            "mestres": ctx["mestres"], "feitos": ctx["feitos"]}
+
+
+def ficha_de_evolucao(nome, arquivo):
+    arq = PERSONAGENS / pathlib.PureWindowsPath(str(arquivo or "nada")).name
+    if nome is None and not arquivo:
+        arq = ficha_atual() or arq
+    return arq if arq.suffix == ".md" and arq.name != "ficha-modelo.md" and arq.is_file() else None
+
+
+def evoluir_ficha(nome, corpo):
+    """Aplica o que o jogador confirmou na árvore. Devolve (código, resposta). Um pedido recusado não mexe em nada."""
+    arq = ficha_de_evolucao(nome, corpo.get("arquivo"))
+    if not arq:
+        return 400, {"erro": "Ficha não encontrada."}
+    if nome is None and arq != ficha_atual():
+        return 400, {"erro": "Este não é o personagem em jogo."}
+    with evoluindo:
+        # segura a vez do Narrador durante a troca: ele nunca lê ou grava a ficha no meio do caminho
+        if not trava.acquire(blocking=False):
+            return 409, {"erro": ESPERE_NARRADOR}
+        try:
+            with cond:
+                narrando = MODO_GRUPO and bool(rodada["narrando"])
+                motivo = motivo_sem_upar(nome, arq, narrando)
+                if motivo:
+                    return 409, {"erro": motivo}
+                md = arq.read_text(encoding="utf-8")
+                if corpo.get("marca") != evoluir.marca(md):
+                    return 409, {"erro": "A ficha mudou enquanto você escolhia. Confira a árvore e escolha de novo."}
+                pers = (sistema.ler_ficha(md, arq.name) or {}).get("nome", "")
+                resumo, erro = evoluir.aplicar(arq, corpo.get("escolhas"), corpo.get("extras"), pers)
+                if erro:
+                    return 400, {"erro": erro}
+        finally:
+            trava.release()
+    avisar_narrador(nome, f"evoluiu {pers} pela árvore: {'; '.join(resumo)}. A ficha e os custos JÁ foram atualizados: "
+                          "não aplique de novo; mostre a mudança na história quando couber", "")
+    return 200, {"ok": True, "resumo": resumo, "ficha": ler_ficha(arq), "info": estado_evolucao(nome, arq.name)}
+
+
+def avisar_narrador(nome, texto, onde=" (aba Itens)"):
     """O que o jogador mexeu nos próprios itens: o Narrador fica sabendo na próxima mensagem/rodada."""
     if MODO_GRUPO:
         with cond:
             recados_rodada.append(f"{rotulo(nome)} {texto}")
             guardar_rodada()
     else:
-        avisos_narrador.append(f"o jogador {texto} (aba Itens).")
+        avisos_narrador.append(f"o jogador {texto}{onde}.")
 
 
 def mexer_item(nome, corpo):
@@ -5391,6 +5473,9 @@ class Manipulador(BaseHTTPRequestHandler):
                 self.responder(200, {"versao": v, "despedida": estado_despedida(None), "ficha": ler_ficha(), "cena": ler_cena(),
                                      "notas": notas_visiveis(None), "itens": itens_visiveis(None),
                                      "trilha": estado_trilha(), "combate": ler_combate(), "encerrando": enc})
+        elif caminho == "/api/evolucao":
+            r = estado_evolucao(None, q.get("ficha"))
+            self.responder(404 if r.get("erro") else 200, r)
         elif caminho == "/api/visual":
             arq = pathlib.Path(q.get("arquivo") or "nada").name
             self.responder(200 if (PERSONAGENS / arq).exists() and arq.endswith(".md") else 404,
@@ -5445,6 +5530,9 @@ class Manipulador(BaseHTTPRequestHandler):
                 self.responder(200, {"versao": v, "despedida": estado_despedida(nome), "ficha": ler_ficha(arq) if arq else None, "cena": ler_cena(),
                                      "notas": notas_visiveis(nome), "itens": itens_visiveis(nome),
                                      "trilha": estado_trilha(), "combate": ler_combate()})
+        elif caminho == "/api/evolucao":
+            r = estado_evolucao(nome, q.get("ficha"))
+            self.responder(404 if r.get("erro") else 200, r)
         elif caminho == "/api/visual":
             arq = pathlib.Path(q.get("arquivo") or "nada").name
             self.responder(200 if (PERSONAGENS / arq).exists() and arq.endswith(".md") else 404,
@@ -5609,6 +5697,9 @@ class Manipulador(BaseHTTPRequestHandler):
             return
         if caminho == "/api/corrigir-transcricao":
             self.responder(*corrigir_transcricao(None, corpo))
+            return
+        if caminho == "/api/evoluir":
+            self.responder(*evoluir_ficha(None, corpo))
             return
         if caminho == "/api/visual":
             self.responder(*mexer_visual(None, corpo))
@@ -5847,6 +5938,8 @@ class Manipulador(BaseHTTPRequestHandler):
         elif caminho == "/api/digitando":
             avisar_digitando(nome, corpo)
             self.responder(200, {"ok": True})
+        elif caminho == "/api/evoluir":
+            self.responder(*evoluir_ficha(nome, corpo))
         elif caminho == "/api/escolher-ficha":
             erro = escolher_ficha(nome, str(corpo.get("arquivo") or ""))
             self.responder(400 if erro else 200, {"erro": erro} if erro else {"ok": True, "eu": dados_jogador(nome)})

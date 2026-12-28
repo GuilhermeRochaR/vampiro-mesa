@@ -12,7 +12,13 @@ notas, itens, combate, atualização, testes). Tudo o que muda de um jogo para o
   ferramentas/criar-ficha.html, personagens/ficha-modelo.md, regras/, modelos/, CLAUDE.md, testes/sistema_teste.py
 O resto é igual nas três mesas (veja sincronizar_motor.py na pasta RPG).
 """
+import pathlib
 import re
+import sys
+import time
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import ficha_md  # noqa: E402  trocas exatas na ficha
 
 ID = "vampiro"
 NOME = "Vampiro: A Máscara"
@@ -267,6 +273,121 @@ def ler_ficha(md, arquivo=""):
         "xp": {"total": int(total.group(1)) if total else 0, "disp": int(disp.group(1)) if disp else 0},
         "extras": extras,
     }
+
+
+# ------------------------------------------------ upar pela árvore (evoluir.py): gastar experiência (p. 141-143)
+# Regras: custo pelo nível atual; no máximo +1 por Característica por história; Disciplina ou Habilidade que o
+# personagem não tem pede alguém que ensine ou estudo (o Narrador libera com evoluir.py mestre).
+
+EVOLUIR_MODO = "livre"
+EVOLUIR_SECOES = ("Atributos", "Habilidades", "Vantagens", "Traços", "Experiência")      # só elas mudam
+
+
+def cla_de(nome, clas):
+    n = ficha_md.norm(nome)
+    n = n[:-1] if n.endswith("s") else n
+    if not n:
+        return ""
+    if n.startswith("set") or "setita" in n:
+        return "set"
+    curto = {i: re.sub("s$", "", ficha_md.norm(c[0])) for i, c in clas.items()}
+    return next((i for i, c in curto.items() if c == n), "") or next((i for i, c in curto.items() if n.startswith(c)), "")
+
+
+def disciplinas_da_ficha(f, dados):
+    """{Disciplina: (nome como está na ficha, nível)}"""
+    linha = next((v for k, v in f["vantagens"] if k.startswith("Disciplinas")), "")
+    tem = {}
+    for nome, n in re.findall(r"([^\d,;·]+?)\s*(\d+)", re.sub(r"\([^)]*\)", "", linha)):
+        d = next((d for d in dados["disciplinas"] if ficha_md.norm(d) == ficha_md.norm(nome)), "")
+        if d:
+            tem[d] = (nome.strip(), int(n))
+    return tem
+
+
+def evoluir(md, escolhas, extras, ctx):
+    """Aplica as compras na ordem. Devolve (ficha nova, resumo, o que conta para o limite da história)."""
+    dados, mestres = ctx["dados"], {ficha_md.norm(m) for m in ctx["mestres"]}
+    feitos, resumo, hoje = dict(ctx["feitos"]), [], time.strftime("%d/%m/%Y")
+    novos = []
+    if not escolhas:
+        raise ValueError("Nada foi escolhido.")
+    for e in escolhas:
+        chave = str(e.get("k") or "")
+        tipo, _, nome = chave.partition("|")
+        f = ler_ficha(md)
+        cla = cla_de(dict(f["cabecalho"]).get("Clã", ""), dados["clas"])
+        if feitos.get(chave):
+            raise ValueError(f"{nome} já subiu nesta história: só um ponto por história em cada Característica (p. 141).")
+        professor = False
+        if tipo == "d":
+            if nome not in dados["disciplinas"]:
+                raise ValueError("Disciplina desconhecida.")
+            tem = disciplinas_da_ficha(f, dados)
+            na_ficha, de = tem.get(nome, (nome, 0))
+            fator = 6 if cla == "cait" else 5 if cla and nome in dados["clas"][cla][1] else 7
+            maximo, custo, professor = 5, de * fator if de else 10, not de
+        elif tipo in ("a", "h"):
+            grupos = f["atributos"] if tipo == "a" else f["habilidades"]
+            achado = [(g["grupo"], i["valor"]) for g in grupos for i in g["itens"] if i["nome"] == nome]
+            if len(achado) != 1:
+                raise ValueError(f"Não achei {nome or 'isso'} na ficha.")
+            grupo, de = achado[0]
+            maximo, na_ficha = 5, nome
+            custo, professor = (de * 4, False) if tipo == "a" else (de * 2 if de else 3, not de)
+            if tipo == "a" and (nome == "Aparência" and cla == "nosf" or not de):
+                raise ValueError(f"{nome} não sobe com experiência neste personagem.")
+        elif tipo == "v":
+            linha = next((v for k, v in f["vantagens"] if k.startswith("Virtudes")), "")
+            m = re.search(rf"(?:^|[·;,])\s*{re.escape(nome)}\s+(\d+)", linha) if nome in VIRTUDES else None
+            if not m:
+                raise ValueError(f"Não achei {nome or 'isso'} na ficha.")
+            de, maximo, na_ficha = int(m.group(1)), 5, nome
+            custo = de * 2
+        elif chave in ("t|Humanidade", "t|Força de Vontade"):
+            de = f["humanidade"] if nome == "Humanidade" else (f["fdv"] or {}).get("perm")
+            if not de:
+                raise ValueError(f"Não achei {nome} na ficha.")
+            maximo, custo = 10, de * (2 if nome == "Humanidade" else 1)
+        else:
+            raise ValueError("Escolha desconhecida.")
+        if de >= maximo:
+            raise ValueError(f"{nome} já está no máximo.")
+        if professor and ficha_md.norm(nome) not in mestres:
+            raise ValueError(f"{nome} é novidade para o personagem: precisa de quem ensine ou de estudo (p. 142). "
+                             "Procure isso na história; o Narrador libera.")
+        md = ficha_md.gastar(md, custo, f"{nome} {de} para {de + 1} (-{custo})", hoje)
+        if tipo == "d":
+            poder = (dados["disciplinas"][nome] + [""] * 5)[de]
+            if de:
+                md = ficha_md.subir_caracteristica(md, "Vantagens", na_ficha, de, de + 1)
+                if poder:                       # "Ofuscação 3 (Manto das Sombras, ...)": o poder novo entra na lista
+                    md = re.sub(rf"^(- Disciplinas.*[:·;,]\s*{re.escape(na_ficha)} {de + 1} \([^)\n]+)\)", lambda m: f"{m.group(1)}, {poder})",
+                                md, count=1, flags=re.M)
+            else:
+                md = ficha_md.incluir_na_lista(md, "Vantagens", "Disciplinas", f"{nome} 1")
+            frase = f"{nome} {de + 1}" + (f" ({poder})" if poder else "")
+        elif tipo == "t":
+            md = ficha_md.trocar(md, ficha_md.secao(md, "Traços"),
+                                 r"Humanidade:[ \t]*(\d+)" if nome == "Humanidade" else r"Força de Vontade permanente:[ \t]*(\d+)",
+                                 de + 1, nome)
+            frase = f"{nome} {de + 1}"
+        else:
+            titulo = {"a": "Atributos", "h": "Habilidades", "v": "Vantagens"}[tipo]
+            try:
+                md = ficha_md.subir_caracteristica(md, titulo, nome, de, de + 1)
+            except ValueError:
+                if tipo != "h" or de:
+                    raise
+                md = ficha_md.incluir_na_lista(md, titulo, grupo, f"{nome} 1")      # a lista não mostra as zeradas
+            frase = f"{nome} {de + 1}" + (" (nível 4: escolha uma Especialização com o Narrador)" if de == 3 and tipo in "ah" else "")
+        feitos[chave] = 1
+        novos.append(chave)
+        resumo.append(f"{frase} por {custo} de experiência")
+    return md, resumo, novos
+
+
+VIRTUDES = ("Consciência", "Convicção", "Autocontrole", "Instinto", "Coragem")
 
 
 def estado_ferimento(ficha):

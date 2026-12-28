@@ -1270,6 +1270,16 @@ console.log(JSON.stringify(saida));
 """
 
 
+def sortear_fichas(node, n):
+    """N personagens inteiros sorteados pelo criar-ficha.html: (fichas, erro)."""
+    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as js:
+        js.write(CRIAR_FICHA_JS)
+    r = subprocess.run([node, js.name, str(RAIZ / "ferramentas" / "criar-ficha.html"), str(n)],
+                       capture_output=True, text=True, encoding="utf-8")
+    os.unlink(js.name)
+    return (json.loads(r.stdout), "") if r.returncode == 0 else ([], r.stderr)
+
+
 def testes_ficha():
     secao("Leitura da ficha (sistema.py)")
     sistema_teste.testes_ficha(sistema, check)
@@ -1296,14 +1306,9 @@ def testes_ficha():
         print("  (pulado: Node.js não instalado)")
         return
     n = 30
-    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as js:
-        js.write(CRIAR_FICHA_JS)
-    r = subprocess.run([node, js.name, str(RAIZ / "ferramentas" / "criar-ficha.html"), str(n)],
-                       capture_output=True, text=True, encoding="utf-8")
-    os.unlink(js.name)
-    if not check(r.returncode == 0, f"o assistente sorteia {n} personagens inteiros sem erro", r.stderr[-600:]):
+    fichas, erro = sortear_fichas(node, n)
+    if not check(fichas, f"o assistente sorteia {n} personagens inteiros sem erro", erro[-600:]):
         return
-    fichas = json.loads(r.stdout)
     ruins = [md for md in fichas if "undefined" in md or "NaN" in md or "[object" in md]
     check(not ruins, "nenhuma ficha sai com 'undefined', 'NaN' ou '[object'", [
         ln for md in ruins[:1] for ln in md.splitlines() if "undefined" in ln or "NaN" in ln or "[object" in ln])
@@ -1338,7 +1343,7 @@ def main():
     pasta = montar_mesa()
     try:
         env, _ = preparar_narrador_falso(pasta)
-        for etapa in (lambda: testes_de_unidade(pasta, env), testes_pagina, testes_ficha, testes_evolucao,
+        for etapa in (lambda: testes_de_unidade(pasta, env), testes_pagina, testes_ficha, testes_dado_em_segredo, testes_lembrar, testes_evolucao, testes_upar,
                       lambda: testes_config_openai(pasta, env), lambda: testes_link_no_ar(pasta, env),
                       lambda: testes_grupo(pasta, env),
                       lambda: testes_solo(montar_solo(pasta), env),
@@ -1347,12 +1352,13 @@ def main():
                       lambda: testes_escolhas(pasta, env, pathlib.Path(env["FAKE_DIR"])),
                       lambda: testes_despedida(pasta, env, pathlib.Path(env["FAKE_DIR"])),
                       lambda: testes_catalogo(pasta, env),
+                      lambda: testes_upar_mesa(pasta, env),
                       lambda: testes_oficina(pasta, env),
                       lambda: testes_primeira_abertura(pasta, env)):
             try:
                 etapa()
             except Exception:
-                check(False, "a etapa terminou sem erro inesperado", traceback.format_exc())
+                check(False, "a etapa terminou sem erro inesperado", "..." + traceback.format_exc()[-290:])
     finally:
         for _ in range(10):                  # no Windows, um arquivo pode ficar preso por um instante
             shutil.rmtree(pasta, ignore_errors=True)
@@ -1692,6 +1698,382 @@ def testes_evolucao():
     check(d and not d["erros"], "todos os itens têm textos, pedidos de imagem e requisitos", d.get("erros") or r.stderr[-500:])
     if d and hasattr(sistema_teste, "conferir_evolucao"):
         sistema_teste.conferir_evolucao(d["fichas"], check)
+
+
+DADO_JS = r"""
+/* um DOM de mentira, só o que o cartão usa; os relógios andam quando o teste manda */
+const relogio = []; globalThis.setTimeout = (f, t) => relogio.push([t || 0, f]); globalThis.setInterval = () => 0; globalThis.clearInterval = () => {};
+const andar = () => { while (relogio.length) relogio.sort((a, b) => a[0] - b[0]).shift()[1](); };
+class No { constructor() { this.filhos = []; this._t = ""; this.style = {}; this.c = new Set(); this.sel = {};
+    this.classList = { add: (...x) => x.forEach(y => this.c.add(y)), remove: (...x) => x.forEach(y => this.c.delete(y)), contains: x => this.c.has(x), toggle: (x, v) => v ? this.c.add(x) : this.c.delete(x) }; }
+  set className(v) { this.c.clear(); String(v).split(/\s+/).filter(Boolean).forEach(x => this.c.add(x)); } get className() { return [...this.c].join(" "); }
+  set textContent(v) { this._t = String(v); } get textContent() { return this._t; } set innerHTML(v) { this._h = v; }
+  appendChild(x) { this.filhos.push(x); return x; } append(...x) { this.filhos.push(...x); } remove() {} addEventListener(t, f) { this.aoTocar = f; }
+  querySelector(s) { return this.sel[s] = this.sel[s] || new No(); } querySelectorAll() { return []; }
+  visto() { return this.c.has("rol-depois") ? "" : [this._t, ...this.filhos.map(f => f.visto())].filter(Boolean).join(" "); } }
+globalThis.document = { createElement: () => new No() };
+const GRUPO = false, EU = null, PREF = {}, ROLAGENS_UI = {}, vibrar = () => {}; let segurou = 0, soltou = 0;
+const segurarTexto = () => segurou++, soltarTexto = () => soltou++;
+const out = [];
+for (const t of SAIDAS) lerRolagens(t).forEach((r, i) => {
+  segurou = soltou = 0;
+  const pronto = cartaoRolagem(r, { id: "h", dono: "eu" }, false, i, {}).querySelector(".rol-mesa").visto();
+  const c = cartaoRolagem(r, { id: "v" + out.length, dono: "eu" }, true, i, {}), mesa = c.querySelector(".rol-mesa"), antes = mesa.visto(), pendente = c.c.has("pendente");
+  const botao = c.filhos.find(x => x.aoTocar); if (botao) botao.aoTocar(); andar();
+  out.push({ tipo: r.tipo, antes, depois: mesa.visto(), pronto, pendente, botao: !!botao, texto: [segurou, soltou], info: infoRolagem(r).filter(Boolean).join(" ") });
+});
+console.log(JSON.stringify(out));
+"""
+
+
+def testes_dado_em_segredo():
+    """Antes de o jogador girar, o cartão não conta o resultado: nem a soma, nem os dados que dependem dele."""
+    node = shutil.which("node")
+    if not node:
+        return
+    secao("O dado só conta o resultado depois de girar")
+    ferr = RAIZ / "ferramentas"
+    html = (ferr / "interface.html").read_text(encoding="utf-8")
+    ini = html.index("function cartaoRolagem(")
+    saidas = []
+    with tempfile.TemporaryDirectory() as tmp:
+        (pathlib.Path(tmp) / "ferramentas").mkdir()
+        rolar_tmp = shutil.copy2(ferr / "rolar.py", pathlib.Path(tmp) / "ferramentas" / "rolar.py")
+        for args in list(sistema_teste.ROLAGENS_EXEMPLO) * 6:
+            saidas.append(subprocess.run([sys.executable, str(rolar_tmp), *args], capture_output=True, text=True, encoding="utf-8",
+                                         env=dict(os.environ, PYTHONIOENCODING="utf-8")).stdout)
+        roteiro = pathlib.Path(tmp) / "dado.js"
+        roteiro.write_text("\n".join([
+            (ferr / "glossario.js").read_text(encoding="utf-8"), (ferr / "sistema.js").read_text(encoding="utf-8"),
+            "function esc(s) { return String(s); }", html[ini:html.index("\n}", ini) + 2],
+            "const SAIDAS = " + json.dumps(saidas, ensure_ascii=False) + ";", DADO_JS]), encoding="utf-8")
+        r = subprocess.run([node, str(roteiro)], capture_output=True, text=True, encoding="utf-8")
+    if not check(r.returncode == 0, "os cartões rodam sem erro", r.stderr[-800:]):
+        return
+    d = json.loads(r.stdout)
+    check(all(x["pendente"] and x["botao"] for x in d), "a rolagem do jogador espera ele tocar", len(d))
+    vaza = [x for x in d if re.search(r"=\s*-?\d|rola de novo|\bperda \d", x["antes"]) or not re.fullmatch(r"\?( \?)*", " ".join(re.findall(r"\?", x["antes"])))]
+    check(not vaza, f"nada do resultado aparece antes de girar ({len(d)} rolagens)", vaza[:3])
+    check(all(x["depois"] == x["pronto"] and "?" not in x["depois"] for x in d), "depois de girar, tudo aparece igual ao histórico",
+          [x for x in d if x["depois"] != x["pronto"]][:3])
+    check(all(x["texto"] == [1, 1] for x in d), "o texto do Narrador espera o dado e depois aparece")
+
+
+def testes_lembrar():
+    """lembrar.py: acha o que foi jogado (diário, sessões, conversas passadas) e não inventa quando não acha."""
+    secao("Memória do Narrador (lembrar.py)")
+    with tempfile.TemporaryDirectory() as tmp:
+        camp = pathlib.Path(tmp) / "campanha"
+        (camp / "sessoes").mkdir(parents=True)
+        (camp / "sessoes" / "sessao-01.md").write_text("# Sessão 1\n\n- Bia salvou o moleiro Anselmo do lobo.\n- Chegou à ponte.\n", encoding="utf-8")
+        (camp / "diario.md").write_text("# Diário\n- Dia 3: Bia prometeu a Anselmo devolver o anel até a lua cheia.\n", encoding="utf-8")
+        linha = lambda **m: json.dumps(m, ensure_ascii=False)
+        velho = [linha(quem="jogador", texto="Eu digo a Anselmo que o código do cofre é girassol.", hora="2026-01-02 20:00")] \
+            + [linha(quem="narrador", texto=f"A estrada segue, trecho {i}. " + "Chove sem parar. " * 90, hora="2026-01-02 21:00") for i in range(60)]
+        (camp / "chat-20260103-100000.jsonl").write_text("\n".join(velho) + "\nlinha quebrada {\n[1,2]\n", encoding="utf-8")
+        (camp / "chat.jsonl").write_text(linha(quem="narrador", segmentos=[{"texto": "Todos veem a torre."}, {"para": "Caio", "texto": "O açougueiro é o traidor."}],
+                                               hora="2026-01-05 20:00") + "\n", encoding="utf-8")
+
+        def lembrar(*args):
+            r = subprocess.run([sys.executable, str(RAIZ / "ferramentas" / "lembrar.py"), *args], capture_output=True, text=True,
+                               encoding="utf-8", env=dict(os.environ, MESA_DADOS=tmp, PYTHONIOENCODING="utf-8"))
+            return r.stdout + r.stderr
+        a = lembrar("codigo do cofre")
+        check("girassol" in a and "2026-01-02 20:00" in a, "acha uma fala antiga, mesmo sem acento e em conversa já trocada", a)
+        a = lembrar("promessa Anselmo anel")
+        check("lua cheia" in a and "[diario]" in a, "acha os fatos do diário", a)
+        a = lembrar("traidor açougueiro")
+        check("em segredo, só para Caio" in a and "Todos veem" in a, "o que foi em segredo volta marcado", a)
+        a = lembrar("dragão submarino")
+        check("Nada disso aparece" in a and "NÃO" in a, "sem achar, avisa para não inventar", a)
+        a = lembrar("chove estrada", "--trechos", "99")
+        check(a.count("[Narrador") <= 20 and len(a) < 20000, "a resposta nunca fica enorme", len(a))
+        check("Nada disso" in lembrar("de a o que"), "só palavras vazias: nada")
+    regras = (RAIZ / "CLAUDE.md").read_text(encoding="utf-8")
+    permitido = (RAIZ / ".claude" / "settings.json").read_text(encoding="utf-8")
+    check("ferramentas/lembrar.py" in regras and "diario.md" in regras and all(x in permitido for x in ("lembrar.py:*", "evoluir.py:*")),
+          "o Narrador sabe da memória e pode usar as ferramentas")
+    t = (RAIZ / "ferramentas" / "interface.py").read_text(encoding="utf-8")
+    pedido, aviso = t[t.index("PEDIDO_ANOTAR = ("):t.index("def conversa_nova")], t[t.index("def aviso_renovada"):t.index("def renovar_se_longa")]
+    check("campanha/diario.md" in pedido and "REESCREVA" in pedido and "lembrar.py" in aviso,
+          "a troca de conversa anota os fatos e manda procurar em vez de inventar")
+
+
+UPAR_JS = r"""
+const fs=require('fs'),vm=require('vm'),path=require('path');globalThis.window=globalThis;
+const f=process.argv[2];for(const a of ['glossario.js','evolucao.js'])vm.runInThisContext(fs.readFileSync(path.join(f,a),'utf8'));
+const E=window.EVOLUCAO;
+require('readline').createInterface({input:process.stdin}).on('line',l=>{try{
+ const p=JSON.parse(l),eu0=Object.assign(E.ler(p.ficha),{mestres:p.mestres,feitos:p.feitos}),eu=(p.fila||[]).reduce((e,u)=>E.simular(e,u,p.resp||{}),eu0),nos={};
+ const meus=(eu.meus||[{id:eu.item}]).map(m=>m.id),vistas=p.todas?[...new Set(['',...meus,...E.itens.map(x=>x.id)])]:[...new Set(['',...meus])];
+ const g=[...vistas.flatMap(v=>E.ramos(v,eu)),...(E.visoes||[]).flatMap(v=>v.ramos(eu))],ruins=[];
+ for(const x of g)for(const r of x.ramos)for(const n of r.nos){if(!n.nome||!n.texto||!n.requisito||!E.legenda[n.estado]||/undefined|NaN|null/.test(JSON.stringify(n)))ruins.push(r.nome+' '+n.nome);
+  if(n.estado==='pode'&&!n.up)ruins.push('sem up: '+n.nome);if(n.up){const j=nos[n.up.k];if(j&&(j[0]!==n.estado))ruins.push('dois estados: '+n.up.k);nos[n.up.k]=[n.estado,n.up,n.nome]}}
+ console.log(JSON.stringify({eu,nos,ruins,extras:E.extras?E.extras(eu0,p.fila||[],p.resp||{}):[],falta:E.falta?E.falta(eu0,p.fila||[]):''}));
+}catch(e){console.log(JSON.stringify({erro:String(e.stack).slice(0,600)}))}});
+"""
+
+
+def testes_upar(rodadas=None):
+    """Upar pela árvore, à força: caminhadas ao acaso por fichas inventadas. A tela (evolucao.js) e o servidor (sistema.py)
+    têm de concordar em cada passo, o recusado não muda nada e só mexe no que devia."""
+    node = shutil.which("node")
+    if not node or not hasattr(sistema, "evoluir") or not getattr(sistema_teste, "FICHAS_UPAR", None):
+        return
+    import random
+    import evoluir
+    secao("Upar pela árvore, à força (evolucao.js × sistema.py)")
+    p = subprocess.Popen([node, "-e", UPAR_JS, "x", str(RAIZ / "ferramentas")], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                         text=True, encoding="utf-8")
+
+    def tela(md, ctx, fila=(), resp=None, todas=False):
+        p.stdin.write(json.dumps({"ficha": sistema.ler_ficha(md, "t.md"), "mestres": ctx["mestres"], "feitos": ctx["feitos"],
+                                  "fila": list(fila), "resp": resp or {}, "todas": todas}) + "\n")
+        p.stdin.flush()
+        return json.loads(p.stdout.readline())
+
+    def aplicar(md, fila, resp, ctx):
+        try:
+            return sistema.evoluir(md, json.loads(json.dumps(list(fila))), resp, dict(ctx, feitos=dict(ctx["feitos"]))), ""
+        except ValueError as e:
+            return None, str(e)
+
+    def responder(md, ctx, fila, rnd):
+        """Escolhe ao acaso tudo o que a tela pede junto (PV ou Mana, atributos...), até não faltar nada."""
+        resp = {}
+        for _ in range(16):
+            r = tela(md, ctx, fila, resp)
+            if r.get("erro"):
+                falhas.append(f"a tela quebra em {[u['k'] for u in fila]}: {r['erro']}")
+                return None, {"falta": "erro", "extras": []}
+            pede = [x for x in r["extras"] if len(resp.get(x["id"], [])) != (x.get("quantos") or 1) and not x.get("opcional")]
+            if not pede:
+                return resp, r
+            for x in pede:
+                ids = [o["id"] for o in x["opcoes"]]
+                if len(ids) < (x.get("quantos") or 1):
+                    return None, r
+                resp[x["id"]] = rnd.sample(ids, x.get("quantos") or 1)
+        return None, r
+
+    def sem(eu):
+        return {k: v for k, v in eu.items() if k not in ("mestres", "feitos", "recurso")}
+
+    criadas = sortear_fichas(node, sistema_teste.CRIADAS_UPAR)[0] if getattr(sistema_teste, "CRIADAS_UPAR", 0) else []
+    falhas, passos, recusas = [], 0, 0
+    mexe = tuple(getattr(sistema, "EVOLUIR_SECOES", ()))
+    dados = evoluir.dados()
+    for semente in range(rodadas or getattr(sistema_teste, "RODADAS", 6)):
+        for i, (md, mestres) in enumerate(list(sistema_teste.FICHAS_UPAR) + [(x, []) for x in criadas]):
+            rnd = random.Random(f"{semente}-{i}")
+            ctx = {"mestres": list(mestres), "feitos": {}, "dados": dados}
+            onde = f"ficha {i}, semente {semente}"
+            for volta in range(getattr(sistema_teste, "VOLTAS", 14)):
+                r = tela(md, ctx, todas=not volta)
+                if r.get("erro") or r["ruins"]:
+                    falhas.append(f"{onde}: {r.get('erro') or r['ruins'][:3]}")
+                    break
+                pode = [n[1] for n in r["nos"].values() if n[0] == "pode"]
+                nega = [n[1] for n in r["nos"].values() if n[0] != "pode"]
+                for up in rnd.sample(nega, min(len(nega), 12)):         # o que a tela não oferece, o servidor recusa
+                    recusas += 1
+                    resp, _ = responder(md, ctx, [up], rnd) if hasattr(sistema, "EVOLUIR_EXTRAS") else ({}, None)
+                    if aplicar(md, [up], resp or {}, ctx)[0]:
+                        falhas.append(f"{onde}: aceitou {up['k']} que a tela mostra como fora de alcance")
+                if not pode:
+                    if not volta or not hasattr(sistema_teste, "dar_recurso"):
+                        ctx["feitos"] = {}
+                    novo = sistema_teste.dar_recurso(md, rnd) if hasattr(sistema_teste, "dar_recurso") else md
+                    if novo == md and not ctx["feitos"]:
+                        break
+                    md, ctx["feitos"] = novo, {}
+                    continue
+                fila, atual = [], r
+                for _ in range(1 if getattr(sistema, "EVOLUIR_UM", False) else rnd.randint(1, 4)):   # várias escolhas de uma vez
+                    op = [n[1] for n in atual["nos"].values() if n[0] == "pode"]
+                    if not op:
+                        break
+                    fila.append(rnd.choice(op))
+                    atual = tela(md, ctx, fila)
+                    if atual.get("erro"):
+                        break
+                if atual.get("erro"):
+                    falhas.append(f"{onde}: {atual['erro']}")
+                    break
+                resp, atual = responder(md, ctx, fila, rnd)
+                if resp is None or atual.get("falta"):
+                    falhas.append(f"{onde}: a tela pede algo impossível em {[u['k'] for u in fila]}: {atual.get('falta')} {[x['id'] for x in atual['extras']]}")
+                    break
+                feito, erro = aplicar(md, fila, resp, ctx)
+                if not feito:
+                    falhas.append(f"{onde}: a tela oferece {[u['k'] for u in fila]}, o servidor recusa: {erro}")
+                    break
+                novo, resumo, feitos = feito
+                passos += len(fila)
+                conta = aplicar(md, fila + [fila[0]], resp, ctx)[0]      # a mesma escolha duas vezes no mesmo pedido
+                if conta and not getattr(sistema_teste, "REPETE", False):
+                    falhas.append(f"{onde}: aceitou {fila[0]['k']} em dobro")
+                fora = [t for t, c in sistema.separar(md)[1].items() if not t.startswith(mexe) and sistema.separar(novo)[1].get(t) != c]
+                if fora or list(sistema.separar(md)[1]) != list(sistema.separar(novo)[1]):
+                    falhas.append(f"{onde}: mexeu onde não devia: {fora}")
+                for u in feitos:
+                    ctx["feitos"][u] = 1
+                depois = tela(novo, ctx)
+                if not getattr(sistema_teste, "SORTEIA", False) and sem(depois["eu"]) != sem(atual["eu"]):
+                    a, b = sem(atual["eu"]), sem(depois["eu"])
+                    falhas.append(f"{onde}: a ficha ficou diferente do que a tela mostrou {[u['k'] for u in fila]}: "
+                                  f"{[(k, a.get(k), b.get(k)) for k in set(a) | set(b) if a.get(k) != b.get(k)]}"[:700])
+                md = novo
+                if hasattr(sistema_teste, "conferir_upado"):
+                    falhas += [f"{onde}: {x}" for x in sistema_teste.conferir_upado(md, sistema)]
+                if len(falhas) > 5:
+                    break
+            if len(falhas) > 5:
+                break
+    p.stdin.close()
+    p.wait(20)
+    check(passos > 40 and recusas > 40 and not falhas, f"tela e servidor concordam em {passos} passos e {recusas} recusas", falhas[:4])
+
+    # pedidos tortos: tudo recusado, com a frase certa e sem mexer em nada
+    md, mestres = sistema_teste.FICHAS_UPAR[0]
+    ctx = {"mestres": list(mestres), "feitos": {}, "dados": dados}
+    ruins = [[], [{}], [{"k": ""}], [{"k": None}], [{"k": "d|"}], [{"k": "x|y"}], [{"k": "../../ficha"}], [{"k": "a|.*"}], [{"k": 5}],
+             [{"k": "a|Força\n## Notas"}], [{"k": "h|" + "a" * 5000}], [{"k": ["d"]}], [{"k": "t|"}], [{"k": "nivel|99"}], [{"k": "nivel|-1"}]]
+    aceitos = [str(x)[:60] for x in ruins if aplicar(md, x, {}, ctx)[0]]
+    check(not aceitos, "pedidos tortos são recusados", aceitos)
+    if hasattr(sistema_teste, "conferir_upar"):
+        sistema_teste.conferir_upar(sistema, dados, check)
+
+
+def testes_upar_mesa(pasta, env):
+    """Upar pela mesa de verdade: quem pode, quando pode, cliques repetidos e a ficha mudando no meio."""
+    caso = getattr(sistema_teste, "PEDIDO_UPAR", None)
+    if not caso:
+        return
+    controle, M = pathlib.Path(env["FAKE_DIR"]), {"X-Mesa": "1"}
+    camp, arq = pasta / "campanha", pasta / "personagens" / "teste-upar.md"
+    fase = getattr(sistema, "EVOLUIR_MODO", "livre") == "fase"
+
+    def comando(*args):
+        return subprocess.run([sys.executable, "ferramentas/evoluir.py", *args], cwd=str(pasta), capture_output=True, text=True,
+                              encoding="utf-8", env=dict(env, PYTHONIOENCODING="utf-8"))
+
+    def zerar(dono=""):
+        for f in ("evolucao.json", "combate.json"):
+            (camp / f).unlink(missing_ok=True)
+        arq.write_text(caso["md"].replace("- Jogador:", f"- Jogador: {dono} ", 1) if dono else caso["md"], encoding="utf-8")
+        for quem, o_que in caso.get("mestres", ()):
+            comando("mestre", quem, o_que)
+        if fase:
+            comando("abrir")
+        return arq.read_text(encoding="utf-8")
+
+    secao("Upar pela mesa: quem e quando")
+    for f in (pasta / "personagens").glob("teste-*.md"):
+        f.unlink()
+    antes = zerar()
+    (camp / ".personagem").write_text(arq.name, encoding="utf-8")
+    srv = Servidor(pasta, env, grupo=False).abrir()
+    try:
+        info = lambda: srv.req("GET", "/api/evolucao?ficha=" + arq.name)[1]
+        pedido = lambda **k: dict({"arquivo": arq.name, "marca": info().get("marca")}, **dict(caso["pedido"], **k))
+        upar = lambda corpo, h=M: srv.req("POST", "/api/evoluir", corpo, headers=h)
+        igual = lambda: arq.read_text(encoding="utf-8") == antes
+        i = info()
+        check(i.get("pode") is True and i.get("marca"), "fora de combate, a árvore deixa upar", i)
+        check(upar(pedido(), {})[0] == 403 and upar(pedido(), dict(M, **{"Cf-Ray": "x"}))[0] == 401 and igual(), "outro site ou alguém de fora sem a chave: recusado")
+        check(upar(pedido(marca="0" * 16))[0] == 409 and upar(pedido(marca=None))[0] == 409 and igual(), "ficha que mudou no meio: recusado")
+        for ruim in ("../campanha/estado-atual.md", "ficha-modelo.md", "nao-existe.md", "C:\\Windows\\win.ini"):
+            st, r = upar(pedido(arquivo=ruim))
+            check(st == 400 and igual(), f"arquivo estranho é recusado ({ruim})", r)
+        for ruim in (None, "x", 5, {}, [], [None], [[]], [{"k": {}}], [{"k": "a|Força"}] * 40, [{"k": "nada|disso"}]):
+            st, r = upar(pedido(escolhas=ruim))
+            if st != 400 or not igual():
+                check(False, f"escolhas tortas são recusadas ({str(ruim)[:40]})", r)
+        check(igual(), "nenhum pedido torto mexe na ficha")
+        (camp / "combate.json").write_text(json.dumps({"turno": 1, "ordem": [{"nome": "Capanga", "ini": 9}], "vez": 0}), encoding="utf-8")
+        st, r = upar(pedido())
+        check(st == 409 and "combate" in txt(r) and info()["pode"] is False and igual(), "no meio do combate não dá", r)
+        (camp / "combate.json").unlink()
+        comando("fechar", "perseguição no cais")
+        st, r = upar(pedido())
+        check(st == 409 and "perseguição no cais" in txt(r) and igual(), "cena tensa: o Narrador fecha e o jogador vê o motivo", r)
+        comando("abrir")
+        check(info()["pode"] is True, "o Narrador abre de novo")
+        (controle / "lento.flag").write_text("1")
+        t = threading.Thread(target=lambda: urllib.request.urlopen(urllib.request.Request(srv.base + "/api/enviar", method="POST",
+            data=json.dumps({"texto": "Olho em volta."}).encode(), headers=dict(M, **{"Content-Type": "application/json"})), timeout=90).read(), daemon=True)
+        t.start()
+        esperar(lambda: not info()["pode"], 15)
+        st, r = upar(pedido())
+        check(st == 409 and "Narrador" in txt(r) and igual(), "com o Narrador escrevendo, espera", r)
+        (controle / "lento.flag").unlink()
+        t.join(60)
+        (camp / "combate.json").unlink(missing_ok=True)       # o Narrador falso abre um combate em cada resposta
+        antes = zerar()
+        corpo, saida = pedido(), []
+        ts = [threading.Thread(target=lambda: saida.append(upar(corpo))) for _ in range(12)]
+        for x in ts:
+            x.start()
+        for x in ts:
+            x.join()
+        boas = [r for st, r in saida if st == 200]
+        novo = arq.read_text(encoding="utf-8")
+        check(len(boas) == 1 and novo != antes, "12 cliques ao mesmo tempo: aplica uma vez só", [st for st, _ in saida])
+        falta = [x for x in caso["espera"] if x not in novo]
+        check(not falta, "a ficha ficou como o sistema manda", falta)
+        check(srv.req("GET", "/api/estado")[1]["ficha"] == boas[0]["ficha"], "a ficha da mesa já mostra o novo valor")
+        copias = [p for p in (camp / ".evolucao").glob("*.md") if p.read_text(encoding="utf-8") == antes]
+        check(copias, "a ficha de antes fica guardada")
+        with urllib.request.urlopen(urllib.request.Request(srv.base + "/api/enviar", method="POST", data=json.dumps({"texto": "Sigo."}).encode(),
+                                                           headers=dict(M, **{"Content-Type": "application/json"})), timeout=60) as resp:
+            resp.read()
+        # o pedido do jogador, e não o das anotações, que pode vir logo depois quando a conversa está longa
+        ps = [p for p in (controle / "pedidos.log").read_text(encoding="utf-8").split("=== PEDIDO") if "Sigo." in p and "JÁ foram atualizados" in p]
+        check(len(ps) == 1 and boas[0]["resumo"][0] in ps[0], "o Narrador fica sabendo, para não aplicar de novo")
+        (camp / "combate.json").unlink(missing_ok=True)
+        antes = zerar()
+        antes += "\n- Situação: " + sistema_teste.SITUACOES_FIM[0] + "\n"
+        arq.write_text(antes, encoding="utf-8")
+        check(upar(pedido())[0] == 409 and igual(), "personagem fora de jogo não upa")
+    finally:
+        (controle / "lento.flag").unlink(missing_ok=True)
+        srv.derrubar()
+        arq.unlink(missing_ok=True)
+    (camp / ".personagem").unlink(missing_ok=True)
+
+    secao("Upar em grupo: cada um na própria ficha")
+    srv = Servidor(pasta, env, grupo=True).abrir()
+    aparelhos = {}                      # Iara e Davi só existem aqui: outras etapas prendem os nomes delas
+    try:
+        T = {"Ana": entrar(srv, "Ana", aparelhos, anfitriao=True), "Iara": entrar(srv, "Iara", aparelhos), "Davi": entrar(srv, "Davi", aparelhos)}
+        st, r = srv.req("POST", "/api/enviar-ficha", {"markdown": caso["md"].replace("- Jogador:", "- Jogador: Iara ", 1)}, token=T["Iara"])
+        check(st == 200, "Iara entra com a ficha", r)
+        arq = pasta / "personagens" / r["arquivo"]
+        for quem, o_que in caso.get("mestres", ()):
+            comando("mestre", quem, o_que)
+        if fase:
+            comando("abrir")
+        antes = arq.read_text(encoding="utf-8")
+        ver = lambda q: srv.req("GET", "/api/evolucao?ficha=" + arq.name, token=T[q])[1]
+        corpo = lambda q: dict(caso["pedido"], arquivo=arq.name, marca=ver(q).get("marca"))
+        st, r = srv.req("POST", "/api/evoluir", corpo("Davi"), token=T["Davi"])
+        check(st == 409 and "outro jogador" in txt(r) and ver("Davi")["pode"] is False and igual(), "Davi não upa a ficha da Iara", r)
+        check(srv.req("POST", "/api/evoluir", corpo("Iara"))[0] == 401 and igual(), "sem entrar na mesa: recusado")
+        c, saida = corpo("Iara"), []
+        ts = [threading.Thread(target=lambda q=q: saida.append(srv.req("POST", "/api/evoluir", c, token=T[q])[0])) for q in ("Iara", "Ana", "Iara", "Ana", "Davi", "Iara")]
+        for x in ts:
+            x.start()
+        for x in ts:
+            x.join()
+        novo = arq.read_text(encoding="utf-8")
+        check(saida.count(200) == 1 and not [x for x in caso["espera"] if x not in novo], "Iara e a anfitriã clicando juntas: aplica uma vez só", saida)
+        check(srv.req("GET", "/api/estado", token=T["Iara"])[1]["ficha"]["nome"] in caso["md"], "a ficha continua aberta para a Iara")
+    finally:
+        srv.derrubar()
+        arq.unlink(missing_ok=True)
+        for f in ("evolucao.json", "combate.json"):
+            (camp / f).unlink(missing_ok=True)
 
 
 def testes_oficina(pasta, env):

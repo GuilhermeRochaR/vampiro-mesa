@@ -144,6 +144,8 @@ reconhecimento de voz do navegador (Chrome, Edge, Safari).
 | `Iniciar.bat` | Atalho principal: procura atualização e abre a mesa |
 | `Testar.bat`, `testes/` | Testa a mesa inteira em ~30 s numa cópia descartável (Narrador falso: não gasta o plano nem mexe na campanha) |
 | `ferramentas/combate.py` | Painel de combate da interface (o Narrador usa) |
+| `ferramentas/evolucao.js`, `evoluir.py` | Aba EVOLUÇÃO: a árvore, o catálogo ilustrado e as regras para upar por ela |
+| `ferramentas/lembrar.py` | Procura nas falas de tudo que já foi jogado (o Narrador usa para não inventar o passado) |
 | `ferramentas/mesa.py` | Guardar / carregar / zerar campanha |
 | `campanhas-salvas/`, `modelos/` | Campanhas guardadas e os arquivos em branco de uma campanha nova |
 | `ferramentas/criar-ficha.html` | Assistente de criação de ficha de Vampiro (abre no navegador) |
